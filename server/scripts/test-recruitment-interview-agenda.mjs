@@ -26,6 +26,10 @@ const approved = makeApp('approved', {
   stage: { id: 'approved', key: 'APPROVED', name: 'Aprobado' },
   scheduledEmploymentStartDate: new Date('2026-11-30T00:00:00Z'),
 });
+const overdue = makeApp('overdue', { scheduledEmploymentStartDate: new Date('2026-11-29T00:00:00Z') });
+const futureHire = makeApp('future', { scheduledEmploymentStartDate: new Date('2026-12-02T00:00:00Z') });
+const hireFixtures = [overdue, approved, futureHire];
+let requestedMonth = '2026-11';
 const makeEvent = (id, application, eventType, scheduledAt = appointed) => ({
   id, application, applicationId: application.id, eventType, scheduledAt, createdAt: now,
   stage: application.stage, stageId: application.stageId,
@@ -37,9 +41,13 @@ const calendarDb = {
       assert.equal(where.organizationId, org);
       assert.equal(where.application.candidate.organizationId, org);
       assert.equal(where.application.vacancy.organizationId, org);
+      assert(!where.eventType.in.includes('RESCHEDULED'));
+      if (requestedMonth === '2026-12') {
+        assert.equal(where.scheduledAt.gte.toISOString(), '2026-12-01T08:00:00.000Z');
+        return [];
+      }
       assert.equal(where.scheduledAt.gte.toISOString(), '2026-11-01T07:00:00.000Z');
       assert.equal(where.scheduledAt.lt.toISOString(), '2026-12-01T08:00:00.000Z');
-      assert(!where.eventType.in.includes('RESCHEDULED'));
       return [
         makeEvent('scheduled-1', regular, 'SCHEDULED'),
         makeEvent('scheduled-2', regular, 'SCHEDULED', new Date('2026-12-01T00:00:00Z')),
@@ -54,8 +62,19 @@ const calendarDb = {
   recruitmentApplication: {
     async findMany({ where }) {
       assert.equal(where.organizationId, org);
+      const range = where.scheduledEmploymentStartDate;
+      if (range) {
+        assert.deepEqual(where.candidate, { organizationId: org, archivedAt: null });
+        assert.deepEqual(where.vacancy, { organizationId: org });
+        assert.deepEqual(where.stage, { key: 'APPROVED', isActive: true });
+        assert.equal(where.closureOutcome, null);
+        assert.equal(where.employmentStartDate, null);
+        assert.equal(range.gte.toISOString(), requestedMonth + '-01T00:00:00.000Z');
+        assert.equal(range.lt.toISOString(), requestedMonth === '2026-11' ? '2026-12-01T00:00:00.000Z' : '2027-01-01T00:00:00.000Z');
+        return hireFixtures.filter((app) => app.scheduledEmploymentStartDate >= range.gte && app.scheduledEmploymentStartDate < range.lt);
+      }
       assert(where.interviewScheduledAt);
-      return [regular, legacy];
+      return requestedMonth === '2026-11' ? [regular, legacy] : [];
     },
   },
   $transaction: (queries) => Promise.all(queries),
@@ -74,10 +93,22 @@ assert(!data.entries.some((row) => row.interview.id === 'old-closed-schedule'));
 assert(data.entries.some((row) => row.applicationId === parked.id && row.interview.id === 'no-show'));
 assert(data.entries.some((row) => row.applicationId === approved.id && row.interview.id === 'approved-history'));
 assert(data.entries.some((row) => row.interview.id === 'cancelled'));
+assert.deepEqual(data.pendingHires.map((row) => row.scheduledDate), ['2026-11-29', '2026-11-30']);
+
+requestedMonth = '2026-12';
+const nextMonth = await getRecruitmentInterviewAgenda({
+  organizationId: org, month: requestedMonth, now, db: calendarDb, resolveTimeZone: async () => zone,
+});
+assert.equal(nextMonth.today, '2026-11-30');
+assert.equal(nextMonth.month, requestedMonth);
+assert.deepEqual(nextMonth.entries, []);
+assert.deepEqual(nextMonth.pendingHires.map((row) => [row.applicationId, row.scheduledDate]), [['future', '2026-12-02']]);
 
 const pages = Array.from({ length: 31 }, (_, i) => makeApp(String(i + 1).padStart(2, '0')));
-pages[0].stage = { ...pages[0].stage, key: 'EVALUATIONS', name: 'Evaluaciones' };
-pages[1].stage = { ...pages[1].stage, key: 'FINALIST', name: 'Finalista' };
+const unassigned = [
+  { id: '00', fullName: 'Sin vacante al inicio', createdAt: pages[0].appliedAt },
+  { id: '29', fullName: 'Sin vacante en segunda página', createdAt: pages[0].appliedAt },
+];
 const pendingDb = {
   recruitmentApplication: {
     async findMany({ where, orderBy, take }) {
@@ -85,33 +116,47 @@ const pendingDb = {
       assert.equal(where.candidate.archivedAt, null);
       assert.deepEqual(where.vacancy, { organizationId: org, status: 'ACTIVE' });
       assert.equal(where.closureOutcome, null);
-      assert.deepEqual(new Set(where.stage.key.notIn), new Set([
-        'APPROVED', 'HIRED', 'REJECTED', 'EMPLOYMENT_EXIT', 'INTERVIEW_NO_SHOW',
-      ]));
+      assert.deepEqual(new Set(where.stage.key.in), new Set(['INITIAL_INTERVIEW', 'CLIENT_INTERVIEW']));
       assert.equal(where.interviewScheduledAt, null);
       assert.deepEqual(where.interviewEvents.none, { organizationId: org, eventType: 'SCHEDULED' });
       assert.deepEqual(orderBy, [{ appliedAt: 'asc' }, { id: 'asc' }]);
       assert.equal(take, 31);
       if (!where.OR) return pages;
-      assert.equal(where.OR[1].id.gt, '30');
-      assert.equal(where.OR[1].appliedAt.toISOString(), pages[29].appliedAt.toISOString());
-      return [pages[30]];
+      assert.equal(where.OR[1].id.gt, '29');
+      assert.equal(where.OR[1].appliedAt.toISOString(), pages[28].appliedAt.toISOString());
+      return pages.slice(29);
     },
   },
+  recruitmentCandidate: {
+    async findMany({ where, orderBy, take }) {
+      assert.equal(where.organizationId, org);
+      assert.equal(where.archivedAt, null);
+      assert.deepEqual(where.applications, { none: {} });
+      assert.deepEqual(orderBy, [{ createdAt: 'asc' }, { id: 'asc' }]);
+      assert.equal(take, 31);
+      if (!where.OR) return unassigned;
+      assert.equal(where.OR[1].id.gte, '29');
+      assert.equal(where.OR[1].createdAt.toISOString(), unassigned[1].createdAt.toISOString());
+      return [unassigned[1]];
+    },
+  },
+  $transaction: (queries) => Promise.all(queries),
 };
 const firstPage = await listRecruitmentInterviewAgendaPending({ organizationId: org, db: pendingDb });
 assert.equal(firstPage.entries.length, 30);
-assert.deepEqual(firstPage.entries.slice(0, 2).map((row) => row.stageName), ['Evaluaciones', 'Finalista']);
+assert.equal(firstPage.entries[0].candidateId, '00');
+assert.equal(firstPage.entries[0].applicationId, null);
+assert.equal(firstPage.entries.at(-1).applicationId, '29');
 const nextPage = await listRecruitmentInterviewAgendaPending({
   organizationId: org, cursor: firstPage.nextCursor, db: pendingDb,
 });
-assert.deepEqual(nextPage.entries.map((row) => row.applicationId), ['31']);
+assert.deepEqual(nextPage.entries.map((row) => row.applicationId ?? row.candidateId), ['29', '30', '31']);
+assert.equal(nextPage.entries[0].applicationId, null);
 assert.equal(nextPage.nextCursor, null);
 await assert.rejects(listRecruitmentInterviewAgendaPending({
   organizationId: org, cursor: 'invalid', db: pendingDb,
 }), { code: 'VALIDATION_ERROR' });
 
-const overdue = makeApp('overdue', { scheduledEmploymentStartDate: new Date('2026-11-29T00:00:00Z') });
 const hireDb = {
   recruitmentApplication: {
     async findMany({ where, orderBy }) {

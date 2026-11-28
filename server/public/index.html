@@ -500,6 +500,12 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .rec-agenda-day[aria-current=date][aria-pressed=true]{box-shadow:inset 0 0 0 1px #ddd6fe;}
 .rec-agenda-day-count,.rec-agenda-count{display:inline-flex;align-items:center;justify-content:center;background:var(--purple-light);color:var(--purple-dark);font-size:10px;font-weight:750;border-radius:999px;padding:2px 6px;}
 .rec-agenda-day[aria-pressed=true] .rec-agenda-day-count{background:#fff;}
+.rec-agenda-day-counts{display:inline-flex;justify-content:center;gap:2px;flex-wrap:wrap;max-width:100%;}
+.rec-agenda-day-count--hire,.rec-agenda-day[aria-pressed=true] .rec-agenda-day-count--hire{background:#dcfce7;color:#166534;}
+.rec-agenda-legend{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:7px;color:var(--slate-600);font-size:11px;}
+.rec-agenda-legend span{display:inline-flex;align-items:center;gap:4px;}
+.rec-agenda-legend i{width:8px;height:8px;border-radius:50%;background:#a78bfa;}
+.rec-agenda-legend .rec-agenda-legend-hire{background:#059669;}
 .rec-agenda-count:empty{display:none;}
 .rec-agenda-count{font-size:11px;padding:3px 7px;}
 .rec-agenda-list{display:grid;gap:7px;align-content:start;}
@@ -5465,6 +5471,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
               </div>
               <div class="rec-agenda-week" aria-hidden="true"><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span></div>
               <div class="rec-agenda-grid" id="rec-agenda-days" role="group" aria-label="Días del mes" onkeydown="recAgendaDayKey(event)"></div>
+              <div class="rec-agenda-legend"><span><i aria-hidden="true"></i>Citas</span><span><i class="rec-agenda-legend-hire" aria-hidden="true"></i>Ingresos por confirmar</span></div>
               <p class="rec-agenda-message" id="rec-agenda-calendar-status" aria-live="polite"></p>
             </section>
             <section class="rec-agenda-panel" aria-labelledby="rec-agenda-day-title">
@@ -5477,7 +5484,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
               <div class="rec-agenda-section-head"><h2 id="rec-agenda-pending-title" tabindex="-1">Sin cita programada</h2></div>
               <div class="rec-agenda-list" id="rec-agenda-pending-list" role="region" aria-labelledby="rec-agenda-pending-title" tabindex="0"></div>
               <p id="rec-agenda-pending-status" class="rec-agenda-message" aria-live="polite"></p>
-              <button type="button" class="rec-stages-ghost-btn rec-agenda-more hidden" id="rec-agenda-more" onclick="recAgendaLoadPending(true)">Cargar más postulaciones</button>
+              <button type="button" class="rec-stages-ghost-btn rec-agenda-more hidden" id="rec-agenda-more" onclick="recAgendaLoadPending(true)">Cargar más</button>
             </section>
             <section class="rec-agenda-panel rec-agenda-hires" aria-labelledby="rec-agenda-hires-title">
               <div class="rec-agenda-section-head">
@@ -5489,7 +5496,6 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                 </div>
               </div>
               <div id="rec-agenda-hires-card" aria-live="polite"></div>
-              <p id="rec-agenda-hires-status" class="rec-agenda-message" aria-live="polite"></p>
             </section>
           </div>
         </div>
@@ -16364,7 +16370,7 @@ function recAgendaState(){
     month:'', selected:'', today:'', timeZone:'America/Mexico_City',
     entries:[], pending:[], nextCursor:null, monthRequest:null, pendingRequest:null,
     calendarReady:false, pendingReady:false,
-    pendingHires:[], hireIndex:0, hiresToday:'', hiresRequest:null
+    hiresByDate:new Map(), hireIndex:0
   };
   return st.agenda;
 }
@@ -16377,7 +16383,6 @@ function recAgendaAbort(){
   const a=recAgendaState();
   a.monthRequest?.abort();
   a.pendingRequest?.abort();
-  a.hiresRequest?.abort();
 }
 function recAgendaDateLabel(date,options){
   const label=new Intl.DateTimeFormat('es-MX',Object.assign({timeZone:'UTC'},options))
@@ -16412,11 +16417,16 @@ function recAgendaPaintCalendar(){
   for(let n=1;n<=count;n++){
     const date=a.month+'-'+String(n).padStart(2,'0');
     const total=byDate.get(date)||0;
-    const label=recAgendaDateLabel(date,{weekday:'long',day:'numeric',month:'long'})+(total?', '+total+(total===1?' cita':' citas'):'');
+    const hires=a.hiresByDate.get(date)?.length||0;
+    const label=recAgendaDateLabel(date,{weekday:'long',day:'numeric',month:'long'})+
+      (total?', '+total+(total===1?' cita':' citas'):'')+
+      (hires?', '+hires+(hires===1?' ingreso por confirmar':' ingresos por confirmar'):'');
     const active=date===a.selected;
+    const counts=(total?'<span class="rec-agenda-day-count" title="Citas">'+total+'</span>':'')+
+      (hires?'<span class="rec-agenda-day-count rec-agenda-day-count--hire" title="Ingresos por confirmar">'+hires+'</span>':'');
     html+='<button type="button" class="rec-agenda-day'+(total?' rec-agenda-day--booked':'')+'" data-date="'+date+'" aria-label="'+tcEsc(label)+'" aria-pressed="'+active+'"'+
       (date===a.today?' aria-current="date"':'')+(active?'':' tabindex="-1"')+' onclick="recAgendaSelectDay(this.dataset.date,event.detail>0)">'+n+
-      (total?'<span class="rec-agenda-day-count" aria-hidden="true">'+total+'</span>':'')+'</button>';
+      (counts?'<span class="rec-agenda-day-counts" aria-hidden="true">'+counts+'</span>':'')+'</button>';
   }
   grid.innerHTML=html;
   if(focused){
@@ -16426,6 +16436,7 @@ function recAgendaPaintCalendar(){
 }
 function recAgendaSelectDay(date,reveal){
   const a=recAgendaState();
+  if(date!==a.selected) a.hireIndex=0;
   a.selected=date;
   document.querySelectorAll('#rec-agenda-days [data-date]').forEach(function(btn){
     const chosen=btn.dataset.date===date;
@@ -16433,8 +16444,10 @@ function recAgendaSelectDay(date,reveal){
     btn.tabIndex=chosen?0:-1;
   });
   recAgendaPaintDay();
+  recAgendaPaintPendingHires();
   if(reveal&&window.matchMedia('(max-width:900px)').matches){
-    document.getElementById('rec-agenda-day-title').closest('section').scrollIntoView({block:'nearest'});
+    const hiresOnly=a.hiresByDate.has(date)&&!a.entries.some(function(row){return row.date===date;});
+    document.getElementById(hiresOnly?'rec-agenda-hires-title':'rec-agenda-day-title').closest('section').scrollIntoView({block:'nearest'});
   }
 }
 function recAgendaDayKey(e){
@@ -16449,14 +16462,15 @@ function recAgendaDayKey(e){
   document.querySelector('#rec-agenda-days [data-date="'+key+'"]')?.focus();
 }
 function recAgendaRowKey(row){
-  return row.interview?row.applicationId+':'+(row.interview.id||'legacy'):row.applicationId;
+  if(row.interview) return row.applicationId+':'+(row.interview.id||'legacy');
+  return row.applicationId||'candidate:'+row.candidateId;
 }
 function recAgendaRowHtml(row,pending){
   const iv=row.interview;
   const timeZone=recAgendaState().timeZone;
   const when=iv?recCandFormatInterviewScheduledAt(iv.scheduledAt,iv.scheduledTimeSpecified,timeZone):'';
   const time=when.split(' · ')[1]||'';
-  const reference=[row.vacancyTitle,row.clientName].filter(Boolean).join(' · ');
+  const reference=row.applicationId?[row.vacancyTitle,row.clientName].filter(Boolean).join(' · '):'Sin vacante asignada';
   const registered=pending?new Intl.DateTimeFormat('es-MX',{
     timeZone:recAgendaState().timeZone,day:'numeric',month:'short',year:'numeric'
   }).format(new Date(row.appliedAt)):'';
@@ -16472,7 +16486,7 @@ function recAgendaRowHtml(row,pending){
     '<span class="rec-agenda-row-sub">'+tcEsc(reference)+'</span><span class="rec-agenda-row-meta">'+tcEsc(meta)+'</span></div></div>'+
     '<div class="rec-agenda-row-actions">'+
     (iv?'<span class="rec-cand-interview-status rec-cand-interview-status--'+recCandInterviewStatusClass(iv.eventType)+'">'+tcEsc(recCandInterviewStatusLabel(iv.eventType))+'</span>':'')+
-    (pending?'<button type="button" class="rec-stages-ghost-btn rec-agenda-book" aria-label="'+tcEsc('Agendar entrevista para '+row.candidateName)+'" onclick="recAgendaOpenRow(this)">Agendar</button>':'')+
+    (pending&&row.applicationId?'<button type="button" class="rec-stages-ghost-btn rec-agenda-book" aria-label="'+tcEsc('Agendar entrevista para '+row.candidateName)+'" onclick="recAgendaOpenRow(this)">Agendar</button>':'')+
     '<button type="button" class="rec-stages-ghost-btn" aria-label="'+tcEsc('Ver ficha de '+row.candidateName)+'" onclick="recAgendaOpenFile(this)">Ver ficha</button></div></article>';
 }
 function recAgendaPaintList(id,html,fallbackId){
@@ -16504,7 +16518,7 @@ function recAgendaPaintDay(){
 function recAgendaPaintPending(){
   const a=recAgendaState();
   const html=a.pending.map(function(row){return recAgendaRowHtml(row,true);}).join('')||
-    (a.pendingReady?'<p class="rec-agenda-empty">No hay postulaciones por agendar.</p>':'');
+    (a.pendingReady?'<p class="rec-agenda-empty">No hay registros sin cita programada.</p>':'');
   recAgendaPaintList('rec-agenda-pending-list',html,'rec-agenda-pending-title');
   document.getElementById('rec-agenda-more').classList.toggle('hidden',!a.nextCursor);
 }
@@ -16517,9 +16531,12 @@ async function recAgendaLoadMonth(month,date){
     a.month=month;
     a.selected=date||month+'-01';
     a.entries=[];
+    a.hiresByDate.clear();
+    a.hireIndex=0;
     a.calendarReady=false;
     recAgendaPaintCalendar();
     recAgendaPaintDay();
+    recAgendaPaintPendingHires();
   }else if(date){
     recAgendaSelectDay(date);
   }
@@ -16536,10 +16553,20 @@ async function recAgendaLoadMonth(month,date){
     a.selected=(a.selected.startsWith(a.month)?a.selected:'')||
       (a.today.startsWith(a.month)?a.today:a.month+'-01');
     a.entries=data.entries;
+    const previousHire=recAgendaSelectedHires(a)[a.hireIndex]?.applicationId;
+    a.hiresByDate=new Map();
+    for(const row of data.pendingHires||[]){
+      if(!a.hiresByDate.has(row.scheduledDate)) a.hiresByDate.set(row.scheduledDate,[]);
+      a.hiresByDate.get(row.scheduledDate).push(row);
+    }
+    const selectedHires=recAgendaSelectedHires(a);
+    const sameIndex=selectedHires.findIndex(function(row){return row.applicationId===previousHire;});
+    a.hireIndex=sameIndex>=0?sameIndex:Math.max(0,Math.min(a.hireIndex,selectedHires.length-1));
     a.calendarReady=true;
     recAgendaSetStatus(status,'');
     recAgendaPaintCalendar();
     recAgendaPaintDay();
+    recAgendaPaintPendingHires();
     recAgendaPaintPending();
     return true;
   }catch(e){
@@ -16559,7 +16586,7 @@ async function recAgendaLoadPending(append){
   const button=document.getElementById('rec-agenda-more');
   button.disabled=true;
   const status='rec-agenda-pending-status';
-  recAgendaSetStatus(status,'Cargando postulaciones…');
+  recAgendaSetStatus(status,'Cargando registros…');
   try{
     const query=append?'?cursor='+encodeURIComponent(a.nextCursor):'';
     const data=await apiJson('/api/org/recruitment/interview-agenda/pending'+query,{signal:controller.signal});
@@ -16573,7 +16600,7 @@ async function recAgendaLoadPending(append){
     if(append&&!a.nextCursor&&document.activeElement===button) document.getElementById('rec-agenda-pending-title').focus({preventScroll:true});
   }catch(e){
     if(controller.signal.aborted||e?.name==='AbortError') return;
-    recAgendaSetStatus(status,e.message||'No se pudieron cargar las postulaciones.',function(){recAgendaLoadPending(append);});
+    recAgendaSetStatus(status,e.message||'No se pudieron cargar los registros.',function(){recAgendaLoadPending(append);});
   }finally{
     if(a.pendingRequest===controller){
       a.pendingRequest=null;
@@ -16581,20 +16608,24 @@ async function recAgendaLoadPending(append){
     }
   }
 }
+function recAgendaSelectedHires(a){
+  return a.hiresByDate.get(a.selected)||[];
+}
 function recAgendaPaintPendingHires(){
   const a=recAgendaState();
-  const total=a.pendingHires.length;
-  const row=a.pendingHires[a.hireIndex];
+  const hires=recAgendaSelectedHires(a);
+  const total=hires.length;
+  const row=hires[a.hireIndex];
   const date=row?recAgendaDateLabel(row.scheduledDate,{day:'numeric',month:'short',year:'numeric'}):'';
   const html=row?
     '<article class="rec-agenda-hire-card" data-entry="'+tcEsc(row.applicationId)+'">'+
     '<div class="rec-agenda-hire-summary">'+
     '<span class="rec-agenda-hire-date"><svg class="admin-nav-icon" aria-hidden="true"><use href="#admin-icon-calendar"/></svg>'+
-    tcEsc((row.scheduledDate===a.hiresToday?'Hoy · ':'')+date)+'</span>'+
+    tcEsc((row.scheduledDate===a.today?'Hoy · ':'')+date)+'</span>'+
     '<strong class="rec-agenda-row-title">'+tcEsc(row.candidateName)+'</strong>'+
     '<span class="rec-agenda-row-sub">'+tcEsc(row.vacancyTitle)+'</span></div>'+
     '<button type="button" class="rec-stages-ghost-btn" onclick="recAgendaOpenFile(this)" aria-label="'+tcEsc('Ver ficha de '+row.candidateName)+'">Ver ficha</button></article>':
-    (a.hiresToday?'<p class="rec-agenda-empty">No hay ingresos por confirmar.</p>':'');
+    (a.calendarReady?'<p class="rec-agenda-empty">No hay ingresos por confirmar para este día.</p>':'');
   recAgendaPaintList('rec-agenda-hires-card',html,'rec-agenda-hires-title');
   const nav=document.getElementById('rec-agenda-hires-nav');
   const prev=document.getElementById('rec-agenda-hires-prev');
@@ -16612,37 +16643,13 @@ function recAgendaPaintPendingHires(){
 function recAgendaMovePendingHire(delta){
   const a=recAgendaState();
   const index=a.hireIndex+delta;
-  if(index<0||index>=a.pendingHires.length) return;
+  if(index<0||index>=recAgendaSelectedHires(a).length) return;
   a.hireIndex=index;
   recAgendaPaintPendingHires();
 }
-async function recAgendaLoadPendingHires(){
-  const a=recAgendaState();
-  a.hiresRequest?.abort();
-  const controller=new AbortController();
-  a.hiresRequest=controller;
-  const status='rec-agenda-hires-status';
-  if(!a.hiresToday) recAgendaSetStatus(status,'Cargando ingresos…');
-  try{
-    const data=await apiJson('/api/org/recruitment/interview-agenda/pending-hires',{signal:controller.signal});
-    if(controller.signal.aborted) return;
-    const applicationId=a.pendingHires[a.hireIndex]?.applicationId;
-    a.pendingHires=data.entries;
-    a.hiresToday=data.today;
-    const sameIndex=a.pendingHires.findIndex(function(row){ return row.applicationId===applicationId; });
-    a.hireIndex=sameIndex>=0?sameIndex:Math.max(0,Math.min(a.hireIndex,a.pendingHires.length-1));
-    recAgendaSetStatus(status,'');
-    recAgendaPaintPendingHires();
-  }catch(e){
-    if(controller.signal.aborted||e?.name==='AbortError') return;
-    recAgendaSetStatus(status,e.message||'No se pudieron cargar los ingresos.',recAgendaLoadPendingHires);
-  }finally{
-    if(a.hiresRequest===controller) a.hiresRequest=null;
-  }
-}
 async function recAgendaRefresh(date){
   const a=recAgendaState();
-  await Promise.all([recAgendaLoadMonth(date?date.slice(0,7):a.month,date),recAgendaLoadPending(false),recAgendaLoadPendingHires()]);
+  await Promise.all([recAgendaLoadMonth(date?date.slice(0,7):a.month,date),recAgendaLoadPending(false)]);
 }
 function recAgendaMoveMonth(delta){
   const a=recAgendaState();
@@ -16666,7 +16673,7 @@ function recAgendaGoToday(){
 function recAgendaFindRow(button){
   const a=recAgendaState();
   const key=button.closest('[data-entry]')?.dataset.entry;
-  const rows=button.closest('#rec-agenda-hires-card')?a.pendingHires:a.entries.concat(a.pending);
+  const rows=button.closest('#rec-agenda-hires-card')?recAgendaSelectedHires(a):a.entries.concat(a.pending);
   return rows.find(function(row){return recAgendaRowKey(row)===key;});
 }
 function recAgendaOpenFile(button){
@@ -16679,7 +16686,7 @@ function recAgendaOpenFile(button){
 }
 function recAgendaOpenRow(button){
   const row=recAgendaFindRow(button);
-  if(!row) return;
+  if(!row?.applicationId) return;
   const eventId=row.interview?.id||(row.interview?.legacy?'legacy':null);
   recCandOpenInterviewDetail(button,row.applicationId,eventId,{agendaEntry:row});
 }
