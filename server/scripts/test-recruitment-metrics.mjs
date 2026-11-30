@@ -1222,6 +1222,7 @@ async function runVisual() {
         footerLabel: 'Periodo: 1—31 octubre 2026',
         daysInMonth: 31,
         timeZone: 'America/Mexico_City',
+        today: '2026-10-11',
       },
       kpis: {
         candidatesRegistered: {
@@ -1574,6 +1575,27 @@ async function runVisual() {
     );
 
     await mountMetricsShell(390);
+    const calendarMarkers = await page.evaluate((data) => {
+      const host = document.getElementById('rec-metrics-host');
+      recMetricsRender(data);
+      const today = host.querySelector('.rec-metrics-cal-cell[aria-current="date"]');
+      const peak = host.querySelector('.rec-metrics-cal-cell.is-peak');
+      const number = (cell) => cell?.querySelector('.rec-metrics-cal-day-num')?.textContent;
+      const distinct = number(today) === '11' && number(peak) === '5' &&
+        getComputedStyle(today).borderColor !== getComputedStyle(peak).borderColor;
+      const legend = host.querySelector('.rec-metrics-cal-legend').textContent;
+      const details = today?.querySelector('.rec-metrics-cal-hire') && today?.title.includes('Hoy') &&
+        peak?.title.includes('5 registros · Día con más registros del mes') &&
+        legend.includes('Día con más registros del mes');
+      data.period.today = data.dailyActivity.peak.date;
+      recMetricsRender(data);
+      const combined = host.querySelector('.is-peak.is-today[aria-current="date"]')?.title.includes('Hoy');
+      data.period.today = '2026-11-01';
+      recMetricsRender(data);
+      return { distinct, details, combined, previousMonth: !host.querySelector('.is-today') };
+    }, fixture);
+    check(calendarMarkers.distinct && calendarMarkers.details, '390px: Hoy y pico se distinguen en el calendario y sus indicadores');
+    check(calendarMarkers.combined && calendarMarkers.previousMonth, 'Calendario: el pico admite Hoy si coinciden y los meses pasados no muestran Hoy');
     const trend390 = await page.evaluate((data) => {
       const host = document.getElementById('rec-metrics-host');
       recMetricsRender(data);

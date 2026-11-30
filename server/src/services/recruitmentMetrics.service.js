@@ -468,6 +468,7 @@ function buildInsights({
 
 export async function getRecruitmentMetrics(organizationId, year, month, now = new Date()) {
   const timeZone = await resolveOrganizationIanaTimezone(organizationId);
+  const today = localDateKey(now, timeZone);
   const fullRange = getLocalMonthRange(year, month, timeZone);
   const { daysInMonth, fromKey, toKey } = fullRange;
   const prevMeta = shiftMonth(year, month, -1);
@@ -582,7 +583,7 @@ export async function getRecruitmentMetrics(organizationId, year, month, now = n
   let daysForAvgCurr = daysInMonth;
   let daysForAvgPrev = prevFull.daysInMonth;
   if (comparisonMode === 'MONTH_TO_DATE') {
-    const dayNum = Number(localDateKey(now, timeZone).slice(8, 10)) || 1;
+    const dayNum = Number(today.slice(8, 10)) || 1;
     daysForAvgCurr = Math.max(1, dayNum);
     daysForAvgPrev = daysForAvgCurr;
   }
@@ -645,6 +646,7 @@ export async function getRecruitmentMetrics(organizationId, year, month, now = n
       footerLabel: formatPeriodFooter(fromKey, toKey, year, month),
       daysInMonth,
       timeZone,
+      today,
       /** FULL_MONTH | MONTH_TO_DATE | INSUFFICIENT — misma ventana para KPIs MoM y tendencia. */
       comparisonMode,
       comparisonLabel: labels.comparisonLabel,

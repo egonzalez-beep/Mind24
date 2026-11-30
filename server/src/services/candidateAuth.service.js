@@ -5,6 +5,7 @@ import {
   moduleMetaForKey,
   resolveModuleKey,
 } from '../utils/moduleCatalog.js';
+import { assignmentStatusWithProgress } from './assignment.service.js';
 
 const ASSIGNMENT_LOBBY_INCLUDE = {
   assessmentDefinition: {
@@ -123,7 +124,7 @@ function lobbyModulesForAssignment(assignment) {
 function mapAssignmentRow(a) {
   return {
     id: a.id,
-    status: a.status,
+    status: assignmentStatusWithProgress(a),
     accessCode: mind24ShortAssignmentCode(a.id),
     assessment: a.assessmentDefinition
       ? {
@@ -182,14 +183,6 @@ export async function authenticateCandidateByAccess({ email, accessCode }) {
   const assignment = matched[0];
   if (!isLobbyRelevantAssignment(assignment)) {
     throw invalidAccessError();
-  }
-
-  if (assignment.status === 'pending') {
-    const { count } = await prisma.assignment.updateMany({
-      where: { id: assignment.id, candidateId: user.candidateProfile.id, status: 'pending' },
-      data: { status: 'in_progress' },
-    });
-    if (count) assignment.status = 'in_progress';
   }
 
   const pending = assignments.filter(isLobbyRelevantAssignment);

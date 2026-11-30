@@ -1297,13 +1297,16 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
 .rec-metrics-cal-legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:10px;font-weight:600;color:var(--slate-500);}
 .rec-metrics-cal-legend-dots{display:flex;align-items:center;gap:3px;}
 .rec-metrics-cal-legend-dots span{width:8px;height:8px;border-radius:999px;display:block;}
-.rec-metrics-cal-peak{font-size:11px;font-weight:700;color:var(--slate-600);}
+.rec-metrics-cal-peak{font-size:11px;font-weight:700;color:var(--purple-dark);}
 .rec-metrics-cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;}
 .rec-metrics-cal-dow{font-size:10px;font-weight:700;color:var(--slate-400);text-align:center;padding:2px 0 4px;}
 .rec-metrics-cal-cell{position:relative;border-radius:8px;border:1px solid var(--slate-100);min-height:clamp(41px,6.2dvh,52px);padding:3px 4px 4px;background:#fafafa;display:flex;align-items:flex-end;justify-content:center;cursor:default;}
 .rec-metrics-cal-cell.out-month{opacity:.35;background:transparent;border-color:transparent;}
-.rec-metrics-cal-cell.is-peak{border-color:rgba(139,92,246,.35);box-shadow:0 0 0 1px rgba(139,92,246,.12);}
+.rec-metrics-cal-cell.is-today{border-color:#94a3b8;background:#f8fafc;}
+.rec-metrics-cal-cell.is-peak{border-color:#8b5cf6;box-shadow:inset 0 0 0 1px #8b5cf6;background:#f5f1ff;}
 .rec-metrics-cal-day-num{position:absolute;top:4px;left:4px;z-index:1;font-size:11px;font-weight:700;color:var(--slate-600);line-height:1;}
+.rec-metrics-cal-cell.is-today .rec-metrics-cal-day-num{left:2px;}
+.rec-metrics-cal-today-tag{position:absolute;top:4px;right:2px;font-size:8px;font-weight:700;color:var(--slate-600);line-height:1;}
 .rec-metrics-cal-bar{width:14px;border-radius:999px;background:rgba(139,92,246,.15);min-height:6px;transition:height .15s ease;}
 .rec-metrics-cal-bar.i1{height:9px;background:rgba(167,139,250,.35);}
 .rec-metrics-cal-bar.i2{height:12px;background:rgba(139,92,246,.45);}
@@ -1311,6 +1314,8 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
 .rec-metrics-cal-bar.i4{height:18px;background:rgba(109,40,217,.68);}
 .rec-metrics-cal-bar.i5{height:21px;background:rgba(91,33,182,.82);}
 .rec-metrics-cal-hire{position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:999px;background:#22C55E;box-shadow:0 0 0 2px #fff;}
+.rec-metrics-cal-cell.is-today:has(.rec-metrics-cal-hire){min-height:clamp(50px,6.2dvh,52px);}
+.rec-metrics-cal-cell.is-today .rec-metrics-cal-hire{top:14px;}
 .rec-metrics-insights-list{display:flex;flex-direction:column;gap:10px;}
 .rec-metrics-insight{display:flex;gap:10px;padding:12px;border-radius:12px;border:1px solid var(--slate-100);background:linear-gradient(180deg,#fff,rgba(248,250,252,.6));}
 .rec-metrics-insight--trend{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;row-gap:8px;border-color:rgba(148,163,184,.28);box-shadow:0 1px 2px rgba(15,23,42,.04);}
@@ -16897,6 +16902,7 @@ function recMetricsBuildCalendar(data){
   const y=data.period.year;
   const m=data.period.month;
   const tz=data.period.timeZone||'America/Mexico_City';
+  const today=data.period.today;
   const peakDate=data.dailyActivity.peak.date;
   const byDate={};
   (data.dailyActivity.days||[]).forEach(function(d){ byDate[d.date]=d; });
@@ -16909,12 +16915,17 @@ function recMetricsBuildCalendar(data){
   for(let day=1;day<=daysInMonth;day+=1){
     const iso=y+'-'+String(m).padStart(2,'0')+'-'+String(day).padStart(2,'0');
     const d=byDate[iso]||{ registrations:0,hires:0,intensity:0 };
-    const tip=recMetricsFmtDayShort(iso)+' · '+d.registrations+' registros'+(d.hires?(' · '+d.hires+' contratación'+(d.hires>1?'es':'')):'');
-    const peakCls=iso===peakDate?' is-peak':'';
+    const isToday=iso===today;
+    const isPeak=iso===peakDate;
+    const tip=recMetricsFmtDayShort(iso)+' · '+d.registrations+(d.registrations===1?' registro':' registros')+
+      (d.hires?(' · '+d.hires+' contratación'+(d.hires>1?'es':'')):'')+
+      (isPeak?' · Día con más registros del mes':'')+(isToday?' · Hoy':'');
     const barCls=d.intensity?' i'+d.intensity:'';
-    cells.push('<div class="rec-metrics-cal-cell'+peakCls+'" title="'+tcEsc(tip)+'">'+
+    cells.push('<div class="rec-metrics-cal-cell'+(isToday?' is-today':'')+(isPeak?' is-peak':'')+'"'+
+      (isToday?' aria-current="date"':'')+' title="'+tcEsc(tip)+'">'+
       (d.hires?'<span class="rec-metrics-cal-hire" aria-hidden="true"></span>':'')+
       '<span class="rec-metrics-cal-day-num">'+day+'</span>'+
+      (isToday?'<span class="rec-metrics-cal-today-tag" aria-hidden="true">Hoy</span>':'')+
       '<span class="rec-metrics-cal-bar'+barCls+'" aria-hidden="true"></span></div>');
   }
   return cells.join('');
@@ -17095,7 +17106,7 @@ function recMetricsRender(data){
   const act=k.activeVacancies;
   const actSub=act.nearTargetCount?act.nearTargetCount+' próximas al objetivo':'';
   const peak=data.dailyActivity.peak;
-  const peakTxt=peak&&peak.registrations?('Pico: '+peak.registrations+' registros · '+recMetricsFmtDayShort(peak.date)):'';
+  const peakTxt=peak&&peak.registrations?('Día con más registros del mes · '+recMetricsFmtDayShort(peak.date)+' ('+peak.registrations+')'):'';
   /* Calendario sin Declinados: evitar densidad visual frente a registros/contrataciones. */
   recMetricsCloseAllKpiTips();
   if(typeof recMetricsCloseTrendDetail==='function') recMetricsCloseTrendDetail();

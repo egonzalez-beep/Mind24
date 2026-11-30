@@ -6,6 +6,13 @@ import { filterAssignableModuleKeys } from '../utils/moduleCatalog.js';
 /** Asignaciones abiertas que se archivan al registrar una evaluación nueva del mismo candidato. */
 const OPEN_ASSIGNMENT_STATUSES = ['pending', 'in_progress'];
 
+export function assignmentStatusWithProgress({ status, attempts, completedModules }) {
+  if (!OPEN_ASSIGNMENT_STATUSES.includes(status)) return status;
+  // Los accesos con clave anteriores podían dejar la asignación en curso antes del primer intento.
+  const started = attempts?.length || (Array.isArray(completedModules) && completedModules.length > 0);
+  return started ? 'in_progress' : 'pending';
+}
+
 /**
  * Archiva evaluaciones anteriores no terminadas del candidato (mismo correo / perfil).
  * No toca asignaciones ya `completed` (historial HR).
@@ -86,7 +93,7 @@ export async function listAssignmentsForOrg(organizationId, options = {}) {
   if (options.assignedByUserId) {
     where.assignedByUserId = options.assignedByUserId;
   }
-  return prisma.assignment.findMany({
+  const assignments = await prisma.assignment.findMany({
     where,
     include: {
       candidate: { include: { user: { select: { email: true, fullName: true } } } },
@@ -95,6 +102,7 @@ export async function listAssignmentsForOrg(organizationId, options = {}) {
     },
     orderBy: { createdAt: 'desc' },
   });
+  return assignments.map((assignment) => ({ ...assignment, status: assignmentStatusWithProgress(assignment) }));
 }
 
 /**

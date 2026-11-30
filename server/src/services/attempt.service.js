@@ -19,6 +19,7 @@ import {
 import { scoreAssessment, sanitizeConfigForClient, submitAnswersSchema } from './scoring.service.js';
 import { buildCandidateAttemptStatus } from '../utils/candidateAttemptResponse.js';
 import { completeAssignmentAttempt } from './organizationBilling.service.js';
+import { assignmentStatusWithProgress } from './assignment.service.js';
 
 function getTimeLimitSec(config) {
   const m = config?.meta?.timeLimitSec;
@@ -41,7 +42,7 @@ function resolveModuleTimeLimitSec(moduleKey, moduleConfig, meta) {
 export async function listMyAssignments(userId) {
   const cand = await prisma.candidate.findUnique({ where: { userId } });
   if (!cand) return [];
-  return prisma.assignment.findMany({
+  const assignments = await prisma.assignment.findMany({
     where: { candidateId: cand.id },
     include: {
       assessmentDefinition: { select: { id: true, name: true, key: true, version: true } },
@@ -49,6 +50,7 @@ export async function listMyAssignments(userId) {
     },
     orderBy: { createdAt: 'desc' },
   });
+  return assignments.map((assignment) => ({ ...assignment, status: assignmentStatusWithProgress(assignment) }));
 }
 
 function readCompletedModules(assignment) {
@@ -244,8 +246,8 @@ export async function startAttempt(userId, assignmentId, { moduleKey } = {}) {
       },
     });
     if (assignment.status === 'pending') {
-      await tx.assignment.update({
-        where: { id: assignment.id },
+      await tx.assignment.updateMany({
+        where: { id: assignment.id, status: 'pending' },
         data: { status: 'in_progress' },
       });
     }
