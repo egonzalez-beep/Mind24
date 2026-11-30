@@ -1087,6 +1087,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
 .rec-cand-form-picker .rec-cand-ms-option:hover,.rec-cand-form-picker .rec-cand-ms-option[aria-pressed="true"]{background:var(--purple-light);color:var(--purple-dark);}
 .rec-cand-form-picker .rec-cand-ms-option:focus-visible{outline:2px solid var(--purple);outline-offset:-2px;}
 .rec-cand-form-picker .rec-cand-form-date-clear{border:0;background:transparent;cursor:pointer;color:var(--purple-dark);font:inherit;font-size:12px;align-self:flex-end;padding:6px;}
+.rec-cand-form-picker .tc-noshow-date-day:disabled{opacity:.4;cursor:default;pointer-events:none;}
 .rec-cand-form--workforce .rec-cand-form-interview-row{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;}
 .rec-cand-form--workforce .form-input[aria-invalid="true"]{border-color:#dc2626;box-shadow:0 0 0 2px rgba(220,38,38,.12);}
 .rec-cand-form-field-error{margin:5px 0 0;color:#b91c1c;font-size:12px;line-height:1.35;}
@@ -4567,11 +4568,9 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
     </div>
     <p id="rec-hire-confirm-copy" class="rec-iv-confirm" style="margin-top:12px;"></p>
     <div id="rec-hire-confirm-date-field">
-      <label class="rec-iv-label form-label" for="rec-hire-confirm-date">Fecha de ingreso</label>
-      <label class="rec-iv-field" style="margin-top:0;">
-        <span aria-hidden="true">📅</span>
-        <input type="date" id="rec-hire-confirm-date" class="form-input" required aria-label="Fecha de ingreso">
-      </label>
+      <label class="rec-iv-label form-label" id="rec-hire-confirm-date-label" for="rec-hire-confirm-date">Fecha de ingreso</label>
+      <input type="date" id="rec-hire-confirm-date" class="form-input rec-cand-form-native" required>
+      <button type="button" id="rec-hire-confirm-date-trigger" class="form-input rec-cand-form-picker-trigger" data-rec-form-date aria-labelledby="rec-hire-confirm-date-label rec-hire-confirm-date-trigger" aria-controls="rec-cand-form-date-picker" aria-expanded="false" aria-haspopup="dialog"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#admin-icon-calendar"/></svg></button>
     </div>
     <p id="rec-hire-confirm-err" class="rec-iv-error" role="alert" tabindex="-1"></p>
     <div class="rec-iv-form-actions rec-process-actions">
@@ -9009,6 +9008,7 @@ function closeModal(id){
     recCandFormClosePickers(false);
     if(typeof recCandCvExtractOnModalClose==='function') recCandCvExtractOnModalClose();
   }
+  if(id==='modal-rec-hire-confirm'&&recCandFormPickerDate?.id==='rec-hire-confirm-date') recCandFormClosePickers(false);
   if(id==='modal-rec-vacancy-detail'&&typeof recHiredPopoverClose==='function') recHiredPopoverClose(false);
   const m=document.getElementById(id);
   if(m){
@@ -21330,9 +21330,9 @@ function recCandFormCalendarRender(){
   const view=recCandFormCalendarMonth;
   const dateInput=recCandFormPickerDate;
   const value=dateInput.value;
-  const today=recCandInterviewLocalPartsFromIso(new Date().toISOString(),false).date;
+  const today=dateInput.id==='rec-hire-confirm-date'?recOrgTodayYmd():recCandInterviewLocalPartsFromIso(new Date().toISOString(),false).date;
   document.getElementById('rec-cand-form-date-month').textContent=TC_NOSHOW_MONTHS[view.getMonth()]+' '+view.getFullYear();
-  document.getElementById('rec-cand-form-date-grid').innerHTML=recInterviewCalendarDaysHtml(view.getFullYear(),view.getMonth(),value,today);
+  document.getElementById('rec-cand-form-date-grid').innerHTML=recInterviewCalendarDaysHtml(view.getFullYear(),view.getMonth(),value,today,dateInput.max);
   document.querySelector('#rec-cand-form-date-picker .rec-cand-form-date-clear').hidden=dateInput.required||!value;
 }
 function recCandFormSyncDateLabel(dateInput=document.getElementById('rec-cand-form-interview-date')){
@@ -21387,7 +21387,7 @@ function recCandOpenDatePicker(dateTrigger){
   recCandFormClosePickers(false);
   if(same) return;
   recCandFormPickerDate=dateInput;
-  dateTrigger.closest('.rec-cand-form-modal,#rec-iv-overlay').append(datePicker);
+  dateTrigger.closest('.rec-cand-form-modal,#rec-iv-overlay,#modal-rec-hire-confirm .rec-iv-dialog').append(datePicker);
   datePicker.setAttribute('aria-labelledby',dateTrigger.getAttribute('aria-labelledby').split(' ')[0]);
   const now=new Date();
   const today=recCandInterviewLocalPartsFromIso(now.toISOString(),false).date;
@@ -21469,7 +21469,7 @@ function recCandFormBindPickers(){
     if(!step||!event.target.dataset.ymd) return;
     const days=Array.from(datePicker.querySelectorAll('[data-ymd]'));
     const next=days[days.indexOf(event.target)+step];
-    if(next){ event.preventDefault(); next.focus(); }
+    if(next&&!next.disabled){ event.preventDefault(); next.focus(); }
   });
 
   const timeInput=document.getElementById('rec-cand-form-time-input');
@@ -22822,7 +22822,7 @@ function tcEmpNoshowDateRenderGrid(){
   const todayYmd=tcEmpNoshowYmd(today.getFullYear(),today.getMonth(),today.getDate());
   grid.innerHTML=recInterviewCalendarDaysHtml(y,m,tcEmpNoshowDateYmd,todayYmd);
 }
-function recInterviewCalendarDaysHtml(y,m,selected,todayYmd){
+function recInterviewCalendarDaysHtml(y,m,selected,todayYmd,maxYmd=''){
   const startPad=new Date(y,m,1).getDay();
   const daysInMonth=new Date(y,m+1,0).getDate();
   const prevDays=new Date(y,m,0).getDate();
@@ -22843,7 +22843,8 @@ function recInterviewCalendarDaysHtml(y,m,selected,todayYmd){
       +(muted?' is-muted':'')
       +(ymd===todayYmd?' is-today':'')
       +(ymd===selected?' is-selected':'');
-    html+='<button type="button" class="'+cls+'" data-ymd="'+ymd+'" aria-label="'+ymd+'"'+(ymd===selected?' aria-pressed="true"':'')+'>'+String(cellD)+'</button>';
+    html+='<button type="button" class="'+cls+'" data-ymd="'+ymd+'" aria-label="'+ymd+'"'+(ymd===selected?' aria-pressed="true"':'')+
+      (maxYmd&&ymd>maxYmd?' disabled':'')+'>'+String(cellD)+'</button>';
   }
   return html;
 }
@@ -23685,6 +23686,10 @@ document.addEventListener('keydown',function(ev){
   const hireModal=document.getElementById('modal-rec-hire-confirm');
   if(hireModal&&!hireModal.classList.contains('hidden')){
     ev.stopImmediatePropagation();
+    if(recCandFormPickerDate?.id==='rec-hire-confirm-date'&&recCandFormClosePickers(true)){
+      ev.preventDefault();
+      return;
+    }
     recHireConfirmCancel();
     return;
   }
@@ -23741,6 +23746,7 @@ function recHireConfirmShowCapacity(message){
   const submit=document.getElementById('rec-hire-confirm-submit');
   const edit=document.getElementById('rec-hire-confirm-edit-positions');
   const error=document.getElementById('rec-hire-confirm-err');
+  if(blocked&&recCandFormPickerDate?.id==='rec-hire-confirm-date') recCandFormClosePickers(false);
   field.hidden=blocked;
   submit.classList.toggle('hidden',blocked);
   submit.disabled=blocked;
@@ -23788,15 +23794,18 @@ async function recHireConfirmOpen(opts){
   const blocked=positions>0&&hired>=positions;
   const copy=document.getElementById('rec-hire-confirm-copy');
   const dateEl=document.getElementById('rec-hire-confirm-date');
+  const overlay=document.getElementById('modal-rec-hire-confirm');
+  const usePicker=typeof HTMLElement.prototype.showPopover==='function';
   const name=(opts&&opts.candidateName)||'el candidato';
   const vac=(opts&&opts.vacancyTitle)||'la vacante';
   if(copy) copy.textContent=blocked?vac+' · '+hired+' de '+positions+' posiciones ocupadas':'¿Confirmas que '+name+' fue contratado para '+vac+'?';
   if(dateEl){
-    dateEl.value=st.hireConfirmDateDraft||recOrgTodayYmd();
     dateEl.max=recOrgTodayYmd();
+    dateEl.value=st.hireConfirmDateDraft||dateEl.max;
+    recCandFormConfigurePickers(overlay,usePicker);
+    recCandFormSyncDateLabel(dateEl);
   }
   if(opts?.source==='detail'){
-    const overlay=document.getElementById('modal-rec-hire-confirm');
     overlay.style.visibility='';
     overlay.style.pointerEvents='';
     overlay.style.opacity='';
@@ -23804,7 +23813,7 @@ async function recHireConfirmOpen(opts){
     overlay.classList.remove('hidden');
   }else openModal('modal-rec-hire-confirm');
   recHireConfirmShowCapacity(blocked?'Todas las posiciones del requerimiento están ocupadas. Aumenta las posiciones requeridas antes de confirmar esta contratación.':'');
-  if(!blocked&&dateEl) dateEl.focus();
+  if(!blocked&&dateEl) (usePicker?dateEl.nextElementSibling:dateEl).focus();
 }
 async function recHireConfirmSubmit(){
   const st=recEnsureState();
@@ -23819,6 +23828,10 @@ async function recHireConfirmSubmit(){
   if(errEl) errEl.textContent='';
   if(!date){
     if(errEl) errEl.textContent='Indica la fecha de ingreso.';
+    return;
+  }
+  if(dateEl.max&&date>dateEl.max){
+    if(errEl) errEl.textContent='La fecha de ingreso no puede ser posterior a hoy.';
     return;
   }
   if(submit){ submit.dataset.recBusy='1'; submit.disabled=true; }
