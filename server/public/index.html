@@ -119,20 +119,38 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .section-subtitle{font-size:17px;color:rgba(255,255,255,.4);line-height:1.7;font-weight:400;}
 
 /* SERVICES */
-.services-section{background:linear-gradient(180deg,var(--d3) 0%,var(--d4) 100%);}
-.services-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;max-width:1100px;margin:0 auto;}
-.service-card{border-radius:var(--r-2xl);padding:48px 44px;position:relative;overflow:hidden;cursor:pointer;transition:var(--tr);border:1px solid rgba(139,92,246,.2);background:rgba(255,255,255,.03);backdrop-filter:blur(8px);}
+.services-section{background:linear-gradient(180deg,var(--d3) 0%,var(--d4) 100%);scroll-margin-top:68px;}
+.services-section .dark-section-inner{padding:clamp(24px,3vw,48px) clamp(16px,2.1vw,32px);}
+.services-section .section-header{max-width:820px;margin-bottom:clamp(20px,2.5vw,34px);}
+.services-section .section-title{font-size:clamp(28px,3.2vw,42px);letter-spacing:-.035em;margin-bottom:8px;}
+.services-section .section-subtitle{font-size:15px;line-height:1.5;color:rgba(255,255,255,.7);}
+.services-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(10px,1.1vw,16px);max-width:1320px;margin:0 auto;}
+.service-card{display:flex;flex-direction:column;align-items:flex-start;min-width:0;border-radius:var(--r-2xl);padding:clamp(12px,1.25vw,20px);position:relative;overflow:hidden;cursor:pointer;transition:var(--tr);border:1px solid rgba(139,92,246,.2);background:rgba(255,255,255,.03);backdrop-filter:blur(8px);}
 .service-card:hover{transform:translateY(-6px);box-shadow:0 24px 60px rgba(124,58,237,.25);border-color:rgba(139,92,246,.45);background:rgba(139,92,246,.06);}
-.service-card-label{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:100px;font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;margin-bottom:24px;background:rgba(167,139,250,.12);color:var(--violet-light);border:1px solid rgba(139,92,246,.2);}
-.service-card-icon{width:64px;height:64px;border-radius:var(--r-lg);display:flex;align-items:center;justify-content:center;margin-bottom:28px;font-size:28px;background:rgba(124,58,237,.15);box-shadow:0 8px 24px rgba(124,58,237,.15);border:1px solid rgba(139,92,246,.2);}
-.service-card-title{font-size:28px;font-weight:800;letter-spacing:-.5px;margin-bottom:14px;color:var(--white);}
-.service-card-desc{font-size:15px;line-height:1.7;margin-bottom:32px;color:rgba(255,255,255,.5);}
-.service-card-features{list-style:none;display:flex;flex-direction:column;gap:10px;margin-bottom:36px;}
-.service-card-features li{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500;color:rgba(255,255,255,.55);}
-.feature-check{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:11px;background:rgba(139,92,246,.15);color:var(--violet-light);}
-.service-card-cta{display:inline-flex;align-items:center;gap:8px;padding:12px 24px;border-radius:var(--r-sm);font-size:14px;font-weight:700;background:rgba(255,255,255,.07);color:var(--white);border:1px solid rgba(255,255,255,.12);cursor:pointer;transition:var(--tr-fast);font-family:'Inter',sans-serif;}
+.service-card-icon{width:40px;height:40px;border-radius:var(--r-sm);display:flex;align-items:center;justify-content:center;margin-bottom:10px;font-size:22px;background:rgba(124,58,237,.15);box-shadow:0 8px 24px rgba(124,58,237,.15);border:1px solid rgba(139,92,246,.2);}
+.service-card-title{font-size:clamp(18px,1.6vw,22px);font-weight:800;letter-spacing:-.03em;line-height:1.18;margin-bottom:8px;color:var(--white);}
+.service-card-desc{font-size:13px;line-height:1.45;margin-bottom:12px;color:rgba(255,255,255,.72);}
+.service-card-features{list-style:none;display:flex;flex-direction:column;gap:7px;margin-bottom:16px;}
+.service-card-features li{display:flex;align-items:flex-start;gap:6px;font-size:13px;line-height:1.38;font-weight:500;color:rgba(255,255,255,.78);}
+.feature-check{width:16px;height:16px;margin-top:1px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:10px;background:rgba(139,92,246,.15);color:var(--violet-light);}
+.service-card-cta{display:inline-flex;align-items:center;justify-content:center;gap:6px;align-self:stretch;min-height:38px;margin-top:auto;padding:7px 8px;border-radius:var(--r-sm);font-size:12px;line-height:1.25;font-weight:700;background:rgba(255,255,255,.07);color:var(--white);border:1px solid rgba(255,255,255,.12);cursor:pointer;transition:var(--tr-fast);font-family:'Inter',sans-serif;}
 .service-card-cta:hover{background:var(--assess-gradient);border-color:transparent;transform:translateY(-1px);}
-.service-card-bg-icon{position:absolute;right:-20px;bottom:-20px;font-size:120px;opacity:.04;pointer-events:none;line-height:1;}
+.service-card-cta:focus-visible{outline:2px solid var(--violet-light);outline-offset:2px;}
+.service-card-bg-icon{position:absolute;right:-10px;bottom:-12px;font-size:80px;opacity:.04;pointer-events:none;line-height:1;}
+@media(min-width:1024px){
+  .service-card-title{min-height:2.36em;}
+}
+@media(700px <= width < 1024px){
+  .services-grid{grid-template-columns:repeat(6,minmax(0,1fr));}
+  .service-card{grid-column:span 2;}
+  .service-card:nth-last-child(2){grid-column:2 / span 2;}
+}
+@media(width < 700px){
+  .services-grid{grid-template-columns:minmax(0,1fr);max-width:440px;}
+  .service-card{padding:16px;}
+  .service-card-desc,.service-card-features li{font-size:14px;}
+  .service-card-cta{min-height:44px;font-size:13px;}
+}
 
 /* METRICS */
 .metrics-section{background:linear-gradient(180deg,var(--d4) 0%,var(--d5) 100%);}
@@ -3546,7 +3564,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
 /* RESPONSIVE */
 @media(max-width:768px){
   .nav-center{display:none;}
-  .services-grid,.how-grid{grid-template-columns:1fr;}
+  .how-grid{grid-template-columns:1fr;}
   .metrics-grid{grid-template-columns:1fr 1fr;}
   .footer-inner{grid-template-columns:1fr 1fr;}
   .footer-bottom{flex-direction:column;gap:12px;text-align:center;}
@@ -3743,79 +3761,73 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
     <div class="dark-section-glow" style="width:500px;height:500px;background:radial-gradient(circle,rgba(124,58,237,.18) 0%,transparent 70%);top:-100px;right:-100px;"></div>
     <div class="dark-section-inner">
       <div class="section-header">
-        <span class="section-tag">Servicios Mind24</span>
-        <h2 class="section-title">Diseñado para cada<br>necesidad corporativa</h2>
+        <h2 class="section-title">Servicios Mind24</h2>
         <p class="section-subtitle">Recluta, evalúa y acompaña a tu equipo desde una misma plataforma.</p>
       </div>
       <div class="services-grid">
         <div class="service-card" onclick="openModal('modal-empleado')">
-          <div class="service-card-label"><span>✦</span> Mind24 Care</div>
-          <div class="service-card-icon">🧘</div>
+          <div class="service-card-icon" aria-hidden="true">🧘</div>
           <h3 class="service-card-title">Bienestar & Terapia</h3>
-          <p class="service-card-desc">Conecta a tus empleados con psicólogos certificados. Seguimiento continuo, sesiones privadas y soporte emocional dentro del entorno corporativo.</p>
+          <p class="service-card-desc">Mind24 Care conecta a tu equipo con psicólogos certificados.</p>
           <ul class="service-card-features">
-            <li><span class="feature-check">✓</span> Sesiones individuales con psicólogo</li>
-            <li><span class="feature-check">✓</span> Seguimiento de bienestar continuo</li>
-            <li><span class="feature-check">✓</span> Agenda inteligente y recordatorios</li>
-            <li><span class="feature-check">✓</span> Dashboard privado para empleados</li>
+            <li><span class="feature-check" aria-hidden="true">✓</span> Sesiones individuales</li>
+            <li><span class="feature-check" aria-hidden="true">✓</span> Seguimiento de bienestar</li>
+            <li><span class="feature-check" aria-hidden="true">✓</span> Agenda y recordatorios</li>
+            <li><span class="feature-check" aria-hidden="true">✓</span> Portal privado</li>
           </ul>
-          <button class="service-card-cta">Conocer más →</button>
-          <div class="service-card-bg-icon">🧠</div>
+          <button type="button" class="service-card-cta">Conocer más <span aria-hidden="true">→</span></button>
+          <div class="service-card-bg-icon" aria-hidden="true">🧠</div>
         </div>
         <div class="service-card" onclick="openModal('modal-evaluacion')">
-          <div class="service-card-label"><span>◈</span> Mind24 Assess</div>
-          <div class="service-card-icon">📊</div>
+          <div class="service-card-icon" aria-hidden="true">📊</div>
           <h3 class="service-card-title">Psicometrías & Evaluaciones</h3>
-          <p class="service-card-desc">Aplica pruebas psicométricas a candidatos y colaboradores. Obtén reportes detallados, análisis por competencias y datos para decisiones inteligentes.</p>
+          <p class="service-card-desc">Con Mind24 Assess, evalúa a candidatos y colaboradores.</p>
           <ul class="service-card-features">
-            <li><span class="feature-check">✓</span> Batería de evaluaciones certificadas</li>
-            <li><span class="feature-check">✓</span> Reportes automáticos y exportables</li>
-            <li><span class="feature-check">✓</span> Panel corporativo para HR</li>
-            <li><span class="feature-check">✓</span> Candidatos externos o empleados</li>
+            <li><span class="feature-check" aria-hidden="true">✓</span> Evaluaciones certificadas</li>
+            <li><span class="feature-check" aria-hidden="true">✓</span> Análisis por competencias</li>
+            <li><span class="feature-check" aria-hidden="true">✓</span> Reportes automáticos</li>
+            <li><span class="feature-check" aria-hidden="true">✓</span> Resultados exportables</li>
           </ul>
-          <button class="service-card-cta">Aplicar evaluación →</button>
-          <div class="service-card-bg-icon">📈</div>
+          <button type="button" class="service-card-cta">Aplicar evaluación <span aria-hidden="true">→</span></button>
+          <div class="service-card-bg-icon" aria-hidden="true">📈</div>
         </div>
         <div class="service-card" onclick="openModal('modal-empresa')">
-          <div class="service-card-label"><span aria-hidden="true">✦</span> Atracción de talento</div>
           <div class="service-card-icon" aria-hidden="true">💼</div>
           <h3 class="service-card-title">Vacantes y reclutamiento</h3>
-          <p class="service-card-desc">Abre vacantes y da seguimiento a tus candidatos desde su registro hasta el ingreso.</p>
+          <p class="service-card-desc">Acompaña a cada candidato desde su registro hasta el ingreso.</p>
           <ul class="service-card-features">
-            <li><span class="feature-check" aria-hidden="true">✓</span> Vacantes y control de plazas</li>
-            <li><span class="feature-check" aria-hidden="true">✓</span> Candidatos en un tablero Kanban por etapas</li>
+            <li><span class="feature-check" aria-hidden="true">✓</span> Vacantes y plazas</li>
+            <li><span class="feature-check" aria-hidden="true">✓</span> Kanban por etapas</li>
             <li><span class="feature-check" aria-hidden="true">✓</span> Agenda de entrevistas e ingresos</li>
             <li><span class="feature-check" aria-hidden="true">✓</span> Métricas de reclutamiento</li>
           </ul>
-          <button type="button" class="service-card-cta">Acceso para empresas <span aria-hidden="true">→</span></button>
+          <button type="button" class="service-card-cta">Soy Empresa <span aria-hidden="true">→</span></button>
           <div class="service-card-bg-icon" aria-hidden="true">🗂️</div>
         </div>
         <div class="service-card" onclick="openModal('modal-empresa')">
-          <div class="service-card-label"><span aria-hidden="true">◈</span> Control de jornada</div>
           <div class="service-card-icon" aria-hidden="true">⏱️</div>
           <h3 class="service-card-title">Reloj checador</h3>
-          <p class="service-card-desc">Registra la jornada de tus colaboradores con una liga de checado y consulta la asistencia desde el panel de empresa.</p>
+          <p class="service-card-desc">Comparte una liga para que tu equipo registre su jornada.</p>
           <ul class="service-card-features">
-            <li><span class="feature-check" aria-hidden="true">✓</span> Checadas de entrada, salida y comida</li>
-            <li><span class="feature-check" aria-hidden="true">✓</span> Vista diaria por colaborador</li>
-            <li><span class="feature-check" aria-hidden="true">✓</span> Corrección de checadas y justificación de incidencias</li>
-            <li><span class="feature-check" aria-hidden="true">✓</span> Descarga del registro semanal</li>
+            <li><span class="feature-check" aria-hidden="true">✓</span> Entrada, salida y comida</li>
+            <li><span class="feature-check" aria-hidden="true">✓</span> Asistencia diaria</li>
+            <li><span class="feature-check" aria-hidden="true">✓</span> Ajustes e incidencias</li>
+            <li><span class="feature-check" aria-hidden="true">✓</span> Descarga semanal</li>
           </ul>
-          <button type="button" class="service-card-cta">Acceso para empresas <span aria-hidden="true">→</span></button>
+          <button type="button" class="service-card-cta">Soy Empresa <span aria-hidden="true">→</span></button>
           <div class="service-card-bg-icon" aria-hidden="true">🕒</div>
         </div>
         <div class="service-card" onclick="openModal('modal-empresa')">
-          <div class="service-card-label"><span aria-hidden="true">✦</span> Operación diaria</div>
           <div class="service-card-icon" aria-hidden="true">👥</div>
           <h3 class="service-card-title">Gestión de equipos</h3>
-          <p class="service-card-desc">Organiza a tu equipo en un mismo lugar. Asigna horarios y metas, consulta su avance y reúne los documentos de cada colaborador.</p>
+          <p class="service-card-desc">Organiza la operación diaria y revisa el avance de tu equipo.</p>
           <ul class="service-card-features">
             <li><span class="feature-check" aria-hidden="true">✓</span> Directorio de colaboradores</li>
             <li><span class="feature-check" aria-hidden="true">✓</span> Horarios de trabajo</li>
-            <li><span class="feature-check" aria-hidden="true">✓</span> Metas y seguimiento del cumplimiento</li>
+            <li><span class="feature-check" aria-hidden="true">✓</span> Metas y cumplimiento</li>
             <li><span class="feature-check" aria-hidden="true">✓</span> Documentos por colaborador</li>
           </ul>
-          <button type="button" class="service-card-cta">Acceso para empresas <span aria-hidden="true">→</span></button>
+          <button type="button" class="service-card-cta">Soy Empresa <span aria-hidden="true">→</span></button>
           <div class="service-card-bg-icon" aria-hidden="true">🎯</div>
         </div>
       </div>
