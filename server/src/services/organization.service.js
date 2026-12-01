@@ -18,7 +18,7 @@ export async function createOrganization({ name, slug, credits = 0, empresaPorta
   });
 }
 
-export async function updateOrganization(id, { blocked, creditsDelta, name }) {
+export async function updateOrganization(id, { blocked, creditsDelta, name, mindFitnessEnabled }) {
   return prisma.$transaction(async (tx) => {
     const org = await tx.organization.findUnique({ where: { id } });
     if (!org) {
@@ -29,6 +29,7 @@ export async function updateOrganization(id, { blocked, creditsDelta, name }) {
     const data = {};
     const where = { id };
     if (typeof blocked === 'boolean') data.blocked = blocked;
+    if (typeof mindFitnessEnabled === 'boolean') data.mindFitnessEnabled = mindFitnessEnabled;
     if (name !== undefined) data.name = name.trim();
     if (typeof creditsDelta === 'number' && creditsDelta !== 0) {
       data.credits = { increment: creditsDelta };

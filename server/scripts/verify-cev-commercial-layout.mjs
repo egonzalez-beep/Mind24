@@ -27,12 +27,10 @@ const medidaIdx = sidebar.indexOf('id="cev-sidebar-medida-cta"');
 const cuentaIdx = sidebar.indexOf('sidebar-section-label">Cuenta');
 ok(cuentaIdx >= 0 && fitnessIdx > cuentaIdx && medidaIdx > fitnessIdx, 'orden sidebar: Cuenta → Mind Fitness → Módulo a la Medida');
 
-const adminStart = html.indexOf('id="view-dash-admin"');
-const adminEnd = html.indexOf('<!-- ═', adminStart + 50);
-const adminSlice = html.slice(adminStart, adminEnd > 0 ? adminEnd : adminStart + 80000);
 ok(
-  (adminSlice.match(/data-mind24-action="open-fitness-modal"/g) || []).length >= 1,
-  'sidebar fitness sigue en Panel admin',
+  /id="view-dash-admin" class="app-shell admin-module hidden"/.test(html) &&
+    sidebar.includes('data-admin-view="dash-fitness" data-mind24-action="open-fitness-modal"'),
+  'Panel Corporativo comparte el menú con acceso a Mind Fitness',
 );
 
 const initBlock = html.slice(

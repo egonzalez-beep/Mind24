@@ -177,7 +177,7 @@ export async function createUserInOrganizationForMaster({
     err.code = 'EMAIL_IN_USE';
     throw err;
   }
-  if (role !== 'empresa_admin' && role !== 'candidato') {
+  if (!['empresa_admin', 'candidato', 'psicologo'].includes(role)) {
     const err = new Error('Rol inválido.');
     err.code = 'VALIDATION_ERROR';
     throw err;

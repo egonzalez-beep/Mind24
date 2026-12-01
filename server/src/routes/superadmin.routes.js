@@ -109,7 +109,7 @@ router.post('/users', async (req, res, next) => {
         email: z.string().email(),
         fullName: z.string().min(2).max(200),
         password: z.string().min(8).max(200).optional(),
-        role: z.enum(['empresa_admin', 'candidato']),
+        role: z.enum(['empresa_admin', 'candidato', 'psicologo']),
         creditsGrantToOrg: z.number().int().min(10).max(1000).optional(),
       })
       .parse(req.body);
@@ -131,14 +131,15 @@ router.post('/users', async (req, res, next) => {
 
 router.patch('/organizations/:id', async (req, res, next) => {
   try {
-    const { blocked, creditsDelta, name } = z
+    const { blocked, creditsDelta, name, mindFitnessEnabled } = z
       .object({
         blocked: z.boolean().optional(),
         creditsDelta: z.number().int().optional(),
         name: z.string().min(2).max(200).optional(),
+        mindFitnessEnabled: z.boolean().optional(),
       })
       .parse(req.body);
-    const org = await updateOrganization(req.params.id, { blocked, creditsDelta, name });
+    const org = await updateOrganization(req.params.id, { blocked, creditsDelta, name, mindFitnessEnabled });
     res.json({ organization: org });
   } catch (e) {
     next(e);

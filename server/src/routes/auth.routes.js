@@ -51,25 +51,22 @@ router.post('/candidate-access', loginRateLimiter, async (req, res, next) => {
 
 router.post('/login', loginRateLimiter, async (req, res, next) => {
   try {
-    const { email, password } = z
+    const { email, password, expectedRole } = z
       .object({
         email: z.string().email(),
         password: z.string().min(1).max(200),
+        expectedRole: z.enum(['empresa_admin', 'psicologo']).optional(),
       })
       .parse(req.body);
     const user = await authenticateUser(email, password);
+    if (expectedRole && expectedRole !== user.role) {
+      return res.status(403).json({ error: 'FORBIDDEN', message: 'Esta cuenta no tiene acceso a este portal.' });
+    }
     await regenerateSession(req);
     Object.assign(req.session, toSessionPayload(user));
 
     // Créditos de facturación viven en Organization.credits (no en User.adminCredits).
-    let orgCredits = 0;
-    if (user.organizationId) {
-      const org = await prisma.organization.findUnique({
-        where: { id: user.organizationId },
-        select: { credits: true },
-      });
-      orgCredits = org?.credits ?? 0;
-    }
+    const orgCredits = user.organization?.credits ?? 0;
 
     res.json({
       user: {
@@ -80,13 +77,22 @@ router.post('/login', loginRateLimiter, async (req, res, next) => {
         organizationId: user.organizationId,
         adminCredits: user.adminCredits ?? 0,
         orgCredits,
-        aspenPioneer: isPioneerAspenAdminEmail(user.email),
+        ...companyAccess(user),
       },
     });
   } catch (e) {
     next(e);
   }
 });
+
+function companyAccess(user) {
+  const org = user.organization;
+  const companyAdmin = user.role === 'empresa_admin' && org?.empresaPortalEnabled === true && !org.blocked;
+  return {
+    aspenPioneer: companyAdmin && isPioneerAspenAdminEmail(user.email),
+    mindFitnessEnabled: companyAdmin && org.mindFitnessEnabled === true,
+  };
+}
 
 router.post('/logout', (req, res, next) => {
   // Diagnóstico temporal: quién llama a logout (no altera la sesión).
@@ -117,19 +123,24 @@ router.get('/me', async (req, res, next) => {
         role: true,
         organizationId: true,
         adminCredits: true,
-        organization: { select: { credits: true } },
+        organization: { select: { credits: true, empresaPortalEnabled: true, mindFitnessEnabled: true, blocked: true } },
       },
     });
     if (!u) {
       return res.status(401).json({ error: 'UNAUTHENTICATED', message: 'Sesión inválida.' });
     }
-    const orgCredits = u.organization?.credits ?? 0;
+    const { organization, ...user } = u;
+    if (u.role === 'psicologo' && (!organization?.empresaPortalEnabled || organization.blocked)) {
+      return res.status(403).json({ error: 'FORBIDDEN', message: 'Tu acceso al portal está desactivado.' });
+    }
+    const orgCredits = organization?.credits ?? 0;
     res.json({
       user: {
-        ...u,
+        ...user,
+        organization: organization ? { credits: orgCredits } : null,
         adminCredits: u.adminCredits ?? 0,
         orgCredits,
-        aspenPioneer: isPioneerAspenAdminEmail(u.email),
+        ...companyAccess(u),
       },
     });
   } catch (e) {

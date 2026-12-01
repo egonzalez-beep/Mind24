@@ -31,7 +31,7 @@ export async function authenticateUser(email, password) {
     err.code = 'INVALID_CREDENTIALS';
     throw err;
   }
-  if ((user.role === 'empresa_admin' || user.role === 'candidato') && user.organizationId) {
+  if (user.role === 'psicologo' || (['empresa_admin', 'candidato'].includes(user.role) && user.organizationId)) {
     const org = user.organization;
     if (!org?.empresaPortalEnabled) {
       const err = new Error(
