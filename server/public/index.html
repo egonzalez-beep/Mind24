@@ -1246,13 +1246,13 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
 #view-dash-recruitment .rec-pipeline-header{flex-shrink:0;}
 #view-dash-recruitment #rec-pane-candidates{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--purple-border) transparent;}
 #view-dash-recruitment #rec-pane-metrics{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;}
-#rec-metrics-host{flex:1;min-height:0;min-width:0;overflow-y:auto;container:rec-metrics / inline-size;scrollbar-width:thin;scrollbar-color:var(--purple-border) transparent;}
+#rec-metrics-host{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;overflow-y:auto;container:rec-metrics / inline-size;scrollbar-width:thin;scrollbar-color:var(--purple-border) transparent;}
 .rec-metrics-month-nav{display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid var(--purple-border);border-radius:10px;padding:2px;max-width:100%;}
 .rec-metrics-month-btn{display:grid;place-items:center;flex-shrink:0;border:0;background:transparent;width:32px;height:32px;border-radius:7px;cursor:pointer;color:var(--purple-dark);}
 .rec-metrics-month-btn .admin-nav-icon{width:14px;height:14px;}
 .rec-metrics-month-btn:hover{background:var(--purple-light);color:var(--purple-dark);}
 .rec-metrics-month-label{font-size:12px;font-weight:700;color:var(--purple-deep);min-width:106px;text-align:center;}
-.rec-metrics-kpi-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:10px;align-items:stretch;}
+.rec-metrics-kpi-grid{display:grid;flex:none;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:10px;align-items:stretch;}
 @container rec-metrics (max-width:1049px){.rec-metrics-kpi-grid{grid-template-columns:repeat(4,minmax(0,1fr));}}
 @container rec-metrics (max-width:679px){.rec-metrics-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @container rec-metrics (max-width:439px){.rec-metrics-kpi-grid{grid-template-columns:minmax(0,1fr);}}
@@ -1311,6 +1311,11 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
 .rec-metrics-cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;}
 .rec-metrics-cal-dow{font-size:10px;font-weight:700;color:var(--slate-400);text-align:center;padding:2px 0 4px;}
 .rec-metrics-cal-cell{position:relative;border-radius:8px;border:1px solid var(--slate-100);min-height:clamp(41px,6.2dvh,52px);padding:3px 4px 4px;background:#fafafa;display:flex;align-items:flex-end;justify-content:center;cursor:default;}
+@container rec-metrics (min-width:650px){
+  .rec-metrics-main{flex:1 0 auto;}
+  .rec-metrics-calendar{align-self:stretch;display:flex;flex-direction:column;}
+  .rec-metrics-cal-grid{flex:1 0 auto;grid-template-rows:auto;grid-auto-rows:minmax(0,1fr);}
+}
 .rec-metrics-cal-cell.out-month{opacity:.35;background:transparent;border-color:transparent;}
 .rec-metrics-cal-cell.is-today{border-color:#94a3b8;background:#f8fafc;}
 .rec-metrics-cal-cell.is-peak{border-color:#8b5cf6;box-shadow:inset 0 0 0 1px #8b5cf6;background:#f5f1ff;}
@@ -3676,7 +3681,37 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
 .admin-section-header{position:relative;isolation:isolate;overflow:hidden;min-height:88px;display:flex;align-items:center;flex-shrink:0;padding:8px clamp(12px,2.2vw,28px);border-bottom:1px solid var(--purple-mid);background:#f7f4ff;}
 .admin-section-header h1{margin:0;font-size:clamp(27px,3vw,40px);font-weight:800;letter-spacing:-.045em;line-height:1.12;color:var(--purple-deep);}
 .company-panel-content{min-width:0;}
-.portal-preview-note{font-size:13px;color:var(--slate-600);}
+.fitness-dashboard{display:grid;align-content:start;gap:14px;min-width:0;}
+.fitness-intro{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--purple-border);border-radius:14px;background:var(--purple-light);}
+.fitness-intro .admin-nav-art{width:44px;height:44px;flex:none;}
+.fitness-intro h2{font-size:21px;color:var(--purple-deep);}
+.fitness-intro p,.fitness-period{font-size:13px;color:var(--slate-600);}
+.fitness-summary,.fitness-panels{display:grid;gap:12px;}
+.fitness-summary{grid-template-columns:repeat(3,minmax(0,1fr));}
+.fitness-summary>div,.fitness-panel{min-width:0;padding:14px;}
+.fitness-summary>div{border:1px solid var(--slate-200);border-radius:12px;background:#fff;}
+.fitness-summary dt{font-size:12px;font-weight:650;color:var(--slate-600);}
+.fitness-summary dd{margin:4px 0 0;font-size:24px;font-weight:800;color:var(--purple-deep);font-variant-numeric:tabular-nums;}
+.fitness-panels{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;}
+.fitness-panel h2{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:16px;color:var(--purple-deep);}
+.fitness-panel h2 .admin-nav-art{width:28px;height:28px;flex:none;}
+.fitness-list,.fitness-week{list-style:none;margin:0;padding:0;}
+.fitness-list li+li{border-top:1px solid var(--slate-100);}
+.fitness-list li{padding:8px 0;font-size:13px;}
+.fitness-row{display:flex;align-items:baseline;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;}
+.fitness-row small{display:block;margin-top:2px;color:var(--slate-600);}
+.fitness-row>span{font-size:12px;font-weight:700;color:var(--purple-dark);}
+.fitness-list progress{display:block;width:100%;height:7px;margin-top:6px;accent-color:var(--purple);}
+.fitness-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0;}
+.fitness-week li{display:grid;justify-items:center;gap:3px;padding:6px 0;border:1px solid var(--slate-100);border-radius:8px;background:var(--slate-50);font-size:12px;font-weight:750;}
+.fitness-week abbr{font-size:10px;font-weight:650;color:var(--slate-600);text-decoration:none;}
+.fitness-week .has-session{border-color:var(--purple-border);background:var(--purple-light);color:var(--purple-deep);}
+.fitness-week li::after{content:'';width:5px;height:5px;border-radius:50%;}
+.fitness-week .has-session::after{background:var(--purple);}
+.fitness-upload{margin-top:8px;}
+.fitness-upload:disabled{opacity:.62;cursor:default;}
+@media(max-width:900px){.fitness-panels{grid-template-columns:minmax(0,1fr);}}
+@media(max-width:520px){.fitness-summary{grid-template-columns:minmax(0,1fr);gap:6px;}.fitness-summary>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;}.fitness-summary dd{margin:0;font-size:19px;}}
 .portal-preview-note{margin-bottom:16px;}
 .portal-login-error{margin-bottom:10px;color:#b91c1c;font-size:13px;}
 #view-dash-psicologo .back-btn{min-height:38px;}
@@ -4747,95 +4782,64 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
 <div id="view-dash-fitness" class="app-shell admin-module hidden">
   <main class="main-content">
     <header class="admin-section-header">
-      <div class="admin-nav-title"><div class="admin-mobile-controls" data-admin-notif-slot><button type="button" class="admin-menu-toggle" aria-label="Menú principal" aria-expanded="false" aria-controls="admin-sidebar" onclick="mind24AdminSetMenuOpen(true)"><svg class="admin-nav-icon" aria-hidden="true"><use href="#admin-icon-menu"/></svg></button></div><h1>Bienestar Organizacional</h1></div>
+      <div class="admin-nav-title">
+        <div class="admin-mobile-controls" data-admin-notif-slot><button type="button" class="admin-menu-toggle" aria-label="Menú principal" aria-expanded="false" aria-controls="admin-sidebar" onclick="mind24AdminSetMenuOpen(true)"><svg class="admin-nav-icon" aria-hidden="true"><use href="#admin-icon-menu"/></svg></button></div>
+        <h1>Bienestar Organizacional</h1>
+      </div>
     </header>
-    <div class="page-content company-panel-content">
-      <p class="portal-preview-note">Vista previa de Mind Fitness con datos de ejemplo.</p>
-      <div class="stats-grid">
-        <div class="stat-card"><div class="stat-card-hd"><div class="stat-icon si-g">👥</div><span class="stat-trend trend-up">↑ +4%</span></div><div class="stat-value">48</div><div class="stat-label">Empleados activos</div></div>
-        <div class="stat-card"><div class="stat-card-hd"><div class="stat-icon si-p">📋</div><span class="stat-trend trend-up">↑ +12%</span></div><div class="stat-value">12</div><div class="stat-label">Evaluaciones este mes</div></div>
-        <div class="stat-card"><div class="stat-card-hd"><div class="stat-icon si-b">🧘</div><span class="stat-trend trend-up">↑ +8%</span></div><div class="stat-value">87%</div><div class="stat-label">Índice bienestar</div></div>
-        <div class="stat-card"><div class="stat-card-hd"><div class="stat-icon si-a">🗓</div><span class="stat-trend trend-dn">↓ -2%</span></div><div class="stat-value">6</div><div class="stat-label">Sesiones pendientes</div></div>
+    <div class="page-content fitness-dashboard">
+      <div class="fitness-intro">
+        <svg class="admin-nav-art" aria-hidden="true"><use href="#admin-art-heart"/></svg>
+        <div><h2>Mind Fitness</h2><p>Vista previa con datos de ejemplo.</p></div>
       </div>
-      <div class="dash-grid">
-        <div class="card">
-          <div class="card-header"><div><div class="card-title">Actividad Reciente</div><div class="card-subtitle">Últimos movimientos</div></div><button class="card-action">Ver todo</button></div>
-          <div class="card-body">
-            <div class="act-list">
-              <div class="act-item"><div class="act-dot d-p"></div><div class="act-info"><div class="act-title">Carlos R. completó evaluación DISC</div><div class="act-sub">Mind24 Assess · Perfil D-Alto</div></div><span class="act-time">hace 2h</span></div>
-              <div class="act-item"><div class="act-dot d-p"></div><div class="act-info"><div class="act-title">Sesión de seguimiento — Laura G.</div><div class="act-sub">Mind24 Care · Psic. Rodríguez</div></div><span class="act-time">hace 3h</span></div>
-              <div class="act-item"><div class="act-dot d-b"></div><div class="act-info"><div class="act-title">4 nuevos candidatos registrados</div><div class="act-sub">Proceso: Ventas Q2</div></div><span class="act-time">hace 5h</span></div>
-              <div class="act-item"><div class="act-dot d-a"></div><div class="act-info"><div class="act-title">Reporte mensual generado</div><div class="act-sub">Bienestar corporativo · Mayo 2024</div></div><span class="act-time">Ayer</span></div>
-            </div>
-          </div>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:16px;">
-          <div class="card">
-            <div class="card-header"><div class="card-title">Agenda Mayo</div></div>
-            <div class="card-body">
-              <div class="mini-cal">
-                <div class="cal-hd"><span class="cal-month">Mayo 2024</span><div class="cal-nav"><button class="cal-nav-btn">‹</button><button class="cal-nav-btn">›</button></div></div>
-                <div class="cal-days-hd"><div class="cal-dl">L</div><div class="cal-dl">M</div><div class="cal-dl">X</div><div class="cal-dl">J</div><div class="cal-dl">V</div><div class="cal-dl">S</div><div class="cal-dl">D</div></div>
-                <div class="cal-grid">
-                  <div class="cal-day other-m">29</div><div class="cal-day other-m">30</div><div class="cal-day">1</div><div class="cal-day has-ev">2</div><div class="cal-day">3</div><div class="cal-day">4</div><div class="cal-day">5</div>
-                  <div class="cal-day">6</div><div class="cal-day has-ev">7</div><div class="cal-day">8</div><div class="cal-day">9</div><div class="cal-day has-ev">10</div><div class="cal-day">11</div><div class="cal-day">12</div>
-                  <div class="cal-day">13</div><div class="cal-day has-ev">14</div><div class="cal-day today">15</div><div class="cal-day">16</div><div class="cal-day">17</div><div class="cal-day">18</div><div class="cal-day">19</div>
-                  <div class="cal-day has-ev">20</div><div class="cal-day">21</div><div class="cal-day">22</div><div class="cal-day">23</div><div class="cal-day has-ev">24</div><div class="cal-day">25</div><div class="cal-day">26</div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="card">
-            <div class="card-header"><div class="card-title">Evaluaciones en curso</div></div>
-            <div class="card-body">
-              <div class="prog-item"><div class="prog-label"><span class="prog-name">DISC Conductual</span><span class="prog-pct">8/10</span></div><div class="prog-track"><div class="prog-fill pf-p" style="width:80%"></div></div></div>
-              <div class="prog-item"><div class="prog-label"><span class="prog-name">Test Cleaver</span><span class="prog-pct">5/8</span></div><div class="prog-track"><div class="prog-fill pf-p" style="width:62%"></div></div></div>
-              <div class="prog-item"><div class="prog-label"><span class="prog-name">Honestidad</span><span class="prog-pct">12/12</span></div><div class="prog-track"><div class="prog-fill pf-p" style="width:100%"></div></div></div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="dash-grid-3">
-        <div class="card">
-          <div class="card-header"><div><div class="card-title">Empleados</div><div class="card-subtitle">Actividad de bienestar</div></div><button class="card-action">Ver todos</button></div>
-          <div class="card-body">
-            <div class="ppl-list">
-              <div class="ppl-row"><div class="p-av" style="background:var(--care-gradient);">LG</div><div class="p-info"><div class="p-name">Laura García</div><div class="p-role">Marketing · 4 sesiones</div></div><span class="p-badge pb-active">Activo</span></div>
-              <div class="ppl-row"><div class="p-av" style="background:linear-gradient(135deg,#60A5FA,#2563EB);">CR</div><div class="p-info"><div class="p-name">Carlos Ruiz</div><div class="p-role">Ventas · 2 sesiones</div></div><span class="p-badge pb-review">Revisión</span></div>
-              <div class="ppl-row"><div class="p-av" style="background:var(--assess-gradient);">MP</div><div class="p-info"><div class="p-name">María Pérez</div><div class="p-role">Finanzas · 6 sesiones</div></div><span class="p-badge pb-active">Activo</span></div>
-              <div class="ppl-row"><div class="p-av" style="background:linear-gradient(135deg,#F59E0B,#D97706);">JL</div><div class="p-info"><div class="p-name">José López</div><div class="p-role">TI · Sin sesiones</div></div><span class="p-badge pb-new">Nuevo</span></div>
-            </div>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card-header"><div><div class="card-title">Candidatos</div><div class="card-subtitle">Evaluaciones activas</div></div><button class="card-action" onclick="showView('dash-crear-eval')">+ Nuevo</button></div>
-          <div class="card-body">
-            <div class="ppl-list">
-              <div class="ppl-row"><div class="p-av" style="background:var(--assess-gradient);">AR</div><div class="p-info"><div class="p-name">Ana Ramos</div><div class="p-role">Gerente Ventas · Honestidad</div></div><span class="p-badge pb-new">Pendiente</span></div>
-              <div class="ppl-row"><div class="p-av" style="background:linear-gradient(135deg,#A78BFA,#7C3AED);">DM</div><div class="p-info"><div class="p-name">Diego Mora</div><div class="p-role">Dev Senior · DISC</div></div><span class="p-badge pb-review">En curso</span></div>
-              <div class="ppl-row"><div class="p-av" style="background:linear-gradient(135deg,#34D399,#059669);">SC</div><div class="p-info"><div class="p-name">Sofía Castro</div><div class="p-role">Analista · Zavic</div></div><span class="p-badge pb-done">Completo</span></div>
-            </div>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card-header"><div><div class="card-title">Índice de Bienestar</div><div class="card-subtitle">Últimas 7 semanas</div></div></div>
-          <div class="card-body">
-            <div style="display:flex;align-items:flex-end;gap:6px;height:80px;margin-bottom:12px;">
-              <div style="flex:1;border-radius:4px 4px 0 0;height:60%;background:var(--assess-gradient);opacity:.35;"></div>
-              <div style="flex:1;border-radius:4px 4px 0 0;height:70%;background:var(--assess-gradient);opacity:.5;"></div>
-              <div style="flex:1;border-radius:4px 4px 0 0;height:55%;background:var(--assess-gradient);opacity:.6;"></div>
-              <div style="flex:1;border-radius:4px 4px 0 0;height:80%;background:var(--assess-gradient);opacity:.7;"></div>
-              <div style="flex:1;border-radius:4px 4px 0 0;height:75%;background:var(--assess-gradient);opacity:.8;"></div>
-              <div style="flex:1;border-radius:4px 4px 0 0;height:90%;background:var(--assess-gradient);opacity:.9;"></div>
-              <div style="flex:1;border-radius:4px 4px 0 0;height:87%;background:var(--assess-gradient);"></div>
-            </div>
-            <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--slate-400);font-weight:600;margin-bottom:16px;"><span>S1</span><span>S2</span><span>S3</span><span>S4</span><span>S5</span><span>S6</span><span>S7</span></div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-              <div style="background:var(--purple-light);border-radius:var(--r-sm);padding:10px 12px;"><div style="font-size:20px;font-weight:900;color:var(--purple);">87%</div><div style="font-size:11px;color:var(--purple-dark);font-weight:600;">Bienestar general</div></div>
-              <div style="background:var(--purple-mid);border-radius:var(--r-sm);padding:10px 12px;"><div style="font-size:20px;font-weight:900;color:var(--purple);">4.2</div><div style="font-size:11px;color:var(--purple-dark);font-weight:600;">Satisfacción media</div></div>
-            </div>
-          </div>
-        </div>
+      <dl class="fitness-summary">
+        <div><dt>Colaboradores inscritos</dt><dd>24</dd></div>
+        <div><dt>Avance promedio en cursos</dt><dd>68%</dd></div>
+        <div><dt>Sesiones esta semana</dt><dd>3</dd></div>
+      </dl>
+      <div class="fitness-panels">
+        <section class="card fitness-panel" aria-labelledby="fitness-progress">
+          <h2 id="fitness-progress"><svg class="admin-nav-art" aria-hidden="true"><use href="#admin-art-team"/></svg>Progreso de colaboradores</h2>
+          <ul class="fitness-list">
+            <li><div class="fitness-row"><div><strong>Laura G.</strong><small>Comunicación en el equipo</small></div><span>75%</span></div><progress aria-label="Avance de Laura G." max="100" value="75">75%</progress></li>
+            <li><div class="fitness-row"><div><strong>Carlos R.</strong><small>Manejo del estrés</small></div><span>40%</span></div><progress aria-label="Avance de Carlos R." max="100" value="40">40%</progress></li>
+            <li><div class="fitness-row"><div><strong>María P.</strong><small>Hábitos de bienestar</small></div><span>100%</span></div><progress aria-label="Avance de María P." max="100" value="100">100%</progress></li>
+          </ul>
+        </section>
+        <section class="card fitness-panel" aria-labelledby="fitness-schedule">
+          <h2 id="fitness-schedule"><svg class="admin-nav-art" aria-hidden="true"><use href="#admin-art-calendar"/></svg>Sesiones psicológicas</h2>
+          <p class="fitness-period">7 al 13 de diciembre</p>
+          <ul class="fitness-week" aria-label="Calendario semanal de ejemplo">
+            <li><abbr title="Lunes">Lun</abbr><span>7</span></li>
+            <li class="has-session"><abbr title="Martes">Mar</abbr><span>8</span><span class="visually-hidden">Sesión programada</span></li>
+            <li><abbr title="Miércoles">Mié</abbr><span>9</span></li>
+            <li class="has-session"><abbr title="Jueves">Jue</abbr><span>10</span><span class="visually-hidden">Sesión programada</span></li>
+            <li class="has-session"><abbr title="Viernes">Vie</abbr><span>11</span><span class="visually-hidden">Sesión programada</span></li>
+            <li><abbr title="Sábado">Sáb</abbr><span>12</span></li>
+            <li><abbr title="Domingo">Dom</abbr><span>13</span></li>
+          </ul>
+          <ul class="fitness-list">
+            <li class="fitness-row"><strong>Martes 8</strong><span>10:00</span></li>
+            <li class="fitness-row"><strong>Jueves 10</strong><span>12:30</span></li>
+            <li class="fitness-row"><strong>Viernes 11</strong><span>09:00</span></li>
+          </ul>
+        </section>
+        <section class="card fitness-panel" aria-labelledby="fitness-training">
+          <h2 id="fitness-training"><svg class="admin-nav-art" aria-hidden="true"><use href="#admin-art-list"/></svg>Aula de capacitación</h2>
+          <ul class="fitness-list">
+            <li class="fitness-row"><div><strong>Manejo del estrés</strong><small>3 lecciones</small></div><span>18 inscritos</span></li>
+            <li class="fitness-row"><div><strong>Comunicación en el equipo</strong><small>4 lecciones</small></div><span>14 inscritos</span></li>
+            <li class="fitness-row"><div><strong>Hábitos de bienestar</strong><small>2 lecciones</small></div><span>12 inscritos</span></li>
+          </ul>
+        </section>
+        <section class="card fitness-panel" aria-labelledby="fitness-materials">
+          <h2 id="fitness-materials"><svg class="admin-nav-art" aria-hidden="true"><use href="#admin-art-new"/></svg>Materiales didácticos</h2>
+          <ul class="fitness-list">
+            <li class="fitness-row"><strong>Guía de pausas activas</strong><span>PDF</span></li>
+            <li class="fitness-row"><strong>Ejercicio de respiración</strong><span>Audio</span></li>
+          </ul>
+          <button type="button" class="card-action fitness-upload" disabled>Cargar material</button>
+        </section>
       </div>
     </div>
   </main>
@@ -5237,7 +5241,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
     <button type="button" class="sidebar-item" data-skip-sidebar-active="1" data-admin-view="dash-kiosk-clock" onclick="mind24AdminNavigate(this)"><svg class="admin-nav-art" aria-hidden="true"><use href="#admin-art-clock"/></svg><span class="admin-nav-label">Reloj checador</span></button>
     <div class="sidebar-section-label">Cuenta</div>
     <button type="button" class="sidebar-item hidden" data-skip-sidebar-active="1" id="cev-nav-aspen-admin" data-admin-view="dash-aspen" onclick="mind24AdminNavigate(this)"><svg class="admin-nav-art" aria-hidden="true"><use href="#admin-art-team"/></svg><span class="admin-nav-label">Administradores Aspen</span></button>
-    <button type="button" class="sidebar-item admin-nav-fitness" data-skip-sidebar-active="1" id="cev-sidebar-fitness-cta" data-admin-view="dash-fitness" data-mind24-action="open-fitness-modal" onclick="mind24AdminSetMenuOpen(false,true);mind24OpenFitnessModal(event)"><svg class="admin-nav-art" aria-hidden="true"><use href="#admin-art-heart"/></svg><span class="admin-nav-label">Mind Fitness · Bienestar Organizacional</span></button>
+    <button type="button" class="sidebar-item admin-nav-fitness" data-skip-sidebar-active="1" id="cev-sidebar-fitness-cta" data-admin-view="dash-fitness" onclick="mind24AdminNavigate(this)"><svg class="admin-nav-art" aria-hidden="true"><use href="#admin-art-heart"/></svg><span class="admin-nav-label">Mind Fitness · Bienestar Organizacional</span></button>
     <button type="button" class="sidebar-item" data-skip-sidebar-active="1" id="cev-sidebar-medida-cta" onclick="mind24AdminSetMenuOpen(false,true);mind24OpenMedidaModal(event)"><svg class="admin-nav-art" aria-hidden="true"><use href="#admin-art-custom"/></svg><span class="admin-nav-label">Módulo a la medida</span></button>
   </nav>
   <div class="sidebar-footer">
@@ -6902,22 +6906,6 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
   </div>
   <div class="mind24-notif-popover-body" id="mind24-notif-body"></div>
 </div>
-<div id="m24-fitness-modal" class="m24-fitness-overlay hidden" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="m24-fitness-title" onclick="if(event.target===this)mind24CloseFitnessModal()">
-  <div class="m24-fitness-card" onclick="event.stopPropagation()">
-    <button type="button" class="m24-fitness-close" onclick="mind24CloseFitnessModal()" aria-label="Cerrar">×</button>
-    <div class="m24-fitness-card-inner">
-      <div class="m24-fitness-kicker">Mind24 Care + Assess</div>
-      <h2 id="m24-fitness-title" class="m24-fitness-title">Bienestar Corporativo y Mindfulness.</h2>
-      <ul class="m24-fitness-list" style="text-align:left;display:flex;flex-direction:column;gap:8px;margin:0 0 24px 0;padding-left:18px;color:rgba(255,255,255,.92);font-size:14px;line-height:1.55;">
-        <li>Evaluaciones psicológicas para tus colaboradores.</li>
-        <li>Índices de bienestar.</li>
-        <li>Talleres y capacitaciones.</li>
-      </ul>
-      <a class="m24-fitness-cta" href="https://wa.me/524428339128" target="_blank" rel="noopener noreferrer">Contactar al área de ventas</a>
-    </div>
-  </div>
-</div>
-
 <div id="m24-medida-modal" class="m24-fitness-overlay hidden" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="m24-medida-title" onclick="if(event.target===this)mind24CloseMedidaModal()">
   <div class="m24-fitness-card" style="max-width:520px;background:linear-gradient(168deg,#022c22 0%,#064e3b 38%,#065f46 72%,#0d9488 100%);" onclick="event.stopPropagation()">
     <button type="button" class="m24-fitness-close" onclick="mind24CloseMedidaModal()" aria-label="Cerrar">×</button>
@@ -7074,70 +7062,7 @@ function mind24AdminNavigate(button){
   if(recTab) recEnsureState().moduleTab=recTab;
   showView(adminView);
 }
-window.__mind24FitnessModalOpen = false;
 window.__cevLastNav = 'nueva';
-const MIND24_FITNESS_WHATSAPP_URL='https://wa.me/524428339128';
-
-function mind24EnsureFitnessModalInBody(){
-  const modal=document.getElementById('m24-fitness-modal');
-  if(!modal) return null;
-  if(modal.parentElement!==document.body) document.body.appendChild(modal);
-  return modal;
-}
-
-function mind24OpenFitnessModal(ev){
-  if(ev){ ev.preventDefault(); ev.stopPropagation(); }
-  if(mind24CanOpenFitness()){
-    showView('dash-fitness');
-    return;
-  }
-  window.__mind24FitnessModalOpen=true;
-  const modal=mind24EnsureFitnessModalInBody();
-  if(!modal){
-    console.error('[mind24] No se encontró #m24-fitness-modal en el DOM.');
-    return;
-  }
-  modal.classList.remove('hidden');
-  modal.setAttribute('aria-hidden','false');
-  modal.style.display='flex';
-  modal.style.pointerEvents='auto';
-  modal.style.visibility='visible';
-  modal.style.opacity='1';
-  modal.style.zIndex='2600';
-  document.documentElement.style.overflow='hidden';
-  document.body.style.overflow='hidden';
-  document.body.style.pointerEvents='';
-  if(typeof crearEvalSyncSidebarActive==='function') crearEvalSyncSidebarActive();
-}
-
-function mind24CloseFitnessModal(){
-  window.__mind24FitnessModalOpen=false;
-  const m=document.getElementById('m24-fitness-modal');
-  if(m){
-    m.classList.add('hidden');
-    m.setAttribute('aria-hidden','true');
-    m.style.display='';
-    m.style.pointerEvents='none';
-    m.style.visibility='hidden';
-    m.style.opacity='';
-  }
-  const anyOv=document.querySelector('.modal-overlay:not(.hidden)');
-  const cev=document.getElementById('cev-success-modal');
-  const cevOpen=cev && !cev.classList.contains('hidden');
-  if(!anyOv && !cevOpen){
-    document.body.style.overflow='';
-    document.documentElement.style.overflow='';
-    document.body.style.pointerEvents='';
-  }
-}
-
-function crearEvalOpenFitnessModal(ev){ mind24OpenFitnessModal(ev); }
-function crearEvalCloseFitnessModal(){ mind24CloseFitnessModal(); }
-
-window.mind24OpenFitnessModal=mind24OpenFitnessModal;
-window.mind24CloseFitnessModal=mind24CloseFitnessModal;
-window.crearEvalOpenFitnessModal=crearEvalOpenFitnessModal;
-window.crearEvalCloseFitnessModal=crearEvalCloseFitnessModal;
 function mind24EnsureMedidaModalInBody(){
   const modal=document.getElementById('m24-medida-modal');
   if(!modal) return null;
@@ -7601,8 +7526,7 @@ async function mind24RefreshEmpresaAdminSessionMeta(){
     if(me?.user?.id===u.id){ window.__MIND24_USER=Object.assign({},u,me.user); }
   }catch(e){ console.warn('[auth/me]',e); }
   mind24RefreshEmpresaAdminDashboardChrome();
-  const activeRestricted=document.querySelector('#view-dash-aspen:not(.hidden),#view-dash-fitness:not(.hidden)');
-  if(activeRestricted&&!canAccessView(activeRestricted.id.slice(5))) showView('dash-crear-eval');
+  if(document.querySelector('#view-dash-aspen:not(.hidden)')&&!mind24IsPioneerAspenAdmin()) showView('dash-crear-eval');
 }
 let mind24AdminCreditsRefreshTimer=0;
 function mind24RefreshVisibleAdminCredits(){
@@ -7621,10 +7545,6 @@ function mind24IsMasterAdminRole(role){
 function mind24IsPioneerAspenAdmin(){
   const u=window.__MIND24_USER;
   return u?.role==='empresa_admin'&&u.aspenPioneer===true;
-}
-function mind24CanOpenFitness(){
-  const u=window.__MIND24_USER;
-  return u?.role==='empresa_admin'&&u.mindFitnessEnabled===true;
 }
 function mind24UpdateAspenPioneerVisibility(){
   const w=document.getElementById('aspen-pioneer-wrap');
@@ -8802,7 +8722,6 @@ function canAccessView(name){
     const u=window.__MIND24_USER;
     if(!u||u.role!=='empresa_admin'){ openModal('modal-empresa'); return false; }
     if(name==='dash-aspen') return mind24IsPioneerAspenAdmin();
-    if(name==='dash-fitness') return mind24CanOpenFitness();
     return true;
   }
   if(name==='dash-psicologo'){
@@ -8860,7 +8779,6 @@ function mind24ResetUiBlockers(){
     el.style.transition='';
     el.style.visibility='hidden';
   });
-  window.__mind24FitnessModalOpen=false;
   document.body.style.overflow='';
   document.body.style.pointerEvents='';
   document.documentElement.style.overflow='';
@@ -9005,10 +8923,6 @@ function closeAllModals(){
     m.style.opacity='';
     m.style.visibility='hidden';
   });
-  window.__mind24FitnessModalOpen=false;
-  if(window.__mind24FitnessModalOpen) mind24CloseFitnessModal();
-  const fit=document.getElementById('m24-fitness-modal');
-  if(fit){ fit.classList.add('hidden'); fit.setAttribute('aria-hidden','true'); fit.style.pointerEvents='none'; fit.style.visibility='hidden'; fit.style.display=''; }
   const cev=document.getElementById('cev-success-modal');
   if(cev && !cev.classList.contains('hidden')) crearEvalCloseSuccessModal();
   else if(cev){ cev.classList.add('hidden'); cev.style.pointerEvents='none'; cev.style.visibility='hidden'; }
@@ -9075,15 +8989,7 @@ document.addEventListener('keydown',e=>{
   closeAllModals();
 });
 document.addEventListener('DOMContentLoaded',function(){
-  mind24EnsureFitnessModalInBody();
   mind24EnsureMedidaModalInBody();
-  const wa=document.querySelector('#m24-fitness-modal .m24-fitness-cta');
-  if(wa) wa.setAttribute('href', MIND24_FITNESS_WHATSAPP_URL);
-  document.addEventListener('click',function(ev){
-    const btn=ev.target.closest('[data-mind24-action="open-fitness-modal"]');
-    if(!btn) return;
-    mind24OpenFitnessModal(ev);
-  });
 });
 // ── Sidebar ──
 document.querySelectorAll('.sidebar-item').forEach(item=>{ item.addEventListener('click',function(){ if(this.getAttribute('data-skip-sidebar-active')==='1')return; const p=this.closest('aside'); p.querySelectorAll('.sidebar-item').forEach(i=>i.classList.remove('active')); this.classList.add('active'); }); });
@@ -9142,7 +9048,7 @@ function crearEvalSyncModSummary(){
 function toggleMod(el){
   if(window.__CEV_FORM_LOCKED)return;
   if(el.getAttribute('data-fitness-hook')==='1'){
-    mind24OpenFitnessModal();
+    showView('dash-fitness');
     return;
   }
   if(el.getAttribute('data-sales-hook')==='1'){
@@ -17022,7 +16928,7 @@ function recMetricsMount(host){
   if(host.querySelector('.rec-metrics-month-nav')) return;
   host.innerHTML=
     '<div class="rec-metrics-kpi-grid"></div>'+
-    '<div class="rec-metrics-main"><section class="rec-metrics-panel">'+
+    '<div class="rec-metrics-main"><section class="rec-metrics-panel rec-metrics-calendar">'+
     '<div class="rec-metrics-panel-head"><h3 class="rec-metrics-panel-title">Actividad diaria</h3>'+
     '<div class="rec-metrics-month-nav" role="group" aria-label="Mes de métricas">'+
     '<button type="button" class="rec-metrics-month-btn" id="rec-metrics-prev" aria-label="Mes anterior" onclick="recMetricsChangeMonth(-1)"><svg class="admin-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>'+

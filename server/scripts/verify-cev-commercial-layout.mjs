@@ -29,7 +29,7 @@ ok(cuentaIdx >= 0 && fitnessIdx > cuentaIdx && medidaIdx > fitnessIdx, 'orden si
 
 ok(
   !html.includes('id="view-dash-admin"') && !sidebar.includes('data-admin-view="dash-admin"') &&
-    sidebar.includes('data-admin-view="dash-fitness" data-mind24-action="open-fitness-modal"'),
+    sidebar.includes('data-admin-view="dash-fitness" onclick="mind24AdminNavigate(this)"'),
   'Mind Fitness está en el menú compartido sin panel de atajos',
 );
 
@@ -40,7 +40,8 @@ const initBlock = html.slice(
 ok(!initBlock.includes('cev-mod-commercial'), 'init: no rellena bloque comercial');
 ok(initBlock.includes('if(mind24ModIsCommercialHook(mod))return'), 'init: hooks no van a #cev-mod-list');
 
-ok(html.includes('mind24OpenFitnessModal'), 'modal fitness intacto');
+ok(html.includes('class="page-content fitness-dashboard"') && !html.includes('id="m24-fitness-modal"'),
+  'Mind Fitness abre el tablero de vista previa');
 ok(html.includes('mind24OpenMedidaModal'), 'modal medida intacto');
 ok(html.includes('https://wa.me/524428339128'), 'WhatsApp ventas presente');
 ok(
