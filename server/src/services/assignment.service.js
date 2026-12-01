@@ -34,12 +34,9 @@ export async function createAssignment({
   assignedByUserId,
   selectedModules,
 }) {
-  // Última línea de defensa: ningún módulo cerrado a nuevas asignaciones
-  // (`comingSoon`) puede persistirse, sea cual sea el caller.
-  const requested = Array.isArray(selectedModules) ? selectedModules : null;
-  const offerable = requested ? filterAssignableModuleKeys(requested) : null;
-  if (requested?.length && !offerable.length) {
-    const err = new Error('Ningún módulo seleccionado está disponible para asignación.');
+  const offerable = filterAssignableModuleKeys(selectedModules);
+  if (!offerable.length) {
+    const err = new Error('Selecciona al menos un módulo disponible para crear la evaluación.');
     err.code = 'INVALID_MODULES';
     throw err;
   }
@@ -77,7 +74,7 @@ export async function createAssignment({
         assessmentDefinitionId,
         assignedByUserId,
         status: 'pending',
-        selectedModules: offerable?.length ? offerable : undefined,
+        selectedModules: offerable,
       },
     });
   });

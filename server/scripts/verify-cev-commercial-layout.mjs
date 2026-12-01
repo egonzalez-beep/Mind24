@@ -28,9 +28,9 @@ const cuentaIdx = sidebar.indexOf('sidebar-section-label">Cuenta');
 ok(cuentaIdx >= 0 && fitnessIdx > cuentaIdx && medidaIdx > fitnessIdx, 'orden sidebar: Cuenta → Mind Fitness → Módulo a la Medida');
 
 ok(
-  /id="view-dash-admin" class="app-shell admin-module hidden"/.test(html) &&
+  !html.includes('id="view-dash-admin"') && !sidebar.includes('data-admin-view="dash-admin"') &&
     sidebar.includes('data-admin-view="dash-fitness" data-mind24-action="open-fitness-modal"'),
-  'Panel Corporativo comparte el menú con acceso a Mind Fitness',
+  'Mind Fitness está en el menú compartido sin panel de atajos',
 );
 
 const initBlock = html.slice(

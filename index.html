@@ -3676,16 +3676,8 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
 .admin-section-header{position:relative;isolation:isolate;overflow:hidden;min-height:88px;display:flex;align-items:center;flex-shrink:0;padding:8px clamp(12px,2.2vw,28px);border-bottom:1px solid var(--purple-mid);background:#f7f4ff;}
 .admin-section-header h1{margin:0;font-size:clamp(27px,3vw,40px);font-weight:800;letter-spacing:-.045em;line-height:1.12;color:var(--purple-deep);}
 .company-panel-content{min-width:0;}
-.company-home-intro{margin-bottom:18px;}
-.company-home-intro h2{font-size:22px;line-height:1.35;}
-.company-home-intro p,.portal-preview-note{font-size:13px;color:var(--slate-600);}
+.portal-preview-note{font-size:13px;color:var(--slate-600);}
 .portal-preview-note{margin-bottom:16px;}
-.company-module-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;}
-.company-module-link{display:flex;align-items:center;gap:10px;padding:16px;text-align:start;font:inherit;color:var(--primary);cursor:pointer;}
-.company-module-link strong,.company-module-link small{display:block;}
-.company-module-link small{color:var(--slate-600);}
-.company-module-link:hover,.company-module-link:focus-visible{border-color:var(--violet);}
-#view-dash-admin .admin-section-header{justify-content:space-between;gap:8px;flex-wrap:wrap;}
 .portal-login-error{margin-bottom:10px;color:#b91c1c;font-size:13px;}
 #view-dash-psicologo .back-btn{min-height:38px;}
 #view-dash-timeclock .admin-section-header,#cev-topbar.admin-section-header{position:sticky;top:0;z-index:50;}
@@ -3936,7 +3928,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
     <button type="button" class="modal-close" aria-label="Cerrar" onclick="closeModal('modal-empresa')">✕</button>
     <div class="modal-logo"><div class="modal-logo-icon"></div><span class="modal-logo-text">MIND<span>24</span></span></div>
     <h2 class="modal-title" id="login-empresa-title">Soy Empresa</h2>
-    <p class="modal-subtitle">Ingresa a tu Panel Corporativo con tu cuenta de Mind24.</p>
+    <p class="modal-subtitle">Ingresa con tu cuenta de empresa de Mind24.</p>
     <form onsubmit="loginPortalAccount(event,'empresa_admin')">
       <div class="form-group"><label class="form-label" for="login-emp-email">Correo</label><input type="email" name="email" id="login-emp-email" class="form-input" autocomplete="username" required></div>
       <div class="form-group"><label class="form-label" for="login-emp-pass">Contraseña</label><input type="password" name="password" id="login-emp-pass" class="form-input" autocomplete="current-password" required></div>
@@ -4716,26 +4708,6 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
   </div>
 </div>
 
-<!-- ════════════════════ DASH ADMIN ════════════════════ -->
-<div id="view-dash-admin" class="app-shell admin-module hidden">
-  <main class="main-content">
-    <header class="admin-section-header">
-      <div class="admin-nav-title"><div class="admin-mobile-controls" data-admin-notif-slot><button type="button" class="admin-menu-toggle" aria-label="Menú principal" aria-expanded="false" aria-controls="admin-sidebar" onclick="mind24AdminSetMenuOpen(true)"><svg class="admin-nav-icon" aria-hidden="true"><use href="#admin-icon-menu"/></svg></button></div><h1>Panel Corporativo</h1></div>
-      <div id="dash-admin-credits-chip" class="mind24-credits-chip" style="display:none;"><span class="m24-cc-lbl">Créditos disponibles</span><span class="m24-cc-val" id="dash-admin-credits-value">0</span></div>
-    </header>
-    <div class="page-content company-panel-content">
-      <div class="company-home-intro"><h2 id="dash-admin-greeting-h2">Mi empresa</h2><p id="dash-admin-topbar-date"></p></div>
-      <div class="company-module-grid" aria-label="Herramientas de empresa">
-        <button type="button" class="card company-module-link" data-admin-view="dash-crear-eval" data-cev-nav="nueva" onclick="mind24AdminNavigate(this)"><svg class="admin-nav-art" aria-hidden="true"><use href="#admin-art-new"/></svg><span><strong>Evaluaciones</strong><small>Asigna pruebas y consulta resultados.</small></span></button>
-        <button type="button" class="card company-module-link" data-admin-view="dash-timeclock" onclick="mind24AdminNavigate(this)"><svg class="admin-nav-art" aria-hidden="true"><use href="#admin-art-team"/></svg><span><strong>Gestión de equipos</strong><small>Administra colaboradores, horarios y metas.</small></span></button>
-        <button type="button" class="card company-module-link" data-admin-view="dash-recruitment" data-rec-tab="vacancies" onclick="mind24AdminNavigate(this)"><svg class="admin-nav-art" aria-hidden="true"><use href="#admin-art-recruiting"/></svg><span><strong>Reclutamiento</strong><small>Gestiona vacantes, candidatos y entrevistas.</small></span></button>
-        <button type="button" class="card company-module-link" data-admin-view="dash-kiosk-clock" onclick="mind24AdminNavigate(this)"><svg class="admin-nav-art" aria-hidden="true"><use href="#admin-art-clock"/></svg><span><strong>Reloj checador</strong><small>Consulta y gestiona la asistencia diaria.</small></span></button>
-        <button type="button" class="card company-module-link" id="company-home-fitness" onclick="mind24OpenFitnessModal(event)"><svg class="admin-nav-art" aria-hidden="true"><use href="#admin-art-heart"/></svg><span><strong>Mind Fitness</strong><small>Bienestar Organizacional</small></span></button>
-      </div>
-    </div>
-  </main>
-</div>
-
 <div id="view-dash-aspen" class="app-shell admin-module hidden">
   <main class="main-content">
     <header class="admin-section-header">
@@ -5250,7 +5222,6 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
   </div>
   <nav class="sidebar-nav" aria-label="Módulos">
     <div class="sidebar-section-label">Empresa</div>
-    <button type="button" class="sidebar-item" data-skip-sidebar-active="1" data-admin-view="dash-admin" onclick="mind24AdminNavigate(this)"><svg class="admin-nav-art" aria-hidden="true"><use href="#admin-art-team"/></svg><span class="admin-nav-label">Panel Corporativo</span></button>
     <div class="sidebar-section-label">Evaluaciones</div>
     <button type="button" class="sidebar-item" data-skip-sidebar-active="1" data-admin-view="dash-crear-eval" data-cev-nav="nueva" onclick="mind24AdminNavigate(this)"><svg class="admin-nav-art" aria-hidden="true"><use href="#admin-art-new"/></svg><span class="admin-nav-label">Nueva evaluación</span></button>
     <button type="button" class="sidebar-item" data-skip-sidebar-active="1" data-admin-view="dash-crear-eval" data-cev-nav="mis" onclick="mind24AdminNavigate(this)"><svg class="admin-nav-art" aria-hidden="true"><use href="#admin-art-list"/></svg><span class="admin-nav-label">Mis evaluaciones</span><span class="si-badge" id="cev-nav-mis-count" style="display:none;">0</span></button>
@@ -6966,8 +6937,8 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
 <!-- ════════════════════ JAVASCRIPT ════════════════════ -->
 <script>
 // ── Views ──
-const VIEWS = { landing:'view-landing', 'dash-admin':'view-dash-admin', 'dash-aspen':'view-dash-aspen', 'dash-fitness':'view-dash-fitness', 'dash-psicologo':'view-dash-psicologo', 'dash-crear-eval':'view-dash-crear-eval', 'dash-recruitment':'view-dash-recruitment', 'dash-kiosk-clock':'view-dash-kiosk-clock', 'dash-timeclock':'view-dash-timeclock', timeclock:'view-timeclock', 'dash-candidato':'view-dash-candidato', 'dash-superadmin':'view-dash-superadmin', 'access-denied':'view-access-denied', evaluacion:'view-evaluacion' };
-const VIEWS_NEED_EMPRESA_ADMIN = new Set(['dash-admin','dash-aspen','dash-fitness','dash-crear-eval','dash-recruitment','dash-kiosk-clock','dash-timeclock']);
+const VIEWS = { landing:'view-landing', 'dash-aspen':'view-dash-aspen', 'dash-fitness':'view-dash-fitness', 'dash-psicologo':'view-dash-psicologo', 'dash-crear-eval':'view-dash-crear-eval', 'dash-recruitment':'view-dash-recruitment', 'dash-kiosk-clock':'view-dash-kiosk-clock', 'dash-timeclock':'view-dash-timeclock', timeclock:'view-timeclock', 'dash-candidato':'view-dash-candidato', 'dash-superadmin':'view-dash-superadmin', 'access-denied':'view-access-denied', evaluacion:'view-evaluacion' };
+const VIEWS_NEED_EMPRESA_ADMIN = new Set(['dash-aspen','dash-fitness','dash-crear-eval','dash-recruitment','dash-kiosk-clock','dash-timeclock']);
 const VIEWS_NEED_CANDIDATO = new Set(['dash-candidato']);
 const VIEWS_NEED_SUPERADMIN = new Set(['dash-superadmin']);
 const MIND24_ASPEN_PW_STORAGE='mind24_aspen_pw_v1';
@@ -6991,20 +6962,6 @@ function mind24ClearAspenPasswordCache(){
   document.getElementById('aspen-admins-tbody')?.replaceChildren();
   const result=document.getElementById('aspen-provision-result');
   if(result){ result.textContent=''; result.style.display='none'; }
-}
-function mind24FormatTopbarDateEs(){
-  try{
-    return new Date().toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  }catch(e){ return ''; }
-}
-function mind24GreetingLineForSession(){
-  const u=window.__MIND24_USER;
-  const name=(u&&u.fullName)?String(u.fullName).trim():((u&&u.email)?String(u.email):'Usuario');
-  const h=new Date().getHours();
-  let pre='Buenos días', icon='☀️';
-  if(h>=12&&h<19){ pre='Buenas tardes'; icon='🌤️'; }
-  else if(h>=19||h<5){ pre='Buenas noches'; icon='🌙'; }
-  return { text: pre+', '+name+' '+icon, lead: 'Aquí está el resumen de actividad de tu espacio de trabajo.' };
 }
 const mind24AdminSidebar=document.getElementById('admin-sidebar');
 const mind24AdminMenuMobile=matchMedia('(max-width:900px)');
@@ -7442,7 +7399,7 @@ const MIND24_EVAL_MODULES=[
   {key:'cleaver',label:'Comportamiento (CLEAVER)',description:'Predice la reacción bajo presión y adaptabilidad al puesto.',icon:'🎯'},
   {key:'terman',label:'Evaluación Cognitiva Analítica Mind24',description:'Batería cognitiva corporativa Mind24: 10 bloques cronometrados, 50 reactivos.',icon:'🧠'},
   {key:'sales_sjt',label:'Simulador de Escenarios Comerciales (SJT)',description:'Juicio situacional en ventas, negociación y atención a clientes. 15 escenarios premium con puntuación ponderada (máx. 75 pts).',icon:'📊'},
-  {key:'personalidad_mind24',label:'Personalidad Mind24',description:'Evaluación de tendencias de personalidad laboral en 10 dimensiones.',icon:'◈',defaultSelected:false},
+  {key:'personalidad_mind24',label:'Personalidad Mind24',description:'Evaluación de tendencias de personalidad laboral en 10 dimensiones.',icon:'◈'},
   {key:'digital_interview',label:'Entrevista Digital Estructurada',description:'Filtro asíncrono con respuestas por nota de voz a preguntas clave del puesto.',icon:'🎤'},
   {key:'medida',label:'Módulo a la Medida',description:'Digitalizamos tus pruebas técnicas o procesos de Onboarding corporativo.',icon:'🛠️',salesHook:true},
 ];
@@ -7476,13 +7433,12 @@ function mind24CreateCevModToggleEl(mod){
   const soon=!!mod.comingSoon;
   const salesHook=!!mod.salesHook;
   const fitnessHook=!!mod.fitnessHook;
-  const sel=!soon&&!mind24ModIsCommercialHook(mod)&&mind24ModAssignable(mod)&&mod.defaultSelected!==false;
-  el.className='mod-toggle'+(sel?' selected':'')+(mod.featured?' featured-mod':'')+(soon?' mod-coming-soon':'')+(salesHook?' mod-sales-hook':'')+(fitnessHook?' mod-fitness-hook':'');
+  el.className='mod-toggle'+(mod.featured?' featured-mod':'')+(soon?' mod-coming-soon':'')+(salesHook?' mod-sales-hook':'')+(fitnessHook?' mod-fitness-hook':'');
   el.setAttribute('data-mod-key',mod.key);
   el.setAttribute('data-coming-soon',soon?'1':'0');
   el.setAttribute('data-sales-hook',salesHook?'1':'0');
   el.setAttribute('data-fitness-hook',fitnessHook?'1':'0');
-  el.setAttribute('aria-pressed',String(sel));
+  el.setAttribute('aria-pressed','false');
   el.disabled=soon;
   el.onclick=function(){toggleMod(this);};
   el.innerHTML='<span class="mod-left"><span class="mod-icon" aria-hidden="true"><svg><use href="#cev-art-'+mind24EscHtml(mod.key)+'"/></svg></span>'+
@@ -7620,21 +7576,10 @@ function crearEvalSidebarNav(which){
 function mind24RefreshEmpresaAdminDashboardChrome(){
   const u=window.__MIND24_USER;
   if(!u||u.role!=='empresa_admin')return;
-  const g=mind24GreetingLineForSession();
-  const h2=document.getElementById('dash-admin-greeting-h2');
-  const dateEl=document.getElementById('dash-admin-topbar-date');
-  const chip=document.getElementById('dash-admin-credits-chip');
-  const val=document.getElementById('dash-admin-credits-value');
-  if(h2) h2.textContent=g.text;
-  if(dateEl) dateEl.textContent=mind24FormatTopbarDateEs();
   // Créditos de facturación: usar orgCredits (Organization.credits) que es lo que el billing descuenta.
   // adminCredits es un campo legacy del User; orgCredits viene del org al hacer /api/auth/me.
   const rawCredits = u.orgCredits != null ? u.orgCredits : u.adminCredits;
   const num = Number.isNaN(Number(rawCredits)) ? 0 : Number(rawCredits);
-  if(chip&&val){
-    val.textContent=String(num);
-    chip.style.display='flex';
-  }
   if(typeof mind24NotifInit==='function') mind24NotifInit();
   const cChip=document.getElementById('crear-eval-credits-chip');
   const cVal=document.getElementById('crear-eval-credits-value');
@@ -7657,7 +7602,7 @@ async function mind24RefreshEmpresaAdminSessionMeta(){
   }catch(e){ console.warn('[auth/me]',e); }
   mind24RefreshEmpresaAdminDashboardChrome();
   const activeRestricted=document.querySelector('#view-dash-aspen:not(.hidden),#view-dash-fitness:not(.hidden)');
-  if(activeRestricted&&!canAccessView(activeRestricted.id.slice(5))) showView('dash-admin');
+  if(activeRestricted&&!canAccessView(activeRestricted.id.slice(5))) showView('dash-crear-eval');
 }
 let mind24AdminCreditsRefreshTimer=0;
 function mind24RefreshVisibleAdminCredits(){
@@ -8977,7 +8922,6 @@ function showView(name) {
   if(name==='dash-superadmin'){
     setTimeout(function(){ refreshSuperadminDashboard(); },0);
   }
-  if(name==='dash-admin') void mind24RefreshEmpresaAdminSessionMeta();
   if(name==='timeclock'){
     const landingNav=document.getElementById('mainNav');
     if(landingNav) landingNav.classList.add('light-nav');
@@ -9368,11 +9312,8 @@ function crearEvalResetNuevaFlow(){
   if(list){
     list.classList.remove('cev-locked');
     list.querySelectorAll('.mod-toggle').forEach(el=>{
-      const key=el.getAttribute('data-mod-key');
-      const mod=mind24ModByKey(key);
-      const sel=mind24ModAssignable(mod);
-      el.classList.toggle('selected',sel);
-      el.setAttribute('aria-pressed',String(sel));
+      el.classList.remove('selected');
+      el.setAttribute('aria-pressed','false');
       el.disabled=el.dataset.comingSoon==='1';
     });
   }
@@ -9505,7 +9446,6 @@ function mind24PersistLastView(name){
   try{
     if(!name)return;
     const allowed = [
-      'dash-admin',
       'dash-aspen',
       'dash-fitness',
       'dash-crear-eval',
@@ -9940,7 +9880,7 @@ async function loginPortalAccount(event,expectedRole){
     form.reset();
     if(expectedRole==='empresa_admin'){
       mind24RefreshEmpresaAdminDashboardChrome();
-      showView('dash-admin');
+      showView('dash-crear-eval');
     }else{
       showView('dash-psicologo');
     }
@@ -27863,7 +27803,7 @@ if(typeof crearEvalSyncModSummary==='function') crearEvalSyncModSummary();
       mind24RefreshEmpresaAdminDashboardChrome();
       const last = mind24ReadLastView();
       const ok = last && VIEWS_NEED_EMPRESA_ADMIN.has(last) && canAccessView(last);
-      showView(ok ? last : 'dash-admin');
+      showView(ok ? last : 'dash-crear-eval');
       return;
     }
     if(role==='psicologo'){
