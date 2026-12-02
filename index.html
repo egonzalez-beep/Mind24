@@ -1950,7 +1950,14 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
 .tc-status-pop-head .admin-nav-art{width:30px;height:30px;}
 .tc-status-pop-head h3{margin:0;font-size:15px;text-transform:none;letter-spacing:-.02em;color:var(--purple-deep);}
 .tc-status-pop-body{padding:12px;}
-#tc-status-pop textarea{display:block;background:#fcfaff;border-color:var(--purple-border);font-size:16px;}
+.tc-status-composer{border:1px solid var(--purple-border);border-radius:10px;background:#fcfaff;}
+.tc-status-composer:focus-within{border-color:var(--purple);box-shadow:0 0 0 2px var(--purple-light);}
+#tc-status-pop textarea{display:block;border:0;background:transparent;font-size:16px;}
+#tc-status-pop textarea:focus-visible{outline:none;}
+.tc-status-emojis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:6px 8px 8px;border-top:1px solid var(--purple-light);}
+.tc-status-emojis button{display:grid;place-items:center;min-height:32px;padding:0;border:1px solid transparent;border-radius:7px;background:transparent;font-size:17px;cursor:pointer;}
+.tc-status-emojis button:hover:not(:disabled),.tc-status-emojis button:focus-visible{border-color:var(--purple-border);background:var(--purple-light);}
+.tc-status-emojis button:disabled{opacity:.55;cursor:default;}
 #tc-status-pop .tc-status-count{color:var(--slate-600);}
 #tc-status-pop .tc-status-count--full{color:var(--purple-dark);}
 .tc-status-examples-title{display:block;margin-bottom:5px;font-size:11px;font-weight:700;color:var(--slate-600);}
@@ -2684,9 +2691,9 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
 .tc-emp-my-cand-process .rec-cand-process-vac{padding-left:13px;}
 .tc-emp-my-cand-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;align-items:center;}
 .tc-emp-my-cand-reg{margin:8px 0 0;font-size:11px;color:var(--slate-500);}
-.tc-emp-my-cand-empty,.tc-emp-my-cand-err{font-size:13px;color:var(--slate-500);text-align:center;padding:16px 10px;border:1px dashed var(--slate-200);border-radius:12px;background:rgba(248,250,252,.6);}
+.tc-emp-my-cand-err{font-size:13px;color:var(--slate-500);text-align:center;padding:16px 10px;border:1px dashed var(--slate-200);border-radius:12px;background:rgba(248,250,252,.6);}
 .tc-emp-my-cand-empty{flex-direction:column;gap:10px;}
-.tc-emp-my-cand-empty-msg{margin:0;font-size:13px;font-weight:500;color:var(--slate-500);line-height:1.45;}
+.tc-emp-my-cand-empty .tc-ws-empty-state{min-height:0;}
 .tc-emp-my-cand-empty-note{display:flex;align-items:flex-start;gap:8px;max-width:min(360px,100%);width:100%;margin:0;padding:8px 10px;border-radius:10px;border:1px solid var(--slate-100);background:rgba(255,255,255,.72);font-size:11px;line-height:1.45;font-weight:500;color:var(--slate-500);text-align:left;box-sizing:border-box;}
 .tc-emp-my-cand-empty-note-ico{flex:0 0 auto;color:var(--slate-400);margin-top:1px;line-height:0;}
 .tc-emp-my-cand-empty-note-ico svg{width:14px;height:14px;display:block;stroke:currentColor;fill:none;}
@@ -2998,9 +3005,14 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
 .cev-mis-tools .card-action{display:inline-flex;align-items:center;gap:6px;}
 .cev-mis-tools .card-action .admin-nav-icon{width:14px;height:14px;}
 .cev-mis-tools .card-action:focus-visible{outline:2px solid var(--purple);outline-offset:2px;}
+.cev-panel-table-card .card-body{container:cev-records / inline-size;}
 .cev-table-scroll{container-type:inline-size;overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--slate-300) transparent;}
 .cev-table{width:100%;border-collapse:collapse;font-size:13px;text-align:left;}
 .cev-table th{padding:10px 8px;background:#f7f4ff;color:var(--purple-deep);font-size:11px;font-weight:750;white-space:nowrap;}
+@container cev-records (width > 790px){
+  .cev-table-scroll{max-block-size:max(160px,calc(100dvh - 210px));overflow:auto;scroll-padding-block-start:40px;}
+  .cev-table th{position:sticky;top:0;z-index:2;box-shadow:inset 0 -1px var(--purple-border);}
+}
 .cev-table td{padding:11px 8px;vertical-align:middle;border-bottom:1px solid var(--slate-100);overflow-wrap:anywhere;}
 .cev-table td.cev-td-key{white-space:nowrap;overflow-wrap:normal;}
 .cev-key-value{display:inline-block;padding:4px 6px;border:1px solid var(--purple-border);border-radius:7px;background:var(--purple-light);color:var(--purple-dark);letter-spacing:.07em;line-height:1.2;}
@@ -6420,7 +6432,10 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
           <div class="tc-status-pop-head"><svg class="admin-nav-art" aria-hidden="true"><use href="#tc-ws-status-chat"/></svg><h3 id="tc-status-pop-title">Mensaje de estado</h3></div>
           <div class="tc-status-pop-body">
             <label for="tc-status-input" class="visually-hidden">Mensaje de estado</label>
-            <textarea id="tc-status-input" rows="2" placeholder="Escribe cómo estás o qué haces" aria-describedby="tc-status-count"></textarea>
+            <div class="tc-status-composer">
+              <textarea id="tc-status-input" rows="2" placeholder="Escribe cómo estás o qué haces" aria-describedby="tc-status-count"></textarea>
+              <div class="tc-status-emojis" role="group" aria-label="Insertar emoji"></div>
+            </div>
             <div class="tc-status-count" id="tc-status-count" aria-live="polite">0/80</div>
             <p id="tc-status-err" class="tc-status-err" role="alert" hidden></p>
             <span class="tc-status-examples-title" id="tc-status-examples-title">Estados sugeridos</span>
@@ -12332,6 +12347,11 @@ const TC_STATUS_EXAMPLES=[
   {label:'Emergencia',icon:'tc-ws-status-alert'},
   {label:'Concentrado',icon:'tc-ws-art-goals'}
 ];
+const TC_STATUS_EMOJIS=[
+  ['💜','Corazón morado'],['✨','Destellos'],['🙌','Celebración'],['🤝','Colaboración'],
+  ['🎯','Concentración'],['💻','Trabajando'],['💬','En reunión'],['📚','Aprendiendo'],
+  ['☕','Pausa'],['🍽️','Comida'],['🌿','Bienestar'],['🏖️','Vacaciones']
+];
 function tcStatusIconForMessage(text){
   const example=TC_STATUS_EXAMPLES.find(function(item){return item.label===text;});
   return example?.icon||'tc-ws-status-chat';
@@ -12399,6 +12419,19 @@ function tcPersonalStatusError(msg){
   if(!err) return;
   err.textContent=msg||'';
   err.hidden=!msg;
+}
+function tcPersonalStatusInsertEmoji(input,emoji){
+  const {value,selectionStart:start,selectionEnd:end}=input;
+  const before=value.slice(0,start);
+  const after=value.slice(end);
+  const insertion=(/\S$/.test(before)?' ':'')+emoji+(/^\S/.test(after)?' ':'');
+  input.focus();
+  if(tcStatusCharCount(before+insertion+after)>80){
+    tcPersonalStatusError('El mensaje admite como máximo 80 caracteres.');
+    return;
+  }
+  input.setRangeText(insertion,start,end,'end');
+  input.dispatchEvent(new Event('input',{bubbles:true}));
 }
 function tcPersonalStatusSetBusy(on){
   tcStatusBusy=!!on;
@@ -12633,6 +12666,18 @@ function tcPersonaProtoBind(){
   if(confirmOk) confirmOk.addEventListener('click', tcPersonalPhotoRemove);
   const input=document.getElementById('tc-status-input');
   if(input) input.addEventListener('input', function(){ tcPersonalStatusError(''); tcPersonalStatusCount(); });
+  const emojis=document.querySelector('#tc-status-pop .tc-status-emojis');
+  if(input&&emojis){
+    TC_STATUS_EMOJIS.forEach(function([emoji,label]){
+      const button=document.createElement('button');
+      button.type='button';
+      button.textContent=emoji;
+      button.setAttribute('aria-label',label);
+      button.title=label;
+      button.addEventListener('click',function(){ tcPersonalStatusInsertEmoji(input,emoji); });
+      emojis.appendChild(button);
+    });
+  }
   const cancelStatus=document.getElementById('tc-status-cancel');
   if(cancelStatus) cancelStatus.addEventListener('click', function(){ tcPersonalStatusClose(true); });
   const save=document.getElementById('tc-status-save');
@@ -22078,7 +22123,7 @@ function tcEmpMyCandArchiveNoteText(filter){
 function tcEmpMyCandEmptyHtml(filter){
   const msg=tcEmpMyCandEmptyMessage(filter);
   const note=tcEmpMyCandArchiveNoteText(filter);
-  let html='<div class="tc-emp-my-cand-empty"><p class="tc-emp-my-cand-empty-msg">'+tcEsc(msg)+'</p>';
+  let html='<div class="tc-emp-my-cand-empty">'+tcEmpWorkspaceEmptyHtml('admin-art-candidate',msg,'tc-emp-my-cand-empty-msg');
   if(note){
     html+='<p class="tc-emp-my-cand-empty-note" role="note"><span class="tc-emp-my-cand-empty-note-ico" aria-hidden="true">'+tcSvgInfoCircle()+'</span><span class="tc-emp-my-cand-empty-note-text">'+tcEsc(note)+'</span></p>';
   }

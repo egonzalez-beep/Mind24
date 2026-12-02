@@ -239,7 +239,9 @@ check(indexHtml.includes(rejectedNoteCopy) && indexHtml.includes(declinedNoteCop
 check(!/se eliminan|se borran|desaparecen automáticamente después de 24 horas/i.test(archiveNoteFn), 'sin copy de borrado ni plazo fijo de 24 h');
 check(/tcEmpMyCandEmptyHtml\(tcEmpMyCandFilter\)/.test(indexHtml), 'el vacío de Mis candidatos usa el helper con nota');
 check(/tcSvgInfoCircle\(\)/.test(emptyHtmlFn) && /role="note"/.test(emptyHtmlFn), 'nota con SVG informativo y role=note');
-check(/tcEsc\(msg\)/.test(emptyHtmlFn) && /tcEsc\(note\)/.test(emptyHtmlFn), 'mensaje y nota pasan por tcEsc');
+const workspaceEmptyFn = indexHtml.match(/function tcEmpWorkspaceEmptyHtml[\s\S]*?^}/m)?.[0] || '';
+check(/tcEmpWorkspaceEmptyHtml\('admin-art-candidate',msg,/.test(emptyHtmlFn) &&
+  /tcEsc\(message\)/.test(workspaceEmptyFn) && /tcEsc\(note\)/.test(emptyHtmlFn), 'el vacío comparte presentación y conserva el escape del mensaje y la nota');
 check(/stroke="currentColor"/.test(indexHtml.match(/function tcSvgInfoCircle[\s\S]*?\n}/)?.[0] || ''), 'SVG informativo usa currentColor');
 check(
   /archivedAt:\s*null/.test(candSvc.match(/export function buildWorkforceRegisteredCandidatesWhere[\s\S]*?\n}/)?.[0] || ''),
