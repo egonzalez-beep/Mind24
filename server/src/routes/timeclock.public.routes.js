@@ -97,6 +97,7 @@ import {
   listMyCandidatesForWorkforcePortal,
   workforceCandidateCreateSchema,
 } from '../services/workforceRecruitmentPortal.service.js';
+import { getWorkforceRecruitmentRanking } from '../services/workforceRecruitmentRanking.service.js';
 
 const router = Router();
 const workforceAvatarUpload = createWorkforceAvatarUpload();
@@ -413,6 +414,15 @@ router.patch(
     }
   },
 );
+
+router.get('/recruitment/ranking', requireTimeclockSession, async (req, res, next) => {
+  try {
+    const ranking = await getWorkforceRecruitmentRanking(req.timeclockEmployee);
+    res.set('Cache-Control', 'no-store').json({ ranking });
+  } catch (e) {
+    next(e);
+  }
+});
 
 router.get('/recruitment/meta', requireTimeclockSession, async (req, res, next) => {
   try {

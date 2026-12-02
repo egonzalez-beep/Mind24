@@ -2516,6 +2516,23 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
 /* Directorio y panel del colaborador */
 .tc-directory-head{scroll-margin-top:var(--tc-directory-scroll-offset,90px);display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;}
 .tc-directory-tools{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-inline-start:auto;min-width:0;}
+.tc-ranking-setting{margin:0 20px 14px;padding:10px 12px;border:1px solid var(--purple-border);border-radius:12px;background:#fbf8ff;}
+.tc-ranking-setting label{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;min-height:44px;cursor:pointer;}
+.tc-ranking-setting label:has(input:disabled){cursor:default;}
+.tc-ranking-setting .admin-nav-art{width:36px;height:36px;}
+.tc-ranking-setting-copy{display:grid;gap:3px;}
+.tc-ranking-setting-copy strong{font-size:.85rem;color:var(--purple-deep);}
+.tc-ranking-setting-copy small,.tc-ranking-setting p{font-size:.75rem;color:var(--slate-600);}
+.tc-ranking-setting-toggle{position:relative;display:inline-flex;align-items:center;}
+.tc-ranking-setting-track{display:block;width:40px;height:24px;padding:3px;border-radius:99px;background:#757189;}
+.tc-ranking-setting-track::before{content:'';display:block;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #31165333;}
+.tc-ranking-setting input:checked+.tc-ranking-setting-track{background:#6d28d9;}
+.tc-ranking-setting input:checked+.tc-ranking-setting-track::before{transform:translateX(16px);}
+.tc-ranking-setting input:focus-visible+.tc-ranking-setting-track{outline:2px solid var(--purple-deep);outline-offset:3px;}
+.tc-ranking-setting input:disabled+.tc-ranking-setting-track{opacity:.58;}
+.tc-ranking-setting p{margin:5px 0 0;}
+.tc-ranking-setting-retry{margin-top:6px;}
+@media(max-width:640px){.tc-ranking-setting{margin-inline:12px;}}
 .tc-directory-tools :is(.tc-pulse-btn,.tc-sched-export-btn,.rec-btn-new){min-height:36px;padding:7px 10px;font-size:12px;font-weight:700;}
 .tc-directory-tools .rec-btn-new{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--purple);border-color:transparent;color:#fff;}
 .tc-directory-tools .rec-btn-new:hover{background:var(--purple-dark);}
@@ -2847,6 +2864,20 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
 .tc-ws-layout{display:grid;gap:14px;align-items:start;}
 @media(min-width:900px){.tc-ws-layout{grid-template-columns:minmax(0,1fr) minmax(235px,25%);}.tc-ws-work{grid-column:1;grid-row:1;}.tc-ws-vacancies{grid-column:2;grid-row:1;}}
 .tc-ws-work{min-width:0;padding:10px 12px 12px;border:1px solid var(--purple-border);border-radius:16px;background:#fff;}
+.tc-ws-ranking{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 12px;margin-bottom:10px;padding:12px;border:1px solid var(--purple-border);border-radius:14px;background:#f7f2ff;color:var(--purple-deep);}
+.tc-ws-ranking-heading{display:flex;align-items:center;gap:8px;min-width:0;}
+.tc-ws-ranking-heading .admin-nav-art{width:36px;height:36px;flex:none;}
+.tc-ws-ranking h2,.tc-ws-ranking p,.tc-ws-ranking dd{margin:0;}
+.tc-ws-ranking h2{font-size:.9rem;font-weight:800;line-height:1.18;}
+.tc-ws-ranking p{margin-top:3px;color:var(--slate-600);font-size:.75rem;}
+.tc-ws-ranking-position{display:grid;gap:2px;justify-items:center;min-width:80px;padding:6px 10px;border-radius:10px;background:var(--purple-deep);color:#fff;text-align:center;}
+.tc-ws-ranking-position span{color:#f1e7ff;font-size:.67rem;}
+.tc-ws-ranking-position strong{font-size:1.14rem;line-height:1.1;font-variant-numeric:tabular-nums;}
+.tc-ws-ranking-metrics{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0;}
+.tc-ws-ranking-metrics div{display:flex;align-items:baseline;justify-content:center;gap:4px;flex-wrap:wrap;min-width:0;padding:5px 2px;border-radius:7px;background:#fff;text-align:center;}
+.tc-ws-ranking-metrics dt{color:var(--slate-600);font-size:.71rem;}
+.tc-ws-ranking-metrics dd{order:-1;font-size:.85rem;font-weight:800;font-variant-numeric:tabular-nums;}
+@media(max-width:380px){.tc-ws-ranking{gap:8px;padding:8px;}.tc-ws-ranking-heading .admin-nav-art{width:28px;height:28px;}.tc-ws-ranking-position{min-width:64px;padding-inline:6px;}.tc-ws-ranking-metrics div{display:grid;gap:1px;}}
 .tc-ws-tabs-wrap{margin-bottom:12px;}
 .tc-ws-tabs{display:flex;gap:4px;padding:4px;border-radius:11px;background:#f7f4ff;}
 .tc-ws-tabs::-webkit-scrollbar{display:none;}
@@ -5061,6 +5092,15 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
     <path d="m16 9-12 20a3 3 0 0 0 3 5h26a3 3 0 0 0 3-5L24 9a4.5 4.5 0 0 0-8 0Z" fill="#ffd6c0" stroke="#6830b4" stroke-width="1.7" stroke-linejoin="round"/>
     <path d="M20 15v9" stroke="#6830b4" stroke-width="2" stroke-linecap="round"/><circle cx="20" cy="28" r="1.3" fill="#6830b4"/>
   </symbol>
+  <symbol id="tc-ws-art-ranking" viewBox="0 0 40 40">
+    <g stroke="#6830b4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="20" cy="20" r="17" fill="#eee2ff" stroke="none"/>
+      <rect x="8" y="23" width="8" height="8" rx="2" fill="#dac5fa"/>
+      <rect x="16" y="17" width="8" height="14" rx="2" fill="#b998ef"/>
+      <rect x="24" y="21" width="8" height="10" rx="2" fill="#dac5fa"/>
+      <path d="m20 5 1.6 3.3 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6L14.8 9l3.6-.7Z" fill="#ffd1b4"/>
+    </g>
+  </symbol>
   <symbol id="tc-ws-art-goals" viewBox="0 0 40 40">
     <g stroke="#6830b4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
       <circle cx="18.5" cy="21" r="14" fill="#ceaff8"/>
@@ -6060,6 +6100,18 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
             <button type="button" class="rec-btn-new" id="tc-add-toggle" aria-expanded="false" aria-controls="tc-add-card" onclick="tcToggleAddForm()"><svg class="admin-nav-icon" aria-hidden="true"><use href="#admin-icon-plus"/></svg>Agregar colaborador</button>
           </div>
         </div>
+        <div class="tc-ranking-setting">
+          <label>
+            <svg class="admin-nav-art" aria-hidden="true"><use href="#tc-ws-art-ranking"/></svg>
+            <span class="tc-ranking-setting-copy"><strong id="tc-ranking-setting-label">Ranking mensual de Reclutamiento</strong><small id="tc-ranking-setting-hint">Muestra a cada colaborador activo su posición en Mi espacio de trabajo.</small></span>
+            <span class="tc-ranking-setting-toggle">
+              <input type="checkbox" class="visually-hidden" id="tc-ranking-enabled" role="switch" aria-labelledby="tc-ranking-setting-label" aria-describedby="tc-ranking-setting-hint" onchange="tcSaveRankingSetting(this)" disabled>
+              <span class="tc-ranking-setting-track" aria-hidden="true"></span>
+            </span>
+          </label>
+          <p id="tc-ranking-setting-status" role="status" hidden></p>
+          <button type="button" class="card-action tc-ranking-setting-retry" id="tc-ranking-setting-retry" onclick="tcLoadRankingSetting()" hidden>Reintentar</button>
+        </div>
         <div id="tc-secret-banner" class="tc-link-banner hidden" role="status" aria-live="polite"></div>
         <p id="tc-list-err" class="tc-directory-error hidden"></p>
         <div id="tc-add-card" class="tc-directory-add hidden">
@@ -6463,6 +6515,18 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
             </div>
           </aside>
           <div class="tc-ws-work">
+        <section class="tc-ws-ranking hidden" id="tc-ws-ranking" aria-labelledby="tc-ws-ranking-title">
+          <div class="tc-ws-ranking-heading">
+            <svg class="admin-nav-art" aria-hidden="true"><use href="#tc-ws-art-ranking"/></svg>
+            <div><h2 id="tc-ws-ranking-title">Ranking mensual de Reclutamiento</h2><p id="tc-ws-ranking-period"></p></div>
+          </div>
+          <div class="tc-ws-ranking-position"><span>Tu posición</span><strong id="tc-ws-ranking-position"></strong></div>
+          <dl class="tc-ws-ranking-metrics">
+            <div><dt>Puntos</dt><dd id="tc-ws-ranking-points"></dd></div>
+            <div><dt>Registros</dt><dd id="tc-ws-ranking-registrations"></dd></div>
+            <div><dt>Aprobados</dt><dd id="tc-ws-ranking-approvals"></dd></div>
+          </dl>
+        </section>
         <div class="tc-ws-tabs-wrap">
           <div class="tc-ws-tabs" role="tablist" aria-label="Módulos del espacio de trabajo">
             <button type="button" role="tab" class="tc-ws-tab tc-ws-tab--on" id="tc-ws-tab-activities" aria-selected="true" aria-controls="tc-ws-panel-activities" onclick="tcEmpWorkspaceSetTab('activities')"><span class="tc-ws-tab-icon" aria-hidden="true"></span><span>Actividades</span><span class="tc-ws-tab-badge" id="tc-ws-tab-badge-activities"></span></button>
@@ -22412,6 +22476,7 @@ async function tcEmpLoadTasksSilent(force){
   }
 }
 async function tcEmpWsPollTick(){
+  if(!document.hidden&&tcEmpWsIsEmployeePortalActive()) void tcEmpLoadRecruitmentRanking();
   if(tcEmpWorkspaceHasBlockingInteraction()) return;
   if(tcEmpWsPollInFlight) return;
   tcEmpWsPollInFlight=true;
@@ -23999,6 +24064,57 @@ function tcOnShow(){
   mind24NotifClose(false);
   mind24RefreshEmpresaAdminDashboardChrome();
   tcLoadEmployees();
+  void tcLoadRankingSetting();
+}
+const TC_RANKING_SETTING_URL='/api/org/timeclock/recruitment-ranking';
+let tcRankingSettingSavingFor=null;
+function tcRankingSettingStatus(message,retry){
+  const status=document.getElementById('tc-ranking-setting-status');
+  status.textContent=message;
+  status.hidden=!message;
+  document.getElementById('tc-ranking-setting-retry').hidden=!retry;
+}
+async function tcLoadRankingSetting(){
+  const userId=window.__MIND24_USER?.id;
+  if(!userId||tcRankingSettingSavingFor===userId) return;
+  const toggle=document.getElementById('tc-ranking-enabled');
+  const load=Symbol();
+  toggle.rankingLoad=load;
+  toggle.checked=false;
+  toggle.disabled=true;
+  tcRankingSettingStatus('Cargando configuración…',false);
+  const isCurrent=()=>window.__MIND24_USER?.id===userId&&toggle.rankingLoad===load;
+  try{
+    const {enabled}=await apiJson(TC_RANKING_SETTING_URL);
+    if(!isCurrent()) return;
+    toggle.checked=enabled===true;
+    toggle.disabled=false;
+    tcRankingSettingStatus('',false);
+  }catch(_){
+    if(isCurrent()) tcRankingSettingStatus('No se pudo cargar la configuración.',true);
+  }
+}
+async function tcSaveRankingSetting(toggle){
+  const userId=window.__MIND24_USER?.id;
+  if(!userId||toggle.disabled) return;
+  const enabled=toggle.checked;
+  toggle.disabled=true;
+  tcRankingSettingSavingFor=userId;
+  tcRankingSettingStatus('Guardando…',false);
+  try{
+    const result=await apiJson(TC_RANKING_SETTING_URL,{method:'PATCH',body:JSON.stringify({enabled})});
+    if(window.__MIND24_USER?.id!==userId) return;
+    toggle.checked=result.enabled===true;
+    tcRankingSettingStatus('Configuración guardada.',false);
+  }catch(_){
+    if(window.__MIND24_USER?.id!==userId) return;
+    toggle.checked=!enabled;
+    tcRankingSettingStatus('No se pudo confirmar el cambio.',true);
+    return;
+  }finally{
+    if(tcRankingSettingSavingFor===userId) tcRankingSettingSavingFor=null;
+  }
+  toggle.disabled=false;
 }
 const MIND24_NOTIF_POLL_MS=60000;
 let mind24NotifMarkAllInFlight=false;
@@ -27256,6 +27372,7 @@ function tcEmpStopTimers(){
   if(tcHeartbeatTimer){ clearInterval(tcHeartbeatTimer); tcHeartbeatTimer=null; }
   tcEmpNovedadesStopPolling();
   tcEmpStopWsPolling();
+  tcEmpResetRecruitmentRanking();
   document.removeEventListener('visibilitychange', tcEmpOnVisibility);
 }
 function tcEmpTickClock(){
@@ -27490,15 +27607,51 @@ async function tcEmpTaskAction(taskId, status){
     tcEmpRefreshActiveWorkspaceTabAfterInteraction();
   }
 }
+let tcEmpRecruitmentRankingRequest=null;
+let tcEmpRecruitmentRankingCheckedAt=0;
+function tcEmpRenderRecruitmentRanking(ranking){
+  const card=document.getElementById('tc-ws-ranking');
+  card.classList.toggle('hidden',!ranking);
+  document.getElementById('tc-ws-ranking-period').textContent=ranking?.monthLabel||'';
+  document.getElementById('tc-ws-ranking-position').textContent=ranking?ranking.position+' de '+ranking.total:'';
+  document.getElementById('tc-ws-ranking-points').textContent=ranking?.points??'';
+  document.getElementById('tc-ws-ranking-registrations').textContent=ranking?.registrations??'';
+  document.getElementById('tc-ws-ranking-approvals').textContent=ranking?.approvals??'';
+}
+function tcEmpResetRecruitmentRanking(){
+  tcEmpRecruitmentRankingRequest=null;
+  tcEmpRecruitmentRankingCheckedAt=0;
+  tcEmpRenderRecruitmentRanking(null);
+}
+async function tcEmpLoadRecruitmentRanking(){
+  if(!tcEmpMe?.employeeId||tcEmpRecruitmentRankingRequest||Date.now()-tcEmpRecruitmentRankingCheckedAt<60000) return;
+  const request=Symbol();
+  tcEmpRecruitmentRankingRequest=request;
+  try{
+    const {ranking}=await tcPublicJson('/api/timeclock/public/recruitment/ranking');
+    if(tcEmpRecruitmentRankingRequest===request) tcEmpRenderRecruitmentRanking(ranking);
+  }catch(_){
+    if(tcEmpRecruitmentRankingRequest===request) tcEmpRenderRecruitmentRanking(null);
+  }finally{
+    if(tcEmpRecruitmentRankingRequest===request){
+      tcEmpRecruitmentRankingRequest=null;
+      tcEmpRecruitmentRankingCheckedAt=Date.now();
+    }
+  }
+}
 async function tcEmpLoadMe(){
   const me=await tcPublicJson('/api/timeclock/public/me');
-  if(tcEmpMe&&(tcEmpMe.employeeId!==me?.employeeId||tcEmpMe.organizationId!==me?.organizationId)) tcEmpResetActiveVacancies();
+  if(tcEmpMe&&(tcEmpMe.employeeId!==me?.employeeId||tcEmpMe.organizationId!==me?.organizationId)){
+    tcEmpResetActiveVacancies();
+    tcEmpResetRecruitmentRanking();
+  }
   tcEmpMe=me;
   if(!(me&&me.openSession)) tcEmpStopHeartbeat();
   else tcEmpStartHeartbeat();
   tcEmpShowApp();
   tcEmpRender();
   void tcEmpLoadActiveVacancies().catch(function(){});
+  void tcEmpLoadRecruitmentRanking();
   tcEmpNovedadesStartPolling();
   tcEmpStartWsPolling();
   await tcEmpLoadTasks();

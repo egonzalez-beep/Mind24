@@ -54,6 +54,7 @@ model Organization {
   /// Solo true si el admin general dio de alta la empresa; sin esto no pueden entrar empresa ni candidatos.
   empresaPortalEnabled   Boolean  @default(false)
   mindFitnessEnabled     Boolean  @default(false)
+  workforceRecruitmentRankingEnabled Boolean @default(false)
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
 

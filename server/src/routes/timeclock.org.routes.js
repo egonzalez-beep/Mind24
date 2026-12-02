@@ -47,6 +47,10 @@ import {
 } from '../services/workforceGoalMetrics.service.js';
 import { getTeamPulseForOrganization } from '../services/teamPulse.service.js';
 import {
+  getWorkforceRecruitmentRankingEnabled,
+  setWorkforceRecruitmentRankingEnabled,
+} from '../services/workforceRecruitmentRanking.service.js';
+import {
   createWorkforceDocument,
   deleteWorkforceDocument,
   isAllowedWorkforceDocumentFile,
@@ -75,6 +79,27 @@ const workforceDocumentUpload = multer({
 });
 
 const workforceDocumentCategorySchema = z.enum(WORKFORCE_DOCUMENT_CATEGORIES);
+
+router.get('/recruitment-ranking', async (req, res, next) => {
+  try {
+    const { organizationId } = await assertEmpresaAdmin(req.session.userId);
+    const enabled = await getWorkforceRecruitmentRankingEnabled(organizationId);
+    res.set('Cache-Control', 'no-store').json({ enabled });
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.patch('/recruitment-ranking', async (req, res, next) => {
+  try {
+    const { organizationId } = await assertEmpresaAdmin(req.session.userId);
+    const { enabled } = z.object({ enabled: z.boolean() }).strict().parse(req.body);
+    const saved = await setWorkforceRecruitmentRankingEnabled(organizationId, enabled);
+    res.set('Cache-Control', 'no-store').json({ enabled: saved });
+  } catch (e) {
+    next(e);
+  }
+});
 
 router.get('/team-pulse', async (req, res, next) => {
   try {
