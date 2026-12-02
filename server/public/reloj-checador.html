@@ -19,6 +19,9 @@
     * { box-sizing: border-box; }
     body { margin: 0; }
     [hidden] { display: none !important; }
+    .camera-preview { display: grid; gap: 8px; margin: 12px 0; }
+    .camera-preview video { display: block; width: min(100%, 240px); max-height: 180px; aspect-ratio: 4 / 3; object-fit: contain; margin-inline: auto; border-radius: 12px; background: #291341; transform: scaleX(-1); }
+    .camera-preview p { margin: 0; font-size: .86rem; }
     h1, h2, p { margin: 0; }
     button, input { font: inherit; }
     button { cursor: pointer; }
@@ -375,6 +378,12 @@
             <span class="view-symbol"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-person"/></svg></span>
             <h2 id="employee-name" tabindex="-1"></h2>
             <p class="hint">Elige qué quieres registrar.</p>
+          </div>
+          <div class="camera-preview" id="camera-panel" hidden>
+            <video id="camera-video" muted playsinline autoplay aria-label="Vista previa de la cámara" hidden></video>
+            <p class="hint" id="camera-status" role="status"></p>
+            <button class="button secondary" id="camera-retry" type="button" hidden>Reintentar cámara</button>
+            <button class="button secondary" id="camera-fallback" type="button" hidden>Registrar sin foto</button>
           </div>
           <div id="actions"></div>
           <button class="cancel" id="cancel" type="button">Cancelar</button>

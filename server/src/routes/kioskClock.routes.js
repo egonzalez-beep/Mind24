@@ -14,6 +14,7 @@ import {
   updateKioskEmployeeSchedule,
 } from '../services/kioskClock.service.js';
 import { exportKioskWeekPdf } from '../services/kioskClockReport.service.js';
+import { getKioskPunchPhoto, KIOSK_PUNCH_PHOTO_MAX_BYTES } from '../services/kioskPunchPhoto.service.js';
 import { saveKioskAttendanceAdjustment } from '../services/kioskAttendanceAdjustment.service.js';
 import { KIOSK_INCIDENTS, KIOSK_PUNCH_TYPES } from '../utils/kioskAttendance.util.js';
 
@@ -37,10 +38,13 @@ const punch = credentials.extend({
   type: z.enum(KIOSK_PUNCH_TYPES),
   revision: z.number().int().min(0).max(2_147_483_646),
   requestId: z.string().uuid().transform((id) => id.toLowerCase()),
-});
+  photo: z.string().min(1).max(Math.ceil(KIOSK_PUNCH_PHOTO_MAX_BYTES / 3) * 4).optional(),
+  withoutPhoto: z.literal(true).optional(),
+}).strict().refine(({ photo, withoutPhoto }) => !photo || !withoutPhoto);
 const employeeChange = z.union([
   z.object({ isActive: z.boolean() }).strict(),
   z.object({ renewKey: z.literal(true) }).strict(),
+  z.object({ requiresPunchPhoto: z.boolean() }).strict(),
 ]);
 const adjustmentBase = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -101,6 +105,20 @@ kioskClockOrgRoutes.get('/daily', async (req, res, next) => {
   }
 });
 
+kioskClockOrgRoutes.get('/punches/:id/photo', async (req, res, next) => {
+  try {
+    const id = z.string().min(1).max(64).parse(req.params.id);
+    const photo = await getKioskPunchPhoto(req.kioskOrganizationId, id);
+    if (!photo) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'La foto ya no está disponible.' });
+      return;
+    }
+    res.set('Cross-Origin-Resource-Policy', 'same-origin').type('image/jpeg').send(Buffer.from(photo.jpeg));
+  } catch (error) {
+    next(error);
+  }
+});
+
 kioskClockOrgRoutes.get('/weekly/export', async (req, res, next) => {
   try {
     const { week } = z.object({ week: z.string().length(10) }).parse(req.query);
@@ -121,7 +139,10 @@ kioskClockOrgRoutes.post('/activate', async (req, res, next) => {
 
 kioskClockOrgRoutes.post('/employees', async (req, res, next) => {
   try {
-    const body = z.object({ code: employeeCode, fullName: z.string().trim().min(2).max(160), workSchedule }).parse(req.body);
+    const body = z.object({
+      code: employeeCode, fullName: z.string().trim().min(2).max(160), workSchedule,
+      requiresPunchPhoto: z.boolean().optional(),
+    }).parse(req.body);
     res.status(201).json(await createKioskEmployee(req.kioskOrganizationId, body));
   } catch (error) {
     next(error);

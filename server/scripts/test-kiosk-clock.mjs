@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { prepareKioskWeekReport } from '../src/services/kioskClockReport.service.js';
+import { getKioskPunchPhoto, pruneKioskPunchPhotos } from '../src/services/kioskPunchPhoto.service.js';
 import {
   createKioskEmployee, getKioskClock, getKioskDailyAttendance, getPublicKioskContext, identifyKioskEmployee, recordKioskPunch,
   updateKioskEmployee, updateKioskEmployeeSchedule,
@@ -47,7 +48,11 @@ const tx = {
       const clock = clocks.find((item) => item.id === employee?.clockId && item.organizationId === organizationId);
       return clock ? [{ timeZone: clock.timeZone }] : [];
     }
-    return employee ? [{ punchKeyDigest: employee.punchKeyDigest, isActive: employee.isActive }] : [];
+    return employee ? [{
+      punchKeyDigest: employee.punchKeyDigest,
+      isActive: employee.isActive,
+      requiresPunchPhoto: employee.requiresPunchPhoto,
+    }] : [];
   },
   kioskEmployeeSchedule: {
     async findFirst({ where: { employeeId } }) {
@@ -64,7 +69,8 @@ const tx = {
     findFirst: matchingPunch,
     async findUnique({ where }) {
       const { employeeId, requestId } = where.employeeId_requestId;
-      return punchFields(records.find((item) => item.employeeId === employeeId && item.requestId === requestId));
+      const row = records.find((item) => item.employeeId === employeeId && item.requestId === requestId);
+      return row ? { ...punchFields(row), photoStatus: row.photoStatus } : null;
     },
     async create({ data }) {
       records.push(data);
@@ -498,3 +504,91 @@ await assert.rejects(prepareKioskWeekReport('org-report', '2026-02-31', reportDb
 await assert.rejects(prepareKioskWeekReport('org-report', '2026-03-16', reportDb, reportNow), { code: 'VALIDATION_ERROR' });
 await assert.rejects(prepareKioskWeekReport('other-org', '2026-03-02', reportDb, reportNow), { code: 'NOT_FOUND' });
 console.log('Exportación semanal: organización, horario de verano, cierre nocturno sin duplicar, comida, indicadores, escape y semana vacía OK (base simulada).');
+
+// Cabecera JPEG acotada y datos de prueba para ejercitar la persistencia, sin una foto de una persona.
+const jpeg = Buffer.from('ffd8ffc0000b080004000401011100ffda0008010100003f002affd9', 'hex');
+const photo = jpeg.toString('base64');
+const photoEmployee = await createKioskEmployee('org-a', {
+  ...person, code: 'PHOTO1', requiresPunchPhoto: true,
+}, db, keySequence(997), nov24);
+const photoCredentials = { publicKey, punchKey: photoEmployee.punchKey };
+const photoRequest = (type, revision) => ({ ...photoCredentials, type, revision, requestId: randomUUID() });
+assert.equal(created.employee.requiresPunchPhoto, false);
+assert.equal(photoEmployee.employee.requiresPunchPhoto, true);
+assert.deepEqual((await identifyKioskEmployee(photoCredentials, db)).photoActions, ['CHECK_IN']);
+const photoEntry = photoRequest('CHECK_IN', 0);
+await assert.rejects(recordKioskPunch(photoEntry, db, beforeMidnight), { code: 'VALIDATION_ERROR' });
+await assert.rejects(recordKioskPunch({ ...photoEntry, photo: '/9j//9k=' }, db, beforeMidnight), { code: 'VALIDATION_ERROR' });
+const entryResults = await Promise.all([
+  recordKioskPunch({ ...photoEntry, photo }, db, beforeMidnight),
+  recordKioskPunch({ ...photoEntry, photo }, db, beforeMidnight),
+]);
+assert.deepEqual(entryResults[0], entryResults[1]);
+assert(!('photo' in entryResults[0]));
+const photoRows = () => records.filter((row) => row.employeeId === photoEmployee.employee.id);
+assert.equal(photoRows().length, 1);
+assert.equal(photoRows()[0].photoStatus, 'CAPTURED');
+assert.deepEqual(photoRows()[0].photo.create.jpeg, jpeg);
+assert.equal(photoRows()[0].photo.create.expiresAt.toISOString(), '2026-12-25T04:30:00.000Z');
+assert.deepEqual((await identifyKioskEmployee(photoCredentials, db)).photoActions, ['CHECK_OUT']);
+await recordKioskPunch({ ...photoRequest('MEAL_OUT', 1), photo }, db, mealTime);
+await recordKioskPunch(photoRequest('MEAL_IN', 2), db, mealTime);
+assert(!('photoStatus' in photoRows()[1]));
+assert(!('photoStatus' in photoRows()[2]));
+const exit = { ...photoRequest('CHECK_OUT', 3), withoutPhoto: true };
+const checkout = await recordKioskPunch(exit, db, mealTime);
+assert.equal(checkout.photoPendingReview, true);
+assert.deepEqual(await recordKioskPunch(exit, db), checkout);
+assert.equal(photoRows()[3].photoStatus, 'MISSING');
+assert(!('photo' in photoRows()[3]));
+await assert.rejects(updateKioskEmployee('org-b', photoEmployee.employee.id, { requiresPunchPhoto: false }, db), { code: 'NOT_FOUND' });
+await updateKioskEmployee('org-a', photoEmployee.employee.id, { requiresPunchPhoto: false }, db);
+assert.deepEqual((await identifyKioskEmployee(photoCredentials, db)).photoActions, []);
+await recordKioskPunch({ ...photoRequest('CHECK_IN', 4), photo }, db);
+assert(!('photoStatus' in photoRows()[4]));
+
+const expiration = photoRows()[0].photo.create.expiresAt;
+const photoDb = {
+  kioskPunchPhoto: {
+    findFirst: async ({ where, select }) => {
+      assert.deepEqual(select, { jpeg: true });
+      return where.punchId === 'entry-a' && where.punch.employee.clock.organizationId === 'org-a' &&
+        where.expiresAt.gt < expiration ? { jpeg } : null;
+    },
+    deleteMany: async ({ where }) => {
+      assert.equal(where.expiresAt.lte, expiration);
+      return { count: 1 };
+    },
+  },
+};
+assert.deepEqual(await getKioskPunchPhoto('org-a', 'entry-a', photoDb, beforeMidnight()), { jpeg });
+assert.equal(await getKioskPunchPhoto('org-b', 'entry-a', photoDb, beforeMidnight()), null);
+assert.equal(await getKioskPunchPhoto('org-a', 'entry-a', photoDb, expiration), null);
+assert.equal((await pruneKioskPunchPhotos(photoDb, expiration)).count, 1);
+const evidenceDayDb = {
+  ...dailyDb,
+  $queryRaw: async () => [],
+  kioskEmployee: {
+    async findMany({ select }) {
+      assert.deepEqual(select.punches.select.photo, { select: { expiresAt: true } });
+      return [{
+        ...photoEmployee.employee,
+        schedules: [],
+        punches: [
+          { id: 'entry-a', ...punchFields(photoRows()[0]), photoStatus: 'CAPTURED', photo: { expiresAt: expiration } },
+          { id: 'exit-a', ...punchFields(photoRows()[3]), photoStatus: 'MISSING', photo: null },
+        ],
+      }];
+    },
+  },
+};
+const visibleEvidence = await getKioskDailyAttendance('org-a', '2026-11-24', evidenceDayDb, morning);
+const [visibleEntry, missingExit] = visibleEvidence.people[0].punches;
+assert.equal(visibleEntry.photoPunchId, 'entry-a');
+assert(!('photo' in visibleEntry));
+assert.equal(missingExit.photoStatus, 'MISSING');
+const expiredEvidence = await getKioskDailyAttendance('org-a', '2026-11-24', evidenceDayDb, expiration);
+const expiredEntry = expiredEvidence.people[0].punches[0];
+assert.equal(expiredEntry.photoStatus, 'EXPIRED');
+assert(!('photoPunchId' in expiredEntry));
+console.log('Foto de checada: configuración por persona, JPEG, reintentos, comida, revisión y vencimiento (base simulada).');

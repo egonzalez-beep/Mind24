@@ -113,6 +113,7 @@ model KioskEmployee {
   fullName  String    @db.VarChar(160)
   punchKeyDigest String? @db.VarChar(64)
   isActive  Boolean   @default(true)
+  requiresPunchPhoto Boolean @default(false)
   createdAt DateTime  @default(now())
 
   punches KioskPunch[]
@@ -148,10 +149,26 @@ model KioskPunch {
   originalRecordedAt DateTime? @db.Timestamptz(6)
   isManual   Boolean       @default(false)
   requestId  String        @db.Uuid
+  photoStatus KioskPunchPhotoStatus?
+  photo      KioskPunchPhoto?
 
   @@unique([employeeId, ordinal])
   @@unique([employeeId, requestId])
   @@index([employeeId, recordedAt, ordinal])
+}
+
+enum KioskPunchPhotoStatus {
+  CAPTURED
+  MISSING
+}
+
+model KioskPunchPhoto {
+  punchId   String    @id
+  punch     KioskPunch @relation(fields: [punchId], references: [id], onDelete: Cascade)
+  jpeg      Bytes
+  expiresAt DateTime  @db.Timestamptz(6)
+
+  @@index([expiresAt])
 }
 
 enum KioskAttendanceAction {

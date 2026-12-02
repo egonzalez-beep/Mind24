@@ -2,6 +2,7 @@ import { createHmac, randomBytes, randomInt } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { prisma } from '../db/client.js';
 import { resolveOrganizationIanaTimezone } from './organizationTimezone.service.js';
+import { kioskPunchPhotoData, requiresKioskPunchPhoto } from './kioskPunchPhoto.service.js';
 import { addDaysToDateKey, localDateKey, utcRangeForLocalDateInclusive } from './remoteWorkSessionHistory.service.js';
 import {
   KIOSK_NEXT_PUNCH, kioskAdjustmentFields, kioskAttendanceForDay, kioskAttendancePunchFields,
@@ -13,7 +14,7 @@ import {
 } from '../utils/workforceWorkSchedule.util.js';
 
 const punchFields = { type: true, recordedAt: true, ordinal: true };
-const employeeFields = { id: true, code: true, fullName: true, isActive: true };
+const employeeFields = { id: true, code: true, fullName: true, isActive: true, requiresPunchPhoto: true };
 const publicOrganization = { blocked: false, empresaPortalEnabled: true };
 
 function kioskError(code, message) {
@@ -154,7 +155,10 @@ export async function getKioskDailyAttendance(organizationId, requestedDay, db =
         punches: {
           where: { recordedAt: { gte: start, lt: nextEnd, lte: now } },
           orderBy: kioskPunchOrder,
-          select: kioskAttendancePunchFields,
+          select: {
+            ...kioskAttendancePunchFields, id: true, photoStatus: true,
+            photo: { select: { expiresAt: true } },
+          },
         },
         attendanceAdjustments: {
           where: { date: dateCheck, createdAt: { lte: now } },
@@ -178,13 +182,22 @@ export async function getKioskDailyAttendance(organizationId, requestedDay, db =
   const priorByEmployee = new Map(previous.map(({ id, type }) => [id, type]));
   const atMinute = kioskMinuteLookup(clock.timeZone);
   const people = employees.flatMap((employee) => {
-    const { punches: allPunches, schedules, createdAt, attendanceAdjustments = [], ...person } = employee;
+    const { punches: storedPunches, schedules, createdAt, attendanceAdjustments = [], ...person } = employee;
+    const allPunches = storedPunches.map(({ id, photoStatus, photo, ...punch }) => {
+      if (photoStatus === 'MISSING') return { ...punch, photoStatus };
+      if (photoStatus === 'CAPTURED') {
+        return photo?.expiresAt > now
+          ? { ...punch, photoStatus, photoPunchId: id }
+          : { ...punch, photoStatus: 'EXPIRED' };
+      }
+      return punch;
+    });
     const punches = allPunches.filter((punch) => punch.recordedAt < end);
     const priorType = priorByEmployee.get(person.id);
     if (!person.isActive && !priorType && !punches.length && !attendanceAdjustments.length) return [];
     const lastType = punches.at(-1)?.type ?? priorType;
     const status = lastType === 'CHECK_OUT' ? 'OUT' : lastType === 'MEAL_OUT' ? 'MEAL' : lastType ? 'IN' : 'NO_PUNCHES';
-    const attendance = kioskAttendanceForDay(employee, { date, nextStart: end, now, atMinute });
+    const attendance = kioskAttendanceForDay({ ...employee, punches: allPunches }, { date, nextStart: end, now, atMinute });
     return [{ ...person, status, carriedIn: Boolean(priorType), punches, attendance, adjustments: attendanceAdjustments }];
   });
   return { date, today, timeZone: clock.timeZone, asOf: now, nextDayAt: end, people };
@@ -199,7 +212,7 @@ export async function activateKioskClock(organizationId) {
   return getKioskClock(organizationId);
 }
 
-export async function createKioskEmployee(organizationId, { code, fullName, workSchedule }, db = prisma, nextKey = randomInt, now = () => new Date()) {
+export async function createKioskEmployee(organizationId, { code, fullName, workSchedule, requiresPunchPhoto = false }, db = prisma, nextKey = randomInt, now = () => new Date()) {
   const schedule = kioskScheduleData(workSchedule);
   const clock = await db.kioskClock.findUnique({
     where: { organizationId },
@@ -212,7 +225,7 @@ export async function createKioskEmployee(organizationId, { code, fullName, work
       const effectiveOn = new Date(localDateKey(createdAt, clock.timeZone));
       const employee = await db.kioskEmployee.create({
         data: {
-          clockId: clock.id, code, fullName, punchKeyDigest: digest, createdAt,
+          clockId: clock.id, code, fullName, punchKeyDigest: digest, createdAt, requiresPunchPhoto,
           schedules: { create: { ...schedule, effectiveOn } },
         },
         select: employeeFields,
@@ -279,7 +292,10 @@ export async function updateKioskEmployee(organizationId, employeeId, change, db
       return null;
     }, nextKey);
   }
-  const { count } = await db.kioskEmployee.updateMany({ where, data: { isActive: change.isActive } });
+  const data = typeof change.requiresPunchPhoto === 'boolean'
+    ? { requiresPunchPhoto: change.requiresPunchPhoto }
+    : { isActive: change.isActive };
+  const { count } = await db.kioskEmployee.updateMany({ where, data });
   if (!count) throw kioskError('NOT_FOUND', 'No se encontró al colaborador.');
   return { ok: true };
 }
@@ -301,7 +317,7 @@ async function matchEmployee(db, { publicKey, punchKey }) {
       isActive: true,
       clock: { publicKey, organization: publicOrganization },
     },
-    select: { id: true, fullName: true, clock: { select: { timeZone: true } } },
+    select: { id: true, fullName: true, requiresPunchPhoto: true, clock: { select: { timeZone: true } } },
   });
   if (!employee) throw invalidCredentials();
   return { ...employee, digest };
@@ -319,11 +335,13 @@ export async function kioskPunchState(db, employeeId) {
 export async function identifyKioskEmployee(input, db = prisma) {
   const employee = await matchEmployee(db, input);
   const { latest, revision } = await kioskPunchState(db, employee.id);
+  const actions = KIOSK_NEXT_PUNCH[latest?.type ?? 'CHECK_OUT'];
   return {
     fullName: employee.fullName,
     timeZone: employee.clock.timeZone,
     revision,
-    actions: KIOSK_NEXT_PUNCH[latest?.type ?? 'CHECK_OUT'],
+    actions,
+    photoActions: actions.filter((type) => requiresKioskPunchPhoto(employee, type)),
   };
 }
 
@@ -332,17 +350,17 @@ export async function recordKioskPunch(input, db = prisma, now = () => new Date(
   return db.$transaction(async (tx) => {
     // Serializa checadas del mismo colaborador, incluso desde tablets distintas.
     const [locked] = await tx.$queryRaw`
-      SELECT "punchKeyDigest", "isActive" FROM "KioskEmployee" WHERE "id" = ${employee.id} FOR UPDATE
+      SELECT "punchKeyDigest", "isActive", "requiresPunchPhoto" FROM "KioskEmployee" WHERE "id" = ${employee.id} FOR UPDATE
     `;
     if (!locked?.isActive || locked.punchKeyDigest !== employee.digest) throw invalidCredentials();
 
     const replay = await tx.kioskPunch.findUnique({
       where: { employeeId_requestId: { employeeId: employee.id, requestId: input.requestId } },
-      select: { ...punchFields, originalRecordedAt: true },
+      select: { ...punchFields, originalRecordedAt: true, photoStatus: true },
     });
     if (replay && replay.type === input.type && replay.ordinal === input.revision + 1) {
-      const { originalRecordedAt, ...effective } = replay;
-      return { ...effective, recordedAt: originalRecordedAt ?? replay.recordedAt, timeZone: employee.clock.timeZone };
+      const { originalRecordedAt, photoStatus, ...effective } = replay;
+      return { ...effective, recordedAt: originalRecordedAt ?? replay.recordedAt, timeZone: employee.clock.timeZone, ...(photoStatus === 'MISSING' && { photoPendingReview: true }) };
     }
 
     const { latest, revision } = await kioskPunchState(tx, employee.id);
@@ -350,16 +368,19 @@ export async function recordKioskPunch(input, db = prisma, now = () => new Date(
       throw kioskError('INVALID_STATE', 'La jornada cambió. Identifícate de nuevo para ver las acciones disponibles.');
     }
 
+    const recordedAt = now();
+    const photoData = requiresKioskPunchPhoto(locked, input.type) ? kioskPunchPhotoData(input, recordedAt) : {};
     const punch = await tx.kioskPunch.create({
       data: {
         employeeId: employee.id,
         requestId: input.requestId,
         ordinal: revision + 1,
         type: input.type,
-        recordedAt: now(),
+        recordedAt,
+        ...photoData,
       },
       select: punchFields,
     });
-    return { ...punch, timeZone: employee.clock.timeZone };
+    return { ...punch, timeZone: employee.clock.timeZone, ...(photoData.photoStatus === 'MISSING' && { photoPendingReview: true }) };
   }, { isolationLevel: 'ReadCommitted' });
 }

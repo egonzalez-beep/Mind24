@@ -26,11 +26,87 @@ const success = document.getElementById('success');
 const successAction = document.getElementById('success-action');
 const successTime = document.getElementById('success-time');
 const errorBox = document.getElementById('error');
+const cameraPanel = document.getElementById('camera-panel');
+const cameraVideo = document.getElementById('camera-video');
+const cameraStatus = document.getElementById('camera-status');
+const cameraRetry = document.getElementById('camera-retry');
+const cameraFallback = document.getElementById('camera-fallback');
 
 let identity = null;
 let activePunch = null;
 let pending = false;
 let idleTimeout;
+let photoActions = [];
+let cameraAttempt = 0;
+let photoFallback = null;
+
+function stopCamera() {
+  cameraAttempt += 1;
+  cameraVideo.onplaying = null;
+  cameraVideo.onerror = null;
+  const stream = cameraVideo.srcObject;
+  if (stream) {
+    cameraVideo.srcObject = null;
+    stream.getTracks().forEach((track) => track.stop());
+  }
+  cameraVideo.hidden = true;
+}
+
+function cameraUnavailable() {
+  stopCamera();
+  cameraStatus.textContent = 'No pudimos usar la cámara. Revisa el permiso y vuelve a intentar.';
+  cameraRetry.hidden = false;
+}
+
+async function startCamera() {
+  if (!identity || activePunch || !photoActions.length || document.hidden) return;
+  stopCamera();
+  const attempt = cameraAttempt;
+  cameraPanel.hidden = false;
+  cameraRetry.hidden = true;
+  cameraStatus.textContent = 'Activando cámara…';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+    });
+    if (attempt !== cameraAttempt) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    cameraVideo.muted = true;
+    cameraVideo.hidden = false;
+    cameraVideo.onplaying = () => {
+      if (attempt !== cameraAttempt) return;
+      cameraStatus.textContent = 'Mira a la cámara al registrar tu entrada o salida.';
+      cameraFallback.hidden = true;
+      photoFallback = null;
+    };
+    cameraVideo.onerror = () => {
+      if (attempt === cameraAttempt) cameraUnavailable();
+    };
+    stream.getVideoTracks()[0]?.addEventListener('ended', () => {
+      if (attempt === cameraAttempt) cameraUnavailable();
+    });
+    cameraVideo.srcObject = stream;
+  } catch {
+    if (attempt === cameraAttempt) cameraUnavailable();
+  }
+}
+
+function capturePhoto() {
+  const { videoWidth, videoHeight, readyState } = cameraVideo;
+  if (readyState < 2 || !videoWidth || !videoHeight || !cameraVideo.srcObject?.active) return null;
+  const canvas = document.createElement('canvas');
+  const scale = Math.min(1, 480 / Math.max(videoWidth, videoHeight));
+  canvas.width = Math.max(1, Math.round(videoWidth * scale));
+  canvas.height = Math.max(1, Math.round(videoHeight * scale));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.drawImage(cameraVideo, 0, 0, canvas.width, canvas.height);
+  const photo = canvas.toDataURL('image/jpeg', 0.72);
+  const prefix = 'data:image/jpeg;base64,';
+  return photo.startsWith(prefix) && photo.length - prefix.length <= 204_800 ? photo.slice(prefix.length) : null;
+}
 
 async function send(path, body = {}) {
   const response = await fetch('/api/reloj-checador/' + path, {
@@ -86,6 +162,11 @@ function createActionButton(type, index) {
 
 function showIdentify(message = '', focus = true) {
   clearTimeout(idleTimeout);
+  stopCamera();
+  cameraPanel.hidden = true;
+  cameraFallback.hidden = true;
+  photoFallback = null;
+  photoActions = [];
   identity = null;
   activePunch = null;
   form.reset();
@@ -102,9 +183,31 @@ function armIdleTimeout() {
   idleTimeout = setTimeout(() => showIdentify('Vuelve a identificarte para checar.'), 30_000);
 }
 
-async function record(type, button, label) {
+async function record(type, button, label, withoutPhoto = false) {
   if (pending || !identity) return;
-  if (!activePunch) activePunch = { type, requestId: crypto.randomUUID() };
+  if (!activePunch) {
+    let evidence = {};
+    if (photoActions.includes(type)) {
+      if (withoutPhoto) evidence = { withoutPhoto: true };
+      else {
+        let photo;
+        try { photo = capturePhoto(); } catch { /* Se ofrece reintentar o registrar para revisión. */ }
+        if (!photo) {
+          photoFallback = { type, button, label };
+          cameraStatus.textContent = 'Espera a que se vea la cámara o registra sin foto para que administración revise la checada.';
+          cameraFallback.hidden = false;
+          cameraRetry.hidden = false;
+          cameraRetry.focus({ preventScroll: true });
+          armIdleTimeout();
+          return;
+        }
+        evidence = { photo };
+      }
+    }
+    activePunch = { type, requestId: crypto.randomUUID(), ...evidence };
+    stopCamera();
+    cameraPanel.hidden = true;
+  }
   if (activePunch.type !== type) return;
   pending = true;
   clearTimeout(idleTimeout);
@@ -117,14 +220,14 @@ async function record(type, button, label) {
     const time = new Intl.DateTimeFormat('es-MX', {
       timeZone: punch.timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
     }).format(new Date(punch.recordedAt));
-    successAction.textContent = labels[punch.type];
+    successAction.textContent = labels[punch.type] + (punch.photoPendingReview ? ' · Sin foto, requiere revisión' : '');
     successTime.textContent = time;
     successTime.dateTime = punch.recordedAt;
     success.hidden = false;
     showIdentify('', false);
     success.focus({ preventScroll: true });
   } catch (error) {
-    if (error.status === 401 || error.status === 409) showIdentify(error.message);
+    if ([400, 401, 409].includes(error.status)) showIdentify(error.message);
     else {
       errorBox.textContent = error.status ? error.message : 'No pudimos confirmar la checada. Reintenta la misma acción.';
       button.disabled = false;
@@ -151,12 +254,14 @@ form.addEventListener('submit', async (event) => {
   try {
     const employee = await send('identificar', credentials);
     identity = { ...credentials, revision: employee.revision };
+    photoActions = employee.photoActions ?? [];
     employeeName.textContent = employee.fullName;
     actionList.replaceChildren(...employee.actions.map(createActionButton));
     form.hidden = true;
     actionPanel.hidden = false;
     employeeName.focus();
     armIdleTimeout();
+    void startCamera();
   } catch (error) {
     errorBox.textContent = error.status ? error.message : 'No pudimos conectar. Intenta de nuevo.';
     keyField.focus();
@@ -169,6 +274,21 @@ form.addEventListener('submit', async (event) => {
 
 cancelButton.addEventListener('click', () => {
   if (!pending) showIdentify();
+});
+cameraRetry.addEventListener('click', () => {
+  armIdleTimeout();
+  void startCamera();
+});
+cameraFallback.addEventListener('click', () => {
+  if (photoFallback) {
+    const { type, button, label } = photoFallback;
+    void record(type, button, label, true);
+  }
+});
+window.addEventListener('pagehide', stopCamera);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopCamera();
+  else if (!pending) void startCamera();
 });
 
 keyField.addEventListener('input', () => { success.hidden = true; });
