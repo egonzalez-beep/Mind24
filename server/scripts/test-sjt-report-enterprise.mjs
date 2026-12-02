@@ -132,12 +132,35 @@ function fragment(scores, attemptExtra = {}) {
 console.log('\n=== SJT Comercial — reporte Enterprise ===\n');
 
 console.log('--- perfiles oficiales (4 tiers) ---');
-for (const tier of SJT_SALES_PROFILE_TIERS) {
-  const mid = Math.floor((tier.min + tier.max) / 2);
-  const p = resolveSjtSalesProfile(mid);
-  check(p.key === tier.key, `perfil ${tier.key} @ ${mid} pts`);
-  check(p.label === tier.label, `label ${tier.label}`);
+const officialProfiles = [
+  [0, 26, 'asesor_operativo', 'Asesor Operativo'],
+  [27, 41, 'especialista_fidelizacion', 'Especialista en Fidelización'],
+  [42, 56, 'ejecutivo_cierre_agil', 'Ejecutivo de Cierre Ágil'],
+  [57, 75, 'consultor_estrategico', 'Consultor Estratégico'],
+];
+check(SJT_SALES_PROFILE_TIERS.length === officialProfiles.length, 'cuatro perfiles oficiales');
+for (const [min, max, key, label] of officialProfiles) {
+  for (const score of [min, max]) {
+    const profile = resolveSjtSalesProfile(score);
+    check(profile.key === key && profile.label === label, `${label} @ ${score} pts`);
+  }
 }
+
+console.log('\n--- retroalimentación de perfiles ---');
+const oldDescription = 'Orientado a resultados inmediatos y volumen.';
+const currentDescription = resolveSjtSalesProfile(48).description;
+const historicalScores = buildScores({ rawScore: 48, profileDescription: oldDescription });
+const historicalReport = fragment(historicalScores);
+check(currentDescription.includes('negociación o coordinación'), 'Cierre Ágil: lectura aplicable a otros puestos');
+check(historicalReport.includes(currentDescription), 'PDF regenerado: texto vigente para un perfil guardado');
+check(!historicalReport.includes(oldDescription), 'PDF regenerado: no muestra el texto anterior');
+check(historicalScores.profileDescription === oldDescription, 'el intento histórico conserva su texto original');
+check(analyzeSjtSales({ rawScore: 48 }).profileDescription === currentDescription, 'intento antiguo con solo puntaje');
+check(analyzeSjtSales({ profileLabel: 'Ejecutivo de Cierre Ágil' }).profileDescription === currentDescription, 'intento antiguo con solo título');
+check(
+  analyzeSjtSales({ profileKey: 'custom', profileLabel: 'Perfil anterior', profileDescription: oldDescription }).profileDescription === oldDescription,
+  'se respeta la descripción guardada si el perfil no pertenece al catálogo actual',
+);
 
 console.log('\n--- Fase 1: resultado ejecutivo ---');
 const htmlExec = fragment(buildScores({ rawScore: 48, byScenarioPoints: undefined }));

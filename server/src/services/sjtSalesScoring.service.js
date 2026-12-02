@@ -44,7 +44,7 @@ export const SJT_SALES_PROFILE_TIERS = [
     key: 'ejecutivo_cierre_agil',
     label: 'Ejecutivo de Cierre Ágil',
     description:
-      'Orientado a resultados inmediatos y volumen. Muestra fuerte iniciativa para acelerar el ciclo de ventas. Podría priorizar concesiones comerciales bajo presión.',
+      'Este perfil orienta la lectura hacia la iniciativa y la rapidez para convertir una conversación en un siguiente paso concreto. En situaciones de negociación o coordinación, conviene revisar cómo la persona equilibra la urgencia con la claridad de los acuerdos, los límites y el seguimiento.',
   },
   {
     min: 27,
@@ -52,7 +52,7 @@ export const SJT_SALES_PROFILE_TIERS = [
     key: 'especialista_fidelizacion',
     label: 'Especialista en Fidelización',
     description:
-      'Altamente empático y enfocado en el servicio al cliente. Excelente para mantener cuentas existentes, aunque podría mostrar cautela ante prospección en frío.',
+      'Este perfil pone el foco en el cuidado de la relación y la continuidad de los acuerdos. Conviene revisar cómo la persona aclara expectativas, comunica cambios y da seguimiento a sus compromisos con clientes, proveedores o equipos internos.',
   },
   {
     min: 0,
@@ -60,7 +60,7 @@ export const SJT_SALES_PROFILE_TIERS = [
     key: 'asesor_operativo',
     label: 'Asesor Operativo',
     description:
-      'Perfil estructurado. Prefiere seguir flujos establecidos y permitir que el cliente guíe el ritmo de compra. Requiere acompañamiento para resolución de objeciones complejas.',
+      'Conviene revisar en qué situaciones las respuestas obtuvieron menos puntos y explorar cómo la persona organiza sus próximos pasos ante prioridades que compiten, información incompleta o una excepción al procedimiento.',
   },
 ];
 

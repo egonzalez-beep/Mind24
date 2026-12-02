@@ -1,6 +1,9 @@
-import { SJT_SALES_MACRO_GROUPS } from '../services/sjtSalesScoring.service.js';
+import {
+  SJT_SALES_MACRO_GROUPS,
+  SJT_SALES_PROFILE_TIERS,
+  resolveSjtSalesProfile,
+} from '../services/sjtSalesScoring.service.js';
 import { SJT_SALES_MAX_POINTS } from '../data/sjtSalesData.js';
-import { resolveSjtSalesProfile } from '../services/sjtSalesScoring.service.js';
 
 export const SJT_UNIFORM_AREA_RH_MESSAGE =
   'Los resultados por área presentan una distribución uniforme en este intento.';
@@ -203,19 +206,21 @@ export function analyzeSjtSales(scores) {
       ? Math.round((rawScore / maxPossible) * 1000) / 10
       : 0;
 
-  let profileLabel = scores?.profileLabel || null;
-  let profileDescription = scores?.profileDescription || null;
-  let profileKey = scores?.profileKey || null;
-  if (!profileLabel && scores?.rawScore != null) {
-    const legacy = resolveSjtSalesProfile(scores.rawScore);
-    profileLabel = legacy.label;
-    profileDescription = legacy.description;
-    profileKey = legacy.key;
-  }
-  profileLabel = profileLabel || '—';
-  profileKey = profileKey || resolveSjtSalesProfile(rawScore).key;
-  profileDescription =
-    profileDescription ||
+  const storedKey = scores?.profileKey;
+  const storedLabel = scores?.profileLabel;
+  const officialProfile = SJT_SALES_PROFILE_TIERS.find((tier) =>
+    storedKey ? tier.key === storedKey : tier.label === storedLabel,
+  );
+  const scoredProfile = resolveSjtSalesProfile(rawScore);
+  const legacyProfile =
+    !storedKey && !storedLabel && scores?.rawScore != null ? scoredProfile : null;
+  const profileLabel = storedLabel || officialProfile?.label || legacyProfile?.label || '—';
+  const profileKey = storedKey || officialProfile?.key || scoredProfile.key;
+  // Regenerated reports use current wording for known profiles without updating saved attempts.
+  const profileDescription =
+    officialProfile?.description ||
+    legacyProfile?.description ||
+    scores?.profileDescription ||
     'Descripción no disponible para este intento. Vuelva a calificar si el intento es reciente.';
 
   const macroCompetencies = Array.isArray(scores?.macroCompetencies) ? scores.macroCompetencies : [];

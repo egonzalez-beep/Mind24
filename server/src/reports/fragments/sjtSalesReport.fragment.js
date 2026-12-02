@@ -9,7 +9,7 @@ import { extractReliabilityFromAttempt } from '../reliabilityAlert.fragment.js';
 import { analyzeSjtSales } from '../sjtSalesAnalysis.js';
 
 export const SJT_PROFILE_ASSIGNMENT_NOTE =
-  'El perfil comercial se asigna a partir del puntaje global del SJT.';
+  'El perfil se asigna a partir del puntaje global del SJT. Consulte el desglose por área para interpretar las respuestas de este intento.';
 
 export const SJT_AREA_PERCENT_NOTE =
   'Los porcentajes representan la proporción de puntos obtenidos dentro de los escenarios agrupados en cada área.';
