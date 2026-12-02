@@ -2516,28 +2516,35 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
 /* Directorio y panel del colaborador */
 .tc-directory-head{scroll-margin-top:var(--tc-directory-scroll-offset,90px);display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;}
 .tc-directory-tools{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-inline-start:auto;min-width:0;}
-.tc-ranking-setting{margin:0 20px 14px;padding:10px 12px;border:1px solid var(--purple-border);border-radius:12px;background:#fbf8ff;}
-.tc-ranking-setting label{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;min-height:44px;cursor:pointer;}
+.tc-ranking-setting{max-width:100%;border:1px solid var(--purple-border);border-radius:9px;background:#fbf8ff;}
+.tc-ranking-setting label{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;min-height:34px;padding:3px 8px;cursor:pointer;}
 .tc-ranking-setting label:has(input:disabled){cursor:default;}
-.tc-ranking-setting .admin-nav-art{width:36px;height:36px;}
-.tc-ranking-setting-copy{display:grid;gap:3px;}
-.tc-ranking-setting-copy strong{font-size:.85rem;color:var(--purple-deep);}
-.tc-ranking-setting-copy small,.tc-ranking-setting p{font-size:.75rem;color:var(--slate-600);}
+.tc-ranking-setting .admin-nav-art{width:24px;height:24px;}
+.tc-ranking-setting label strong{font-size:.75rem;line-height:1.15;color:var(--purple-deep);}
 .tc-ranking-setting-toggle{position:relative;display:inline-flex;align-items:center;}
-.tc-ranking-setting-track{display:block;width:40px;height:24px;padding:3px;border-radius:99px;background:#757189;}
-.tc-ranking-setting-track::before{content:'';display:block;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #31165333;}
+.tc-ranking-setting-track{display:block;width:32px;height:18px;padding:2px;border-radius:99px;background:#757189;}
+.tc-ranking-setting-track::before{content:'';display:block;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #31165333;}
 .tc-ranking-setting input:checked+.tc-ranking-setting-track{background:#6d28d9;}
-.tc-ranking-setting input:checked+.tc-ranking-setting-track::before{transform:translateX(16px);}
+.tc-ranking-setting input:checked+.tc-ranking-setting-track::before{transform:translateX(14px);}
 .tc-ranking-setting input:focus-visible+.tc-ranking-setting-track{outline:2px solid var(--purple-deep);outline-offset:3px;}
 .tc-ranking-setting input:disabled+.tc-ranking-setting-track{opacity:.58;}
-.tc-ranking-setting p{margin:5px 0 0;}
-.tc-ranking-setting-retry{margin-top:6px;}
-@media(max-width:640px){.tc-ranking-setting{margin-inline:12px;}}
+.tc-ranking-setting p:not(.visually-hidden){margin:0 8px 3px;color:var(--slate-700);font-size:.75rem;}
+.tc-ranking-setting-retry{margin:0 8px 5px;}
+@media(pointer:coarse){.tc-ranking-setting label{min-height:42px;}}
 .tc-directory-tools :is(.tc-pulse-btn,.tc-sched-export-btn,.rec-btn-new){min-height:36px;padding:7px 10px;font-size:12px;font-weight:700;}
 .tc-directory-tools .rec-btn-new{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--purple);border-color:transparent;color:#fff;}
 .tc-directory-tools .rec-btn-new:hover{background:var(--purple-dark);}
 .tc-directory-tools button:focus-visible{outline:2px solid var(--purple);outline-offset:2px;}
 .tc-directory-tools .admin-nav-icon{width:15px;height:15px;flex:none;}
+.tc-directory-tools #tc-add-toggle{width:36px;padding:0;}
+.tc-directory-tools #tc-add-toggle .admin-nav-icon{width:19px;height:19px;}
+.tc-directory-tools .tc-sched-export-short{display:none;}
+@media(max-width:380px){
+  .tc-directory-tools .tc-sched-export-btn{gap:3px;padding-inline:4px;}
+  .tc-directory-tools .tc-sched-export-full{display:none;}
+  .tc-directory-tools .tc-sched-export-short{display:inline;font-size:11px;line-height:1.1;}
+  .tc-directory-tools .tc-sched-export-btn .admin-nav-icon{width:12px;height:12px;}
+}
 .tc-directory-add{margin:0 18px 14px;border:1px solid var(--purple-border);border-radius:12px;background:#faf8ff;}
 .tc-directory-add .card-header{padding-top:12px;margin-bottom:10px;}
 .tc-directory-add-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
@@ -2643,9 +2650,8 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
   .tc-jornada-op-tab--indicators svg{display:none;}
   #view-dash-timeclock .page-content{padding-inline:14px;}
   .tc-directory-head{padding-inline:12px;}
-  .tc-directory-tools{display:grid;grid-template-columns:auto minmax(0,1fr);margin-inline-start:0;width:100%;}
+  .tc-directory-tools{display:grid;grid-template-columns:auto minmax(0,1fr) auto;margin-inline-start:0;width:100%;}
   .tc-directory-tools .tc-sched-export-btn{justify-content:center;}
-  .tc-directory-tools .rec-btn-new{grid-column:1/-1;}
   .tc-directory-add,.tc-directory-card .tc-link-banner,.tc-directory-error{margin-inline:12px;}
   .tc-directory-add-fields{grid-template-columns:minmax(0,1fr);}
   #tc-jornada-card .card-body{padding-inline:12px;}
@@ -2864,20 +2870,21 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
 .tc-ws-layout{display:grid;gap:14px;align-items:start;}
 @media(min-width:900px){.tc-ws-layout{grid-template-columns:minmax(0,1fr) minmax(235px,25%);}.tc-ws-work{grid-column:1;grid-row:1;}.tc-ws-vacancies{grid-column:2;grid-row:1;}}
 .tc-ws-work{min-width:0;padding:10px 12px 12px;border:1px solid var(--purple-border);border-radius:16px;background:#fff;}
-.tc-ws-ranking{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 12px;margin-bottom:10px;padding:12px;border:1px solid var(--purple-border);border-radius:14px;background:#f7f2ff;color:var(--purple-deep);}
-.tc-ws-ranking-heading{display:flex;align-items:center;gap:8px;min-width:0;}
-.tc-ws-ranking-heading .admin-nav-art{width:36px;height:36px;flex:none;}
-.tc-ws-ranking h2,.tc-ws-ranking p,.tc-ws-ranking dd{margin:0;}
-.tc-ws-ranking h2{font-size:.9rem;font-weight:800;line-height:1.18;}
-.tc-ws-ranking p{margin-top:3px;color:var(--slate-600);font-size:.75rem;}
-.tc-ws-ranking-position{display:grid;gap:2px;justify-items:center;min-width:80px;padding:6px 10px;border-radius:10px;background:var(--purple-deep);color:#fff;text-align:center;}
-.tc-ws-ranking-position span{color:#f1e7ff;font-size:.67rem;}
-.tc-ws-ranking-position strong{font-size:1.14rem;line-height:1.1;font-variant-numeric:tabular-nums;}
-.tc-ws-ranking-metrics{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0;}
-.tc-ws-ranking-metrics div{display:flex;align-items:baseline;justify-content:center;gap:4px;flex-wrap:wrap;min-width:0;padding:5px 2px;border-radius:7px;background:#fff;text-align:center;}
-.tc-ws-ranking-metrics dt{color:var(--slate-600);font-size:.71rem;}
-.tc-ws-ranking-metrics dd{order:-1;font-size:.85rem;font-weight:800;font-variant-numeric:tabular-nums;}
-@media(max-width:380px){.tc-ws-ranking{gap:8px;padding:8px;}.tc-ws-ranking-heading .admin-nav-art{width:28px;height:28px;}.tc-ws-ranking-position{min-width:64px;padding-inline:6px;}.tc-ws-ranking-metrics div{display:grid;gap:1px;}}
+.tc-ws-cand-top{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px;}
+.tc-ws-ranking{display:grid;flex:0 0 116px;align-content:start;justify-items:center;gap:3px;min-height:108px;padding:6px;border:1px solid var(--purple-border);border-radius:11px;background:#faf7ff;color:var(--purple-deep);text-align:center;}
+.tc-ws-ranking-heading{display:flex;align-items:center;justify-content:center;gap:2px;}
+.tc-ws-ranking-heading .admin-nav-art{width:19px;height:19px;flex:none;}
+.tc-ws-ranking h2,.tc-ws-ranking p{margin:0;}
+.tc-ws-ranking h2{font-size:.64rem;font-weight:800;line-height:1.1;letter-spacing:-.02em;}
+.tc-ws-ranking-period{color:var(--slate-600);font-size:.61rem;line-height:1.2;}
+.tc-ws-ranking-score{display:grid;justify-items:center;gap:1px;min-width:54px;padding:3px 5px;border-radius:6px;background:#ede4ff;font-size:.58rem;line-height:1.1;}
+.tc-ws-ranking-score strong{max-width:100%;font:800 1.12rem/1 ui-monospace,'Cascadia Mono',monospace;overflow-wrap:anywhere;}
+.tc-ws-ranking-place{display:grid;justify-items:center;gap:1px;font-size:.64rem;line-height:1.12;}
+.tc-ws-ranking-place-value{display:flex;align-items:center;justify-content:center;gap:3px;min-height:16px;}
+.tc-ws-ranking-place strong{font-variant-numeric:tabular-nums;}
+.tc-ws-ranking-medal{width:16px;height:16px;flex:none;--medal-fill:#fbd271;--medal-stroke:#8b560d;}
+.tc-ws-ranking-medal[data-medal="2"]{--medal-fill:#e1e7ee;--medal-stroke:#505d72;}
+.tc-ws-ranking-medal[data-medal="3"]{--medal-fill:#eab995;--medal-stroke:#8c4d2a;}
 .tc-ws-tabs-wrap{margin-bottom:12px;}
 .tc-ws-tabs{display:flex;gap:4px;padding:4px;border-radius:11px;background:#f7f4ff;}
 .tc-ws-tabs::-webkit-scrollbar{display:none;}
@@ -2912,7 +2919,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
 .tc-ws-empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:120px;margin:0;padding:18px 8px;color:var(--purple-deep);font-size:13px;font-weight:700;text-align:center;}
 .tc-ws-empty-state .admin-nav-art{width:46px;height:46px;}
 .visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
-.tc-ws-cand-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:10px;}
+.tc-ws-cand-toolbar{display:flex;flex:0 1 auto;min-width:0;flex-wrap:wrap;align-items:center;gap:6px;}
 .tc-ws-cand-toolbar button{min-height:32px;white-space:nowrap;}
 .tc-ws-cand-toolbar .tc-ws-cand-register{display:inline-flex;align-items:center;gap:5px;width:auto;padding:5px 9px;border-radius:8px;background:var(--purple-light);font-size:11px;font-weight:750;}
 .tc-ws-cand-toolbar .tc-ws-cand-register:hover{background:var(--purple-mid);}
@@ -2923,6 +2930,10 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
   .tc-ws-cand-toolbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:5px;}
   .tc-ws-cand-toolbar button{padding-inline:4px;}
   .tc-ws-cand-toolbar .tc-ws-cand-register{width:100%;padding-inline:4px;white-space:normal;line-height:1.15;}
+  .tc-ws-cand-top:has(.tc-ws-ranking:not(.hidden)){gap:6px;}
+  .tc-ws-cand-top:has(.tc-ws-ranking:not(.hidden)) .tc-ws-cand-toolbar{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .tc-ws-cand-top:has(.tc-ws-ranking:not(.hidden)) .tc-ws-cand-toolbar button{white-space:normal;}
+  .tc-ws-ranking{flex-basis:108px;}
 }
 .tc-emp-tasks{margin-top:0;padding-top:0;border-top:none;}
 .tc-emp-recruitment{margin-top:0;padding-top:0;border-top:none;}
@@ -6091,26 +6102,27 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
             <span class="tc-dir-count" id="tc-list-count">0 colaboradores</span>
             <button type="button" class="tc-directory-toggle hidden" id="tc-directory-toggle" aria-controls="tc-directory-body" aria-expanded="true" onclick="tcDirectorySetExpanded(this.getAttribute('aria-expanded')==='false')"><span>Ocultar directorio</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></button>
           </div>
+          <div class="tc-ranking-setting">
+            <label>
+              <svg class="admin-nav-art" aria-hidden="true"><use href="#tc-ws-art-ranking"/></svg>
+              <strong id="tc-ranking-setting-label">Ranking mensual de Reclutamiento</strong>
+              <span class="tc-ranking-setting-toggle">
+                <input type="checkbox" class="visually-hidden" id="tc-ranking-enabled" role="switch" aria-labelledby="tc-ranking-setting-label" aria-describedby="tc-ranking-setting-hint" onchange="tcSaveRankingSetting(this)" disabled>
+                <span class="tc-ranking-setting-track" aria-hidden="true"></span>
+              </span>
+            </label>
+            <span id="tc-ranking-setting-hint" class="visually-hidden">Muestra a cada colaborador activo su posición en Mi espacio de trabajo.</span>
+            <p id="tc-ranking-setting-status" class="visually-hidden" role="status"></p>
+            <button type="button" class="card-action tc-ranking-setting-retry" id="tc-ranking-setting-retry" onclick="tcLoadRankingSetting()" hidden>Reintentar</button>
+          </div>
           <div class="tc-directory-tools">
             <button type="button" class="tc-pulse-btn" id="tc-pulse-toggle" aria-expanded="false" aria-controls="tc-pulse-popover" aria-haspopup="dialog" onclick="tcToggleTeamPulse()"><svg class="admin-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h5l3-6 4 12 3-6h3"/></svg>Pulso de hoy</button>
-            <button type="button" class="tc-sched-export-btn" id="tc-sched-export-toggle" aria-expanded="false" aria-controls="tc-sched-export-dialog" aria-haspopup="dialog" onclick="tcOpenSchedExportDialog()">
+            <button type="button" class="tc-sched-export-btn" id="tc-sched-export-toggle" aria-label="Descargar registro de horarios" aria-expanded="false" aria-controls="tc-sched-export-dialog" aria-haspopup="dialog" onclick="tcOpenSchedExportDialog()">
               <svg class="admin-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></svg>
-              <span>Descargar registro de horarios</span>
+              <span class="tc-sched-export-full" aria-hidden="true">Descargar registro de horarios</span><span class="tc-sched-export-short" aria-hidden="true">Descargar horarios</span>
             </button>
-            <button type="button" class="rec-btn-new" id="tc-add-toggle" aria-expanded="false" aria-controls="tc-add-card" onclick="tcToggleAddForm()"><svg class="admin-nav-icon" aria-hidden="true"><use href="#admin-icon-plus"/></svg>Agregar colaborador</button>
+            <button type="button" class="rec-btn-new" id="tc-add-toggle" aria-label="Agregar colaborador" title="Agregar colaborador" aria-expanded="false" aria-controls="tc-add-card" onclick="tcToggleAddForm()"><svg class="admin-nav-icon" aria-hidden="true"><use href="#admin-icon-plus"/></svg></button>
           </div>
-        </div>
-        <div class="tc-ranking-setting">
-          <label>
-            <svg class="admin-nav-art" aria-hidden="true"><use href="#tc-ws-art-ranking"/></svg>
-            <span class="tc-ranking-setting-copy"><strong id="tc-ranking-setting-label">Ranking mensual de Reclutamiento</strong><small id="tc-ranking-setting-hint">Muestra a cada colaborador activo su posición en Mi espacio de trabajo.</small></span>
-            <span class="tc-ranking-setting-toggle">
-              <input type="checkbox" class="visually-hidden" id="tc-ranking-enabled" role="switch" aria-labelledby="tc-ranking-setting-label" aria-describedby="tc-ranking-setting-hint" onchange="tcSaveRankingSetting(this)" disabled>
-              <span class="tc-ranking-setting-track" aria-hidden="true"></span>
-            </span>
-          </label>
-          <p id="tc-ranking-setting-status" role="status" hidden></p>
-          <button type="button" class="card-action tc-ranking-setting-retry" id="tc-ranking-setting-retry" onclick="tcLoadRankingSetting()" hidden>Reintentar</button>
         </div>
         <div id="tc-secret-banner" class="tc-link-banner hidden" role="status" aria-live="polite"></div>
         <p id="tc-list-err" class="tc-directory-error hidden"></p>
@@ -6515,18 +6527,6 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
             </div>
           </aside>
           <div class="tc-ws-work">
-        <section class="tc-ws-ranking hidden" id="tc-ws-ranking" aria-labelledby="tc-ws-ranking-title">
-          <div class="tc-ws-ranking-heading">
-            <svg class="admin-nav-art" aria-hidden="true"><use href="#tc-ws-art-ranking"/></svg>
-            <div><h2 id="tc-ws-ranking-title">Ranking mensual de Reclutamiento</h2><p id="tc-ws-ranking-period"></p></div>
-          </div>
-          <div class="tc-ws-ranking-position"><span>Tu posición</span><strong id="tc-ws-ranking-position"></strong></div>
-          <dl class="tc-ws-ranking-metrics">
-            <div><dt>Puntos</dt><dd id="tc-ws-ranking-points"></dd></div>
-            <div><dt>Registros</dt><dd id="tc-ws-ranking-registrations"></dd></div>
-            <div><dt>Aprobados</dt><dd id="tc-ws-ranking-approvals"></dd></div>
-          </dl>
-        </section>
         <div class="tc-ws-tabs-wrap">
           <div class="tc-ws-tabs" role="tablist" aria-label="Módulos del espacio de trabajo">
             <button type="button" role="tab" class="tc-ws-tab tc-ws-tab--on" id="tc-ws-tab-activities" aria-selected="true" aria-controls="tc-ws-panel-activities" onclick="tcEmpWorkspaceSetTab('activities')"><span class="tc-ws-tab-icon" aria-hidden="true"></span><span>Actividades</span><span class="tc-ws-tab-badge" id="tc-ws-tab-badge-activities"></span></button>
@@ -6566,13 +6566,34 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
             <button type="button" class="tc-emp-recruitment-cv-partial-retry" id="tc-emp-recruitment-cv-partial-retry" onclick="tcEmpRetryPendingCvUpload()">Reintentar CV</button>
           </div>
           <div class="tc-emp-my-cand tc-emp-my-cand--in-stage" id="tc-emp-my-candidates">
-            <div class="tc-ws-cand-toolbar" role="group" aria-label="Acciones de candidatos">
-              <button type="button" class="tc-emp-my-cand-filter" data-tc-my-cand-filter="all" aria-pressed="false" onclick="tcEmpMyCandSetFilter('all')">Todos</button>
-              <button type="button" class="tc-emp-my-cand-filter tc-emp-my-cand-filter--on" data-tc-my-cand-filter="in_process" aria-pressed="true" onclick="tcEmpMyCandSetFilter('in_process')">En proceso</button>
-              <button type="button" class="tc-emp-my-cand-filter" data-tc-my-cand-filter="hired" aria-pressed="false" onclick="tcEmpMyCandSetFilter('hired')">Contratados</button>
-              <button type="button" class="tc-emp-my-cand-filter" data-tc-my-cand-filter="rejected" aria-pressed="false" onclick="tcEmpMyCandSetFilter('rejected')">Rechazados</button>
-              <button type="button" class="tc-emp-my-cand-filter" data-tc-my-cand-filter="declined" aria-pressed="false" onclick="tcEmpMyCandSetFilter('declined')">Declinados</button>
-              <button type="button" class="rec-btn-new tc-ws-cand-register" onclick="tcEmpOpenRegisterCandidate()"><svg class="admin-nav-icon" aria-hidden="true"><use href="#admin-icon-plus"/></svg>Registrar candidato</button>
+            <div class="tc-ws-cand-top">
+              <div class="tc-ws-cand-toolbar" role="group" aria-label="Acciones de candidatos">
+                <button type="button" class="tc-emp-my-cand-filter" data-tc-my-cand-filter="all" aria-pressed="false" onclick="tcEmpMyCandSetFilter('all')">Todos</button>
+                <button type="button" class="tc-emp-my-cand-filter tc-emp-my-cand-filter--on" data-tc-my-cand-filter="in_process" aria-pressed="true" onclick="tcEmpMyCandSetFilter('in_process')">En proceso</button>
+                <button type="button" class="tc-emp-my-cand-filter" data-tc-my-cand-filter="hired" aria-pressed="false" onclick="tcEmpMyCandSetFilter('hired')">Contratados</button>
+                <button type="button" class="tc-emp-my-cand-filter" data-tc-my-cand-filter="rejected" aria-pressed="false" onclick="tcEmpMyCandSetFilter('rejected')">Rechazados</button>
+                <button type="button" class="tc-emp-my-cand-filter" data-tc-my-cand-filter="declined" aria-pressed="false" onclick="tcEmpMyCandSetFilter('declined')">Declinados</button>
+                <button type="button" class="rec-btn-new tc-ws-cand-register" onclick="tcEmpOpenRegisterCandidate()"><svg class="admin-nav-icon" aria-hidden="true"><use href="#admin-icon-plus"/></svg>Registrar candidato</button>
+              </div>
+              <section class="tc-ws-ranking hidden" id="tc-ws-ranking" aria-labelledby="tc-ws-ranking-title">
+                <div class="tc-ws-ranking-heading">
+                  <svg class="admin-nav-art" aria-hidden="true"><use href="#tc-ws-art-ranking"/></svg>
+                  <h2 id="tc-ws-ranking-title">Ranking mensual</h2>
+                </div>
+                <p class="tc-ws-ranking-period" id="tc-ws-ranking-period"></p>
+                <p class="tc-ws-ranking-score"><strong id="tc-ws-ranking-points"></strong><span>Puntos</span></p>
+                <p class="tc-ws-ranking-place">
+                  <span>Tu posición</span>
+                  <span class="tc-ws-ranking-place-value">
+                    <strong id="tc-ws-ranking-position"></strong>
+                    <svg class="tc-ws-ranking-medal hidden" id="tc-ws-ranking-medal" viewBox="0 0 24 24" role="img">
+                      <path d="m6 2 3 7h6l3-7h-4l-2 5-2-5Z" fill="#cdb4fa" stroke="#6830b4" stroke-width="1.2" stroke-linejoin="round"/>
+                      <circle cx="12" cy="15" r="6.5" fill="var(--medal-fill)" stroke="var(--medal-stroke)" stroke-width="1.3"/>
+                      <path d="m12 11.5 1 2.1 2.3.3-1.65 1.6.4 2.3L12 16.7l-2.05 1.1.4-2.3-1.65-1.6 2.3-.3Z" fill="#fff8e9" stroke="var(--medal-stroke)" stroke-width=".65" stroke-linejoin="round"/>
+                    </svg>
+                  </span>
+                </p>
+              </section>
             </div>
             <div class="tc-ws-panel-scroll" id="tc-ws-cand-list-scroll">
               <div class="tc-emp-my-cand-list" id="tc-emp-my-cand-list" role="list"></div>
@@ -24071,7 +24092,7 @@ let tcRankingSettingSavingFor=null;
 function tcRankingSettingStatus(message,retry){
   const status=document.getElementById('tc-ranking-setting-status');
   status.textContent=message;
-  status.hidden=!message;
+  status.classList.toggle('visually-hidden',!retry);
   document.getElementById('tc-ranking-setting-retry').hidden=!retry;
 }
 async function tcLoadRankingSetting(){
@@ -27615,8 +27636,11 @@ function tcEmpRenderRecruitmentRanking(ranking){
   document.getElementById('tc-ws-ranking-period').textContent=ranking?.monthLabel||'';
   document.getElementById('tc-ws-ranking-position').textContent=ranking?ranking.position+' de '+ranking.total:'';
   document.getElementById('tc-ws-ranking-points').textContent=ranking?.points??'';
-  document.getElementById('tc-ws-ranking-registrations').textContent=ranking?.registrations??'';
-  document.getElementById('tc-ws-ranking-approvals').textContent=ranking?.approvals??'';
+  const medal=document.getElementById('tc-ws-ranking-medal');
+  const medalName=['','oro','plata','bronce'][ranking?.position];
+  medal.classList.toggle('hidden',!medalName);
+  medal.dataset.medal=medalName?ranking.position:'';
+  medal.setAttribute('aria-label',medalName?'Medalla de '+medalName:'');
 }
 function tcEmpResetRecruitmentRanking(){
   tcEmpRecruitmentRankingRequest=null;
