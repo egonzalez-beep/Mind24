@@ -327,10 +327,13 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-export-photos:focus-visible{outline:2px solid currentColor;outline-offset:-3px;}
 .kiosk-export-dialog .kiosk-employee-body{display:grid;gap:12px;}
 .kiosk-export-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
-.kiosk-export-fields label{display:grid;gap:4px;font-size:12px;font-weight:700;min-width:0;}
-.kiosk-export-fields :is(input,select){min-width:0;width:100%;min-height:38px;padding:5px 7px;border:1px solid var(--kiosk-line);border-radius:8px;background:white;color:var(--kiosk-ink);font:inherit;}
+.kiosk-export-field{display:grid;gap:4px;font-size:12px;font-weight:700;min-width:0;}
+.kiosk-export-field :is(input,select,.rec-cand-form-picker-trigger){min-width:0;width:100%;}
+.kiosk-export-dialog:not(.rec-cand-form--pickers) [data-rec-form-date]{display:none;}
 .kiosk-export-period{margin:0;padding:8px 10px;border-radius:8px;background:#f4ebfc;color:#59238c;font-size:12px;font-weight:700;}
-.kiosk-export-camera{display:flex;align-items:center;gap:7px;font-size:12px;}
+.kiosk-export-actions{display:inline-flex;align-items:stretch;}
+.kiosk-export-actions .kiosk-primary{border-radius:10px 0 0 10px;}
+.kiosk-export-actions .kiosk-export-photos{width:42px;border-radius:0 10px 10px 0;border-inline-start:0;}
 .kiosk-export-config{border-top:1px solid var(--kiosk-line);padding-top:10px;font-size:12px;}
 .kiosk-export-config summary{color:var(--kiosk-accent);cursor:pointer;font-weight:700;}
 .kiosk-export-config .kiosk-export-fields{margin-top:8px;align-items:end;}
@@ -5750,7 +5753,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
             </div>
             <div class="tc-noshow-date-grid" id="kiosk-calendar-grid"></div>
           </div>
-          <dialog id="kiosk-export-dialog" class="kiosk-employee-dialog kiosk-export-dialog" aria-labelledby="kiosk-export-title" onclose="kioskExportRequest?.abort()">
+          <dialog id="kiosk-export-dialog" class="kiosk-employee-dialog kiosk-export-dialog" aria-labelledby="kiosk-export-title" onclose="kioskCloseExport(this)">
             <form onsubmit="kioskDownloadAttendance(event)">
               <header class="kiosk-employee-head">
                 <h3 id="kiosk-export-title">Exportar asistencia</h3>
@@ -5758,41 +5761,45 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
               </header>
               <div class="kiosk-employee-body">
                 <div class="kiosk-export-fields">
-                  <label>Periodo
-                    <select name="period" onchange="kioskSyncExport()">
+                  <div class="kiosk-export-field">
+                    <label for="kiosk-export-mode">Periodo</label>
+                    <select id="kiosk-export-mode" name="period" class="form-input" data-picker-no-search onchange="kioskSyncExport()">
                       <option value="week">Semana consultada</option>
                       <option value="month">Mes consultado</option>
                       <option value="payroll">Periodo de nómina</option>
                       <option value="range">Rango de fechas</option>
                     </select>
-                  </label>
-                  <label>Formato
-                    <select name="format" onchange="kioskSyncExport()"><option value="csv">CSV</option><option value="pdf">PDF</option></select>
-                  </label>
+                  </div>
+                  <div class="kiosk-export-field">
+                    <label for="kiosk-export-format">Formato</label>
+                    <select id="kiosk-export-format" name="format" class="form-input" data-picker-no-search onchange="kioskSyncExport()"><option value="csv">CSV</option><option value="pdf">PDF</option></select>
+                  </div>
                 </div>
                 <div class="kiosk-export-fields hidden" id="kiosk-export-dates">
-                  <label>Desde <input type="date" name="from" min="1900-01-01" onchange="kioskSyncExport()"></label>
-                  <label>Hasta <input type="date" name="to" min="1900-01-01" onchange="kioskSyncExport()"></label>
+                  <div class="kiosk-export-field">
+                    <label id="kiosk-export-from-label" for="kiosk-export-from">Desde</label>
+                    <input type="date" id="kiosk-export-from" name="from" class="form-input rec-cand-form-native" min="1900-01-01" required onchange="kioskSyncExport()">
+                    <button type="button" id="kiosk-export-from-trigger" class="form-input rec-cand-form-picker-trigger" data-rec-form-date aria-labelledby="kiosk-export-from-label kiosk-export-from-trigger" aria-controls="rec-cand-form-date-picker" aria-haspopup="dialog" aria-expanded="false"><span></span><svg class="kiosk-icon" aria-hidden="true"><use href="#kiosk-icon-calendar"/></svg></button>
+                  </div>
+                  <div class="kiosk-export-field">
+                    <label id="kiosk-export-to-label" for="kiosk-export-to">Hasta</label>
+                    <input type="date" id="kiosk-export-to" name="to" class="form-input rec-cand-form-native" min="1900-01-01" required onchange="kioskSyncExport()">
+                    <button type="button" id="kiosk-export-to-trigger" class="form-input rec-cand-form-picker-trigger" data-rec-form-date aria-labelledby="kiosk-export-to-label kiosk-export-to-trigger" aria-controls="rec-cand-form-date-picker" aria-haspopup="dialog" aria-expanded="false"><span></span><svg class="kiosk-icon" aria-hidden="true"><use href="#kiosk-icon-calendar"/></svg></button>
+                  </div>
                 </div>
                 <p class="kiosk-export-period" id="kiosk-export-period" aria-live="polite"></p>
-                <div class="kiosk-export-camera hidden" id="kiosk-export-camera">
-                  <button type="button" id="kiosk-export-photos" class="kiosk-export-photos" aria-label="Incluir fotos" aria-pressed="false" onclick="this.setAttribute('aria-pressed',this.getAttribute('aria-pressed')!=='true')">
-                    <svg class="kiosk-icon kiosk-export-camera-off" aria-hidden="true"><use href="#kiosk-icon-camera-off"/></svg>
-                    <svg class="kiosk-icon kiosk-export-camera-on" aria-hidden="true"><use href="#kiosk-icon-camera"/></svg>
-                  </button>
-                  <span aria-hidden="true">Incluir fotos</span>
-                </div>
                 <details class="kiosk-export-config" id="kiosk-export-config">
                   <summary>Configurar corte de nómina</summary>
                   <div class="kiosk-export-fields">
-                    <label>Día de cierre semanal
-                      <select name="closeDay" onchange="kioskSyncExport()">
+                    <div class="kiosk-export-field">
+                      <label for="kiosk-export-close-day">Día de cierre semanal</label>
+                      <select id="kiosk-export-close-day" name="closeDay" class="form-input" data-picker-no-search onchange="kioskSyncExport()">
                         <option value="">Sin configurar</option>
                         <option value="1">Lunes</option><option value="2">Martes</option><option value="3">Miércoles</option>
                         <option value="4">Jueves</option><option value="5">Viernes</option>
                         <option value="6">Sábado</option><option value="7">Domingo</option>
                       </select>
-                    </label>
+                    </div>
                     <button type="button" class="kiosk-ghost" id="kiosk-export-save" onclick="kioskSavePayrollCalendar()">Guardar corte</button>
                   </div>
                   <p class="kiosk-export-config-status" id="kiosk-export-config-status" role="status"></p>
@@ -5801,7 +5808,13 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
               </div>
               <footer class="kiosk-employee-footer">
                 <button type="button" class="kiosk-ghost" onclick="this.closest('dialog').close()">Cancelar</button>
-                <button type="submit" class="kiosk-primary" id="kiosk-export-download">Descargar CSV</button>
+                <div class="kiosk-export-actions">
+                  <button type="submit" class="kiosk-primary" id="kiosk-export-download">Descargar CSV</button>
+                  <button type="button" id="kiosk-export-photos" class="kiosk-export-photos" aria-label="Incluir fotos en el PDF" title="Incluir fotos en el PDF" aria-pressed="false" onclick="kioskToggleExportPhotos(this)">
+                    <svg class="kiosk-icon kiosk-export-camera-off" aria-hidden="true"><use href="#kiosk-icon-camera-off"/></svg>
+                    <svg class="kiosk-icon kiosk-export-camera-on" aria-hidden="true"><use href="#kiosk-icon-camera"/></svg>
+                  </button>
+                </div>
               </footer>
             </form>
           </dialog>
@@ -8009,12 +8022,15 @@ function kioskOpenExport(){
   kioskCloseCalendar(false);
   const dialog=document.getElementById('kiosk-export-dialog');
   const form=dialog.querySelector('form');
+  recCandFormConfigurePickers(dialog,typeof HTMLElement.prototype.showPopover==='function');
   form.reset();
   form.elements.period.value=kioskPayrollWeekEnd?'payroll':'week';
   form.elements.from.value=tcMetricsWeekStartYmd(date);
   form.elements.to.value=date;
   form.elements.from.max=kioskDayToday;
   form.elements.to.max=kioskDayToday;
+  form.elements.from.dataset.pickerToday=kioskDayToday;
+  form.elements.to.dataset.pickerToday=kioskDayToday;
   form.elements.closeDay.value=kioskPayrollWeekEnd??'';
   document.getElementById('kiosk-export-photos').setAttribute('aria-pressed','false');
   document.getElementById('kiosk-export-config').open=false;
@@ -8022,6 +8038,20 @@ function kioskOpenExport(){
   document.getElementById('kiosk-export-config-status').textContent='';
   kioskSyncExport();
   dialog.showModal();
+}
+
+function kioskCloseExport(dialog){
+  if(typeof HTMLElement.prototype.hidePopover==='function'){
+    dialog.querySelector('.rec-cand-form-picker:popover-open')?.hidePopover();
+  }
+  kioskExportRequest?.abort();
+}
+
+function kioskToggleExportPhotos(button){
+  const enabled=button.getAttribute('aria-pressed')!=='true';
+  button.setAttribute('aria-pressed',String(enabled));
+  if(enabled) button.form.elements.format.value='pdf';
+  kioskSyncExport();
 }
 
 function kioskSyncExport(){
@@ -8034,10 +8064,18 @@ function kioskSyncExport(){
   form.elements.period.disabled=busy;
   form.elements.format.disabled=busy;
   form.elements.closeDay.disabled=busy;
+  if(form.closest('dialog').classList.contains('rec-cand-form--pickers')){
+    form.querySelectorAll('select').forEach(recCandFormSyncSelectPicker);
+    for(const input of [form.elements.from,form.elements.to]){
+      recCandFormSyncDateLabel(input);
+      input.nextElementSibling.disabled=input.disabled;
+    }
+  }
   document.getElementById('kiosk-export-save').disabled=busy||form.elements.closeDay.value===String(kioskPayrollWeekEnd??'');
   const pdf=form.elements.format.value==='pdf';
-  document.getElementById('kiosk-export-camera').classList.toggle('hidden',!pdf);
-  document.getElementById('kiosk-export-photos').disabled=busy;
+  const photos=document.getElementById('kiosk-export-photos');
+  if(!pdf) photos.setAttribute('aria-pressed','false');
+  photos.disabled=busy;
   const period=kioskExportPeriod(form);
   const caption=document.getElementById('kiosk-export-period');
   const valid=period?.from&&period.to&&period.from<=period.to&&period.to<=kioskDayToday;
@@ -21706,7 +21744,7 @@ function recCandFormTrackPicker(){
   const trigger=recCandFormPickerTrigger(picker);
   if(!trigger) return;
   const anchor=trigger.getBoundingClientRect();
-  const surface=trigger.closest('.rec-cand-form-body,.tc-emp-edit-body,.rec-iv-dialog,.rec-cand-detail-modal,.main-content');
+  const surface=trigger.closest('.rec-cand-form-body,.tc-emp-edit-body,.rec-iv-dialog,.rec-cand-detail-modal,.kiosk-export-dialog .kiosk-employee-body,.main-content');
   const visible=surface?.getBoundingClientRect();
   if(!trigger.isConnected||!trigger.getClientRects().length||(visible&&(anchor.bottom<=visible.top||anchor.top>=visible.bottom))) picker.hidePopover();
   else m24PositionAnchoredPicker(picker,trigger);
@@ -21732,7 +21770,7 @@ function recCandFormOpenSelectPicker(select,trigger){
   recCandFormClosePickers(false);
   if(same) return;
   recCandFormPickerSelect=select;
-  trigger.closest('.rec-cand-form-modal,.tc-emp-edit-dialog,#tc-add-card,.rec-cand-detail-modal,#rec-iv-overlay').append(picker);
+  trigger.closest('.rec-cand-form-modal,.tc-emp-edit-dialog,#tc-add-card,.rec-cand-detail-modal,#rec-iv-overlay,.kiosk-export-dialog').append(picker);
   const search=document.getElementById('rec-cand-form-picker-search');
   const title=document.getElementById('rec-cand-form-picker-title');
   title.textContent=document.getElementById(select.id+'-label')?.textContent.trim()||select.getAttribute('aria-label');
@@ -21754,9 +21792,10 @@ function recCandFormCalendarRender(){
   const view=recCandFormCalendarMonth;
   const dateInput=recCandFormPickerDate;
   const value=dateInput.value;
-  const today=dateInput.id==='rec-hire-confirm-date'?recOrgTodayYmd():recCandInterviewLocalPartsFromIso(new Date().toISOString(),false).date;
+  const today=dateInput.dataset.pickerToday||
+    (dateInput.id==='rec-hire-confirm-date'?recOrgTodayYmd():recCandInterviewLocalPartsFromIso(new Date().toISOString(),false).date);
   document.getElementById('rec-cand-form-date-month').textContent=TC_NOSHOW_MONTHS[view.getMonth()]+' '+view.getFullYear();
-  document.getElementById('rec-cand-form-date-grid').innerHTML=recInterviewCalendarDaysHtml(view.getFullYear(),view.getMonth(),value,today,dateInput.max);
+  document.getElementById('rec-cand-form-date-grid').innerHTML=recInterviewCalendarDaysHtml(view.getFullYear(),view.getMonth(),value,today,dateInput.max,dateInput.min);
   document.querySelector('#rec-cand-form-date-picker .rec-cand-form-date-clear').hidden=dateInput.required||!value;
 }
 function recCandFormSyncDateLabel(dateInput=document.getElementById('rec-cand-form-interview-date')){
@@ -21811,10 +21850,10 @@ function recCandOpenDatePicker(dateTrigger){
   recCandFormClosePickers(false);
   if(same) return;
   recCandFormPickerDate=dateInput;
-  dateTrigger.closest('.rec-cand-form-modal,#rec-iv-overlay,#modal-rec-hire-confirm .rec-iv-dialog').append(datePicker);
+  dateTrigger.closest('.rec-cand-form-modal,#rec-iv-overlay,#modal-rec-hire-confirm .rec-iv-dialog,.kiosk-export-dialog').append(datePicker);
   datePicker.setAttribute('aria-labelledby',dateTrigger.getAttribute('aria-labelledby').split(' ')[0]);
   const now=new Date();
-  const today=recCandInterviewLocalPartsFromIso(now.toISOString(),false).date;
+  const today=dateInput.dataset.pickerToday||recCandInterviewLocalPartsFromIso(now.toISOString(),false).date;
   const month=tcEmpNoshowParseYmd(dateInput.value||today);
   recCandFormCalendarMonth=month?new Date(month.y,month.m,1):new Date(now.getFullYear(),now.getMonth(),1);
   recCandFormCalendarRender();
@@ -21829,8 +21868,8 @@ function recCandFormBindPickers(){
   if(picker.dataset.bound) return;
   picker.dataset.bound='true';
   picker.setAttribute('aria-labelledby','rec-cand-form-picker-title');
-  const scrollAreas=document.querySelectorAll('#modal-rec-candidate-form .rec-cand-form-body,#modal-rec-vacancy .rec-cand-form-body,.tc-emp-edit-body,#view-dash-timeclock .main-content,.rec-cand-detail-modal');
-  document.querySelectorAll('#modal-rec-candidate-form select,#modal-rec-vacancy select,[data-tc-team-picker]').forEach(recCandBindSelectPicker);
+  const scrollAreas=document.querySelectorAll('#modal-rec-candidate-form .rec-cand-form-body,#modal-rec-vacancy .rec-cand-form-body,.tc-emp-edit-body,#view-dash-timeclock .main-content,.rec-cand-detail-modal,.kiosk-export-dialog .kiosk-employee-body');
+  document.querySelectorAll('#modal-rec-candidate-form select,#modal-rec-vacancy select,[data-tc-team-picker],.kiosk-export-dialog select').forEach(recCandBindSelectPicker);
   const search=document.getElementById('rec-cand-form-picker-search');
   search.addEventListener('input',recCandFormRenderSelectOptions);
   picker.addEventListener('click',function(event){
@@ -23247,7 +23286,7 @@ function tcEmpNoshowDateRenderGrid(){
   const todayYmd=tcEmpNoshowYmd(today.getFullYear(),today.getMonth(),today.getDate());
   grid.innerHTML=recInterviewCalendarDaysHtml(y,m,tcEmpNoshowDateYmd,todayYmd);
 }
-function recInterviewCalendarDaysHtml(y,m,selected,todayYmd,maxYmd=''){
+function recInterviewCalendarDaysHtml(y,m,selected,todayYmd,maxYmd='',minYmd=''){
   const startPad=new Date(y,m,1).getDay();
   const daysInMonth=new Date(y,m+1,0).getDate();
   const prevDays=new Date(y,m,0).getDate();
@@ -23269,7 +23308,7 @@ function recInterviewCalendarDaysHtml(y,m,selected,todayYmd,maxYmd=''){
       +(ymd===todayYmd?' is-today':'')
       +(ymd===selected?' is-selected':'');
     html+='<button type="button" class="'+cls+'" data-ymd="'+ymd+'" aria-label="'+ymd+'"'+(ymd===selected?' aria-pressed="true"':'')+
-      (maxYmd&&ymd>maxYmd?' disabled':'')+'>'+String(cellD)+'</button>';
+      ((maxYmd&&ymd>maxYmd)||(minYmd&&ymd<minYmd)?' disabled':'')+'>'+String(cellD)+'</button>';
   }
   return html;
 }
