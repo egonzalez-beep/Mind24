@@ -52,6 +52,14 @@ export async function getKioskPunchLocation(organizationId, punchId, db = prisma
   return { latitude: punch.locationLatitude, longitude: punch.locationLongitude, accuracyMeters: punch.locationAccuracyMeters };
 }
 
+export async function getKioskPunchMapUrl(organizationId, punchId, db = prisma) {
+  const { latitude, longitude } = await getKioskPunchLocation(organizationId, punchId, db);
+  const map = new URL('https://www.google.com/maps/search/');
+  map.searchParams.set('api', '1');
+  map.searchParams.set('query', `${latitude},${longitude}`);
+  return map.href;
+}
+
 function kioskPunchReviewFlags({ photoStatus, locationStatus }) {
   return {
     ...(photoStatus === 'MISSING' && { photoPendingReview: true }),
@@ -191,6 +199,7 @@ export async function getKioskDailyAttendance(organizationId, requestedDay, db =
           orderBy: kioskPunchOrder,
           select: {
             ...kioskAttendancePunchFields, id: true, photoStatus: true, locationStatus: true,
+            locationAccuracyMeters: true,
             photo: { select: { punchId: true } },
           },
         },
@@ -217,9 +226,12 @@ export async function getKioskDailyAttendance(organizationId, requestedDay, db =
   const atMinute = kioskMinuteLookup(clock.timeZone);
   const people = employees.flatMap((employee) => {
     const { punches: storedPunches, schedules, createdAt, attendanceAdjustments = [], ...person } = employee;
-    const allPunches = storedPunches.map(({ id, photoStatus, photo, locationStatus, ...punch }) => {
+    const allPunches = storedPunches.map(({ id, photoStatus, photo, locationStatus, locationAccuracyMeters, ...punch }) => {
       if (locationStatus) punch.locationStatus = locationStatus;
-      if (locationStatus === 'CAPTURED') punch.locationPunchId = id;
+      if (locationStatus === 'CAPTURED') {
+        punch.locationPunchId = id;
+        punch.locationAccuracyMeters = locationAccuracyMeters;
+      }
       if (photoStatus === 'MISSING' || photoStatus === 'DELETED') return { ...punch, photoStatus };
       if (photoStatus === 'CAPTURED') {
         return photo

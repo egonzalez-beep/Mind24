@@ -2,14 +2,13 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { assertEmpresaAdmin } from '../services/candidate.service.js';
-import { env } from '../config/env.js';
-import { buildKioskLocationPreview } from '../services/kioskLocationMap.service.js';
 import {
   activateKioskClock,
   createKioskEmployee,
   getKioskClock,
   getKioskDailyAttendance,
   getKioskPunchLocation,
+  getKioskPunchMapUrl,
   getPublicKioskContext,
   identifyKioskEmployee,
   recordKioskPunch,
@@ -134,28 +133,17 @@ kioskClockOrgRoutes.get('/punches/:id/photo', async (req, res, next) => {
 kioskClockOrgRoutes.get('/punches/:id/location', async (req, res, next) => {
   try {
     const id = z.string().min(1).max(64).parse(req.params.id);
-    res.json({
-      location: await getKioskPunchLocation(req.kioskOrganizationId, id),
-      mapPreviewAvailable: Boolean(env.GOOGLE_MAPS_EMBED_API_KEY),
-    });
+    res.json({ location: await getKioskPunchLocation(req.kioskOrganizationId, id) });
   } catch (error) {
     next(error);
   }
 });
 
-kioskClockOrgRoutes.get('/punches/:id/location/preview', async (req, res, next) => {
+kioskClockOrgRoutes.get('/punches/:id/location/map', async (req, res, next) => {
   try {
     const id = z.string().min(1).max(64).parse(req.params.id);
-    const location = await getKioskPunchLocation(req.kioskOrganizationId, id);
-    const preview = await buildKioskLocationPreview(location, {
-      embedKey: env.GOOGLE_MAPS_EMBED_API_KEY,
-      geocodingKey: env.GOOGLE_MAPS_GEOCODING_API_KEY,
-    });
-    if (!preview) {
-      res.status(503).json({ message: 'La vista de mapa no está configurada.' });
-      return;
-    }
-    res.json({ preview });
+    const url = await getKioskPunchMapUrl(req.kioskOrganizationId, id);
+    res.set('Referrer-Policy', 'no-referrer').redirect(url);
   } catch (error) {
     next(error);
   }

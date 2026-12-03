@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { prepareKioskWeekReport } from '../src/services/kioskClockReport.service.js';
-import { buildKioskLocationPreview } from '../src/services/kioskLocationMap.service.js';
 import { deleteKioskPunchPhoto, getKioskPunchPhoto } from '../src/services/kioskPunchPhoto.service.js';
 import {
-  createKioskEmployee, getKioskClock, getKioskDailyAttendance, getKioskPunchLocation, getPublicKioskContext, identifyKioskEmployee, recordKioskPunch,
+  createKioskEmployee, getKioskClock, getKioskDailyAttendance, getKioskPunchLocation, getKioskPunchMapUrl, getPublicKioskContext, identifyKioskEmployee, recordKioskPunch,
   updateKioskEmployee, updateKioskEmployeeSchedule,
 } from '../src/services/kioskClock.service.js';
 
@@ -664,16 +663,22 @@ const locationDb = {
 };
 assert.deepEqual(await getKioskPunchLocation('org-a', 'loc-entry', locationDb), point);
 await assert.rejects(getKioskPunchLocation('org-b', 'loc-entry', locationDb), { code: 'NOT_FOUND' });
+const mapUrl = new URL(await getKioskPunchMapUrl('org-a', 'loc-entry', locationDb));
+assert.equal(mapUrl.origin, 'https://www.google.com');
+assert.equal(mapUrl.pathname, '/maps/search/');
+assert.deepEqual(Object.fromEntries(mapUrl.searchParams), { api: '1', query: '20.5888,-100.3899' });
+await assert.rejects(getKioskPunchMapUrl('org-b', 'loc-entry', locationDb), { code: 'NOT_FOUND' });
 const locatedDay = await getKioskDailyAttendance('org-a', '2026-11-24', {
   ...evidenceDayDb,
   kioskEmployee: {
     async findMany({ select }) {
       assert.equal(select.punches.select.locationStatus, true);
+      assert.equal(select.punches.select.locationAccuracyMeters, true);
       assert(!('locationLatitude' in select.punches.select));
       return [{
         ...locationEmployee.employee, schedules: [],
         punches: [
-          { id: 'loc-entry', ...punchFields(captured), locationStatus: 'CAPTURED' },
+          { id: 'loc-entry', ...punchFields(captured), locationStatus: 'CAPTURED', locationAccuracyMeters: point.accuracyMeters },
           { id: 'loc-exit', ...punchFields(locationRows()[3]), locationStatus: 'MISSING' },
         ],
       }];
@@ -681,45 +686,7 @@ const locatedDay = await getKioskDailyAttendance('org-a', '2026-11-24', {
   },
 }, morning);
 assert.equal(locatedDay.people[0].punches[0].locationPunchId, 'loc-entry');
+assert.equal(locatedDay.people[0].punches[0].locationAccuracyMeters, point.accuracyMeters);
 assert(!('locationLatitude' in locatedDay.people[0].punches[0]));
 assert.equal(locatedDay.people[0].punches[1].locationStatus, 'MISSING');
 console.log('Ubicación de checada: foto combinada, precisión, reintentos, permiso omitido, comida y consulta por organización (base simulada).');
-
-const mapCredentials = { embedKey: 'demo-embed-key', geocodingKey: 'demo-server-key' };
-const demoPoint = { latitude: 19.3, longitude: -99.1, accuracyMeters: 25 };
-let mapCalls = 0;
-const fetchMap = async (url, options) => {
-  mapCalls += 1;
-  assert.equal(url.origin, 'https://maps.googleapis.com');
-  assert.equal(url.searchParams.get('latlng'), '19.3,-99.1');
-  assert.equal(options.redirect, 'error');
-  return {
-    ok: true,
-    json: async () => ({
-      status: 'OK',
-      results: [{ address_components: [
-        { long_name: 'Calle de prueba', types: ['route'] },
-        { long_name: 'Zona de prueba', types: ['neighborhood'] },
-        { long_name: 'Municipio de prueba', types: ['administrative_area_level_2'] },
-      ] }],
-    }),
-  };
-};
-assert.equal(await buildKioskLocationPreview(demoPoint, { fetchMap }), null);
-assert.equal((await buildKioskLocationPreview(demoPoint, { embedKey: mapCredentials.embedKey, fetchMap })).area, null);
-assert.equal(mapCalls, 0);
-const precisePreview = await buildKioskLocationPreview(demoPoint, { ...mapCredentials, fetchMap });
-assert.equal(precisePreview.area, 'Zona de prueba · Municipio de prueba');
-const mapUrl = new URL(precisePreview.mapUrl);
-assert.equal(mapUrl.origin, 'https://www.google.com');
-assert.equal(mapUrl.searchParams.get('q'), '19.3,-99.1');
-assert.equal(mapUrl.searchParams.get('key'), mapCredentials.embedKey);
-assert(!precisePreview.mapUrl.includes(mapCredentials.geocodingKey));
-const imprecisePreview = await buildKioskLocationPreview({ ...demoPoint, accuracyMeters: 800 }, { ...mapCredentials, fetchMap });
-assert.equal(imprecisePreview.area, 'Municipio de prueba');
-const unavailableZone = await buildKioskLocationPreview(demoPoint, {
-  ...mapCredentials, fetchMap: async () => { throw new Error('No disponible'); },
-});
-assert.equal(unavailableZone.area, null);
-assert.equal(unavailableZone.mapUrl, precisePreview.mapUrl);
-console.log('Visor de ubicación: mapa opcional, zona aproximada, municipio y tolerancia ante fallos del proveedor.');

@@ -71,8 +71,6 @@ La app sirve el `index.html` del **repositorio padre** (raíz del proyecto) y la
 | `TIMECLOCK_PUBLIC_LINK_BASE` | Recomendada en prod | URL pública del checador **sin token**, p. ej. `https://mind24-production.up.railway.app/checador`. Si falta, se usa `RAILWAY_PUBLIC_DOMAIN`. No usar `mind24.mx` hasta que el dominio exista y apunte al servicio. |
 | `TRUST_PROXY` | Opcional | En producción ya se confía en proxy por defecto; puedes forzar `1`. |
 | `AUDIO_UPLOAD_DIR` | Recomendada en prod | Ruta **absoluta** del volumen (ej. `/data/uploads`). Si se omite en producción, el servidor usa `/data/uploads` por defecto. |
-| `GOOGLE_MAPS_EMBED_API_KEY` | Opcional | Habilita el mapa dentro de Asistencia diaria. Restringe la clave a Maps Embed API y a los dominios públicos de Mind24 por referente HTTP. |
-| `GOOGLE_MAPS_GEOCODING_API_KEY` | Opcional | Habilita la zona aproximada al abrir el mapa interno. Usa una clave independiente restringida a Geocoding API. Se mantiene en el servidor. |
 
 ### Postgres
 
