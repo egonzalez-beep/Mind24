@@ -394,18 +394,22 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-day-flag[data-justified]{background:#efe5fa;color:#59238c;}
 .kiosk-adjustment-trigger{min-height:25px;padding:2px 6px;border-radius:6px;font-size:11px;}
 .kiosk-punch-source{color:#6f389d;font-size:10px;font-weight:700;}
-.kiosk-punch-photo{display:grid;place-items:center;width:32px;min-height:28px;padding:0;border:1px solid #e6d7ef;border-radius:6px;background:#fff;color:var(--kiosk-accent);cursor:pointer;}
-.kiosk-punch-photo:hover,.kiosk-punch-photo:focus-visible{background:#ede2f8;}
-.kiosk-punch-photo .kiosk-icon{width:15px;height:15px;}
-.kiosk-person-photo{display:inline-grid;place-items:center;min-width:36px;min-height:34px;padding:4px;}
-.kiosk-person-photo[aria-pressed="true"]{background:#ede2f8;color:var(--kiosk-accent);}
-.kiosk-person-photo[aria-pressed="false"]{color:var(--kiosk-muted);}
+.kiosk-punch-evidence{display:grid;place-items:center;width:32px;min-height:28px;padding:0;border:1px solid #e6d7ef;border-radius:6px;background:#fff;color:var(--kiosk-accent);cursor:pointer;}
+.kiosk-punch-evidence:hover,.kiosk-punch-evidence:focus-visible{background:#ede2f8;}
+.kiosk-punch-evidence .kiosk-icon{width:15px;height:15px;}
+.kiosk-person-evidence{display:inline-grid;place-items:center;min-width:36px;min-height:34px;padding:4px;}
+.kiosk-person-evidence[aria-pressed="true"]{background:#ede2f8;color:var(--kiosk-accent);}
+.kiosk-person-evidence[aria-pressed="false"]{color:var(--kiosk-muted);}
 .kiosk-photo-missing{color:#8a461f;}
 .kiosk-photo-dialog-image{display:block;max-width:100%;max-height:52dvh;object-fit:contain;margin:auto;border-radius:10px;}
 .kiosk-photo-delete{color:#922b33;}
 .kiosk-admin .kiosk-photo-option{display:flex;align-items:center;gap:8px;margin:8px 0 4px;}
 .kiosk-photo-option input{accent-color:var(--kiosk-accent);}
 .kiosk-photo-hint{color:var(--kiosk-muted);margin:0 0 12px;font-size:12px;}
+.kiosk-location-data{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px;margin:0;}
+.kiosk-location-data div{min-width:0;border:1px solid var(--kiosk-line);border-radius:10px;background:#faf5fd;padding:10px 12px;}
+.kiosk-location-data dt{font-size:12px;color:var(--kiosk-muted);}
+.kiosk-location-data dd{margin:3px 0 0;font-size:14px;font-weight:750;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
 .kiosk-adjustment-modes{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
 .kiosk-adjustment-modes [aria-pressed="true"]{border-color:#c098e2;background:#efe0fa;color:#50217c;}
 .kiosk-adjustment-panel{display:grid;gap:9px;}
@@ -5651,6 +5655,8 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
     <symbol id="kiosk-icon-empty" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke-dasharray="2.4 3.5"/></symbol>
     <symbol id="kiosk-icon-camera" viewBox="0 0 24 24"><path d="M4 6h4l2-2h4l2 2h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3.25"/></symbol>
     <symbol id="kiosk-icon-camera-off" viewBox="0 0 24 24"><use href="#kiosk-icon-camera"/><path d="m3 3 18 18" stroke="#fff" stroke-width="4"/><path d="m3 3 18 18"/></symbol>
+    <symbol id="kiosk-icon-location" viewBox="0 0 24 24"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="kiosk-icon-location-off" viewBox="0 0 24 24"><use href="#kiosk-icon-location"/><path d="m3 3 18 18" stroke="#fff" stroke-width="4"/><path d="m3 3 18 18"/></symbol>
   </svg>
   <main class="main-content" onscroll="kioskTrackCalendar()">
     <header class="kiosk-hero">
@@ -5812,6 +5818,22 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
             <button type="button" class="kiosk-ghost kiosk-photo-delete" id="kiosk-photo-delete">Eliminar foto</button>
           </footer>
         </dialog>
+        <dialog id="kiosk-location-dialog" class="kiosk-employee-dialog" aria-labelledby="kiosk-location-title" onclose="kioskClearPunchLocation()">
+          <header class="kiosk-employee-head">
+            <div><h3 id="kiosk-location-title">Ubicación de la checada</h3><p id="kiosk-location-caption"></p></div>
+            <button type="button" class="kiosk-ghost" aria-label="Cerrar ubicación" onclick="this.closest('dialog').close()">✕</button>
+          </header>
+          <div class="kiosk-employee-body">
+            <p id="kiosk-location-status" class="kiosk-photo-hint" role="status"></p>
+            <dl class="kiosk-location-data hidden" id="kiosk-location-data">
+              <div><dt>Coordenadas</dt><dd id="kiosk-location-coordinates"></dd></div>
+              <div><dt>Precisión estimada</dt><dd id="kiosk-location-accuracy"></dd></div>
+            </dl>
+          </div>
+          <footer class="kiosk-employee-footer hidden" id="kiosk-location-actions">
+            <a class="kiosk-primary" id="kiosk-location-map" target="_blank" rel="noopener noreferrer">Abrir en el mapa</a>
+          </footer>
+        </dialog>
         <section class="kiosk-card" id="kiosk-staff" aria-labelledby="kiosk-staff-title" tabindex="-1">
           <div class="kiosk-staff-head">
             <h2 id="kiosk-staff-title">Personal</h2>
@@ -5837,8 +5859,9 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                     <label>Nombre completo<input class="create-input" name="fullName" maxlength="160" minlength="2" autocomplete="off" required></label>
                     <label>Número de empleado<input class="create-input" name="code" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9\-]{0,31}" autocomplete="off" required></label>
                   </div>
-                  <label class="kiosk-photo-option"><input type="checkbox" name="requiresPunchPhoto" aria-describedby="kiosk-photo-option-hint"> Requerir foto al checar</label>
-                  <p class="kiosk-photo-hint" id="kiosk-photo-option-hint">Aplica a la entrada y la salida.</p>
+                  <label class="kiosk-photo-option"><input type="checkbox" name="requiresPunchPhoto" aria-describedby="kiosk-evidence-option-hint"> Requerir foto al checar</label>
+                  <label class="kiosk-photo-option"><input type="checkbox" name="requiresPunchLocation" aria-describedby="kiosk-evidence-option-hint"> Requerir ubicación al checar</label>
+                  <p class="kiosk-photo-hint" id="kiosk-evidence-option-hint">Estos ajustes aplican a la entrada y la salida.</p>
                 </fieldset>
                 <div class="kiosk-hours-section" oninput="kioskScheduleInput(event)" onpaste="kioskSchedulePaste(event)">
                   <h4>Horario general</h4>
@@ -7968,6 +7991,7 @@ function kioskHideKey(){
 
 function kioskOnLeave(){
   document.getElementById('kiosk-photo-dialog').close();
+  document.getElementById('kiosk-location-dialog').close();
   kioskRefreshVersion++;
   kioskViewVersion++;
   kioskDayVersion++;
@@ -8072,15 +8096,19 @@ function kioskRender(clock){
     toggle.className='kiosk-ghost';
     toggle.textContent=person.isActive?'Desactivar':'Activar';
     toggle.onclick=()=>kioskMutation(toggle,path,'PATCH',{isActive:!person.isActive});
-    const photo=document.createElement('button');
-    photo.type='button';
-    photo.className='kiosk-ghost kiosk-person-photo';
-    photo.append(kioskIcon(person.requiresPunchPhoto?'camera':'camera-off'));
-    photo.setAttribute('aria-label','Requerir foto al checar: '+person.fullName);
-    photo.setAttribute('aria-pressed',String(person.requiresPunchPhoto===true));
-    photo.title=person.requiresPunchPhoto?'Desactivar foto de checada':'Activar foto de checada';
-    photo.onclick=()=>kioskMutation(photo,path,'PATCH',{requiresPunchPhoto:!person.requiresPunchPhoto});
-    actions.append(reset,toggle,photo);
+    actions.append(reset,toggle);
+    for(const [field,icon,name] of [['requiresPunchPhoto','camera','foto'],['requiresPunchLocation','location','ubicación']]){
+      const enabled=person[field]===true;
+      const control=document.createElement('button');
+      control.type='button';
+      control.className='kiosk-ghost kiosk-person-evidence';
+      control.append(kioskIcon(enabled?icon:icon+'-off'));
+      control.setAttribute('aria-label','Requerir '+name+' al checar: '+person.fullName);
+      control.setAttribute('aria-pressed',String(enabled));
+      control.title=(enabled?'Desactivar ':'Activar ')+name+' de checada';
+      control.onclick=()=>kioskMutation(control,path,'PATCH',{[field]:!enabled});
+      actions.append(control);
+    }
     const scheduleLine=document.createElement('div');
     scheduleLine.className='kiosk-person-schedule';
     const hours=document.createElement('div');
@@ -8170,6 +8198,11 @@ function kioskClearPunchPhoto(){
   document.getElementById('kiosk-photo-status').textContent='';
 }
 
+function kioskPunchCaption(punch,person,timeZone){
+  const date=new Intl.DateTimeFormat('es-MX',{timeZone,dateStyle:'medium',timeStyle:'short'});
+  return person.fullName+' · '+kioskPunchLabels[punch.type]+' · '+date.format(new Date(punch.originalRecordedAt||punch.recordedAt));
+}
+
 function kioskOpenPunchPhoto(punch,person,timeZone){
   kioskClearPunchPhoto();
   const dialog=document.getElementById('kiosk-photo-dialog');
@@ -8178,9 +8211,7 @@ function kioskOpenPunchPhoto(punch,person,timeZone){
   const actions=document.getElementById('kiosk-photo-actions');
   const remove=document.getElementById('kiosk-photo-delete');
   const url=kioskApi+'/punches/'+encodeURIComponent(punch.photoPunchId)+'/photo';
-  const date=new Intl.DateTimeFormat('es-MX',{timeZone,dateStyle:'medium',timeStyle:'short'});
-  document.getElementById('kiosk-photo-caption').textContent=
-    person.fullName+' · '+kioskPunchLabels[punch.type]+' · '+date.format(new Date(punch.originalRecordedAt||punch.recordedAt));
+  document.getElementById('kiosk-photo-caption').textContent=kioskPunchCaption(punch,person,timeZone);
   status.textContent='Cargando foto…';
   image.onload=()=>{
     if(!dialog.open) return;
@@ -8208,6 +8239,46 @@ function kioskOpenPunchPhoto(punch,person,timeZone){
   remove.onclick=deletePhoto;
   dialog.showModal();
   image.src=url;
+}
+
+let kioskLocationRequest=null;
+function kioskClearPunchLocation(){
+  kioskLocationRequest?.abort();
+  kioskLocationRequest=null;
+  document.getElementById('kiosk-location-caption').textContent='';
+  document.getElementById('kiosk-location-status').textContent='';
+  document.getElementById('kiosk-location-coordinates').textContent='';
+  document.getElementById('kiosk-location-accuracy').textContent='';
+  document.getElementById('kiosk-location-map').removeAttribute('href');
+  document.getElementById('kiosk-location-data').classList.add('hidden');
+  document.getElementById('kiosk-location-actions').classList.add('hidden');
+}
+
+async function kioskOpenPunchLocation(punch,person,timeZone){
+  kioskClearPunchLocation();
+  const dialog=document.getElementById('kiosk-location-dialog');
+  const status=document.getElementById('kiosk-location-status');
+  const request=new AbortController();
+  kioskLocationRequest=request;
+  document.getElementById('kiosk-location-caption').textContent=kioskPunchCaption(punch,person,timeZone);
+  status.textContent='Cargando ubicación…';
+  dialog.showModal();
+  try{
+    const {location}=await apiJson(kioskApi+'/punches/'+encodeURIComponent(punch.locationPunchId)+'/location',{signal:request.signal});
+    if(!dialog.open||kioskLocationRequest!==request) return;
+    const {latitude,longitude,accuracyMeters}=location;
+    document.getElementById('kiosk-location-coordinates').textContent=latitude.toFixed(5)+', '+longitude.toFixed(5);
+    document.getElementById('kiosk-location-accuracy').textContent='± '+new Intl.NumberFormat('es-MX',{maximumFractionDigits:1}).format(accuracyMeters)+' m';
+    const map=new URL('https://www.google.com/maps/search/');
+    map.searchParams.set('api','1');
+    map.searchParams.set('query',latitude+','+longitude);
+    document.getElementById('kiosk-location-map').href=map.href;
+    document.getElementById('kiosk-location-data').classList.remove('hidden');
+    document.getElementById('kiosk-location-actions').classList.remove('hidden');
+    status.textContent='';
+  }catch(error){
+    if(dialog.open&&kioskLocationRequest===request) status.textContent=error.message||'No se pudo cargar la ubicación.';
+  }
 }
 
 function kioskDayPunchList(punches,formatTime,person,timeZone){
@@ -8241,7 +8312,7 @@ function kioskDayPunchList(punches,formatTime,person,timeZone){
     if(punch.photoStatus==='CAPTURED'&&punch.photoPunchId){
       const photo=document.createElement('button');
       photo.type='button';
-      photo.className='kiosk-punch-photo';
+      photo.className='kiosk-punch-evidence';
       photo.setAttribute('aria-label','Ver foto de '+kioskPunchLabels[punch.type]+' de '+person.fullName);
       photo.title='Ver foto de checada';
       photo.append(kioskIcon('camera'));
@@ -8250,8 +8321,25 @@ function kioskDayPunchList(punches,formatTime,person,timeZone){
     }else if(['MISSING','EXPIRED','DELETED'].includes(punch.photoStatus)){
       const photo=document.createElement('small');
       photo.className='kiosk-punch-source kiosk-photo-missing';
-      photo.textContent={MISSING:'Sin foto · Requiere revisión',EXPIRED:'Foto vencida',DELETED:'Foto eliminada'}[punch.photoStatus];
+      photo.textContent=punch.photoStatus==='MISSING'&&punch.locationStatus==='MISSING'
+        ? 'Sin foto ni ubicación · Requiere revisión'
+        : {MISSING:'Sin foto · Requiere revisión',EXPIRED:'Foto vencida',DELETED:'Foto eliminada'}[punch.photoStatus];
       text.append(' ',photo);
+    }
+    if(punch.locationStatus==='CAPTURED'&&punch.locationPunchId){
+      const location=document.createElement('button');
+      location.type='button';
+      location.className='kiosk-punch-evidence';
+      location.setAttribute('aria-label','Ver ubicación de '+kioskPunchLabels[punch.type]+' de '+person.fullName);
+      location.title='Ver ubicación de checada';
+      location.append(kioskIcon('location'));
+      location.onclick=()=>kioskOpenPunchLocation(punch,person,timeZone);
+      item.append(location);
+    }else if(punch.locationStatus==='MISSING'&&punch.photoStatus!=='MISSING'){
+      const location=document.createElement('small');
+      location.className='kiosk-punch-source kiosk-photo-missing';
+      location.textContent='Sin ubicación · Requiere revisión';
+      text.append(' ',location);
     }
     list.append(item);
   }
@@ -8918,7 +9006,11 @@ function kioskSaveEmployee(event){
   }else{
     const fullName=fields.get('fullName').trim();
     const code=fields.get('code').trim();
-    kioskMutation(button,'/employees','POST',{code,fullName,workSchedule,requiresPunchPhoto:fields.has('requiresPunchPhoto')},fullName,form);
+    kioskMutation(button,'/employees','POST',{
+      code,fullName,workSchedule,
+      requiresPunchPhoto:fields.has('requiresPunchPhoto'),
+      requiresPunchLocation:fields.has('requiresPunchLocation'),
+    },fullName,form);
   }
 }
 

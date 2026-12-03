@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { prepareKioskWeekReport } from '../src/services/kioskClockReport.service.js';
 import { deleteKioskPunchPhoto, getKioskPunchPhoto } from '../src/services/kioskPunchPhoto.service.js';
 import {
-  createKioskEmployee, getKioskClock, getKioskDailyAttendance, getPublicKioskContext, identifyKioskEmployee, recordKioskPunch,
+  createKioskEmployee, getKioskClock, getKioskDailyAttendance, getKioskPunchLocation, getPublicKioskContext, identifyKioskEmployee, recordKioskPunch,
   updateKioskEmployee, updateKioskEmployeeSchedule,
 } from '../src/services/kioskClock.service.js';
 
@@ -52,6 +52,7 @@ const tx = {
       punchKeyDigest: employee.punchKeyDigest,
       isActive: employee.isActive,
       requiresPunchPhoto: employee.requiresPunchPhoto,
+      requiresPunchLocation: employee.requiresPunchLocation,
     }] : [];
   },
   kioskEmployeeSchedule: {
@@ -70,7 +71,7 @@ const tx = {
     async findUnique({ where }) {
       const { employeeId, requestId } = where.employeeId_requestId;
       const row = records.find((item) => item.employeeId === employeeId && item.requestId === requestId);
-      return row ? { ...punchFields(row), photoStatus: row.photoStatus } : null;
+      return row ? { ...punchFields(row), photoStatus: row.photoStatus, locationStatus: row.locationStatus } : null;
     },
     async create({ data }) {
       records.push(data);
@@ -607,3 +608,78 @@ assert.equal(deletedEntry.photoStatus, 'DELETED');
 assert.equal(deletedEntry.recordedAt, visibleEntry.recordedAt);
 assert(!('photoPunchId' in deletedEntry));
 console.log('Foto de checada: configuración por persona, JPEG, reintentos, revisión, conservación y eliminación por organización (base simulada).');
+
+const locationEmployee = await createKioskEmployee('org-a', {
+  ...person, code: 'LOC1', requiresPunchPhoto: true, requiresPunchLocation: true,
+}, db, keySequence(998), nov24);
+const locationCredentials = { publicKey, punchKey: locationEmployee.punchKey };
+const locationRequest = (type, revision) => ({ ...locationCredentials, type, revision, requestId: randomUUID() });
+const point = { latitude: 20.5888, longitude: -100.3899, accuracyMeters: 18.5 };
+assert.equal(created.employee.requiresPunchLocation, false);
+assert.deepEqual((await identifyKioskEmployee(locationCredentials, db)).locationActions, ['CHECK_IN']);
+const locatedEntry = { ...locationRequest('CHECK_IN', 0), photo };
+await assert.rejects(recordKioskPunch(locatedEntry, db, beforeMidnight), { code: 'VALIDATION_ERROR' });
+await assert.rejects(recordKioskPunch({ ...locatedEntry, location: { ...point, latitude: 100 } }, db, beforeMidnight), { code: 'VALIDATION_ERROR' });
+const locationRows = () => records.filter((row) => row.employeeId === locationEmployee.employee.id);
+assert.equal(locationRows().length, 0);
+const withBoth = { ...locatedEntry, location: point };
+const [firstLocation, repeatedLocation] = await Promise.all([
+  recordKioskPunch(withBoth, db, beforeMidnight),
+  recordKioskPunch(withBoth, db, beforeMidnight),
+]);
+assert.deepEqual(firstLocation, repeatedLocation);
+assert(!('location' in firstLocation) && !('locationLatitude' in firstLocation));
+assert.equal(locationRows().length, 1);
+const captured = locationRows()[0];
+assert.equal(captured.photoStatus, 'CAPTURED');
+assert.equal(captured.locationStatus, 'CAPTURED');
+assert.deepEqual([captured.locationLatitude, captured.locationLongitude, captured.locationAccuracyMeters], Object.values(point));
+await recordKioskPunch({ ...locationRequest('MEAL_OUT', 1), location: point }, db, mealTime);
+assert(!('locationStatus' in locationRows()[1]));
+assert.deepEqual((await identifyKioskEmployee(locationCredentials, db)).locationActions, []);
+await recordKioskPunch(locationRequest('MEAL_IN', 2), db, mealTime);
+const fallback = { ...locationRequest('CHECK_OUT', 3), withoutLocation: true, withoutPhoto: true };
+const reviewed = await recordKioskPunch(fallback, db, mealTime);
+assert.equal(reviewed.locationPendingReview, true);
+assert.equal(reviewed.photoPendingReview, true);
+assert.deepEqual(await recordKioskPunch(fallback, db), reviewed);
+assert(!('locationLatitude' in locationRows()[3]));
+await assert.rejects(updateKioskEmployee('org-b', locationEmployee.employee.id, { requiresPunchLocation: false }, db), { code: 'NOT_FOUND' });
+await updateKioskEmployee('org-a', locationEmployee.employee.id, { requiresPunchLocation: false }, db);
+const toggled = await identifyKioskEmployee(locationCredentials, db);
+assert.deepEqual(toggled.locationActions, []);
+assert.deepEqual(toggled.photoActions, ['CHECK_IN']);
+await recordKioskPunch({ ...locationRequest('CHECK_IN', 4), photo, location: point }, db);
+assert(!('locationStatus' in locationRows()[4]));
+
+const locationDb = {
+  kioskPunch: {
+    findFirst: async ({ where, select }) => {
+      assert.deepEqual(select, { locationLatitude: true, locationLongitude: true, locationAccuracyMeters: true });
+      return where.id === 'loc-entry' && where.locationStatus === 'CAPTURED' &&
+        where.employee.clock.organizationId === 'org-a' ? captured : null;
+    },
+  },
+};
+assert.deepEqual(await getKioskPunchLocation('org-a', 'loc-entry', locationDb), point);
+await assert.rejects(getKioskPunchLocation('org-b', 'loc-entry', locationDb), { code: 'NOT_FOUND' });
+const locatedDay = await getKioskDailyAttendance('org-a', '2026-11-24', {
+  ...evidenceDayDb,
+  kioskEmployee: {
+    async findMany({ select }) {
+      assert.equal(select.punches.select.locationStatus, true);
+      assert(!('locationLatitude' in select.punches.select));
+      return [{
+        ...locationEmployee.employee, schedules: [],
+        punches: [
+          { id: 'loc-entry', ...punchFields(captured), locationStatus: 'CAPTURED' },
+          { id: 'loc-exit', ...punchFields(locationRows()[3]), locationStatus: 'MISSING' },
+        ],
+      }];
+    },
+  },
+}, morning);
+assert.equal(locatedDay.people[0].punches[0].locationPunchId, 'loc-entry');
+assert(!('locationLatitude' in locatedDay.people[0].punches[0]));
+assert.equal(locatedDay.people[0].punches[1].locationStatus, 'MISSING');
+console.log('Ubicación de checada: foto combinada, precisión, reintentos, permiso omitido, comida y consulta por organización (base simulada).');

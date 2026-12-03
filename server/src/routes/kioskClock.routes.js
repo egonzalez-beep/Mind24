@@ -7,6 +7,7 @@ import {
   createKioskEmployee,
   getKioskClock,
   getKioskDailyAttendance,
+  getKioskPunchLocation,
   getPublicKioskContext,
   identifyKioskEmployee,
   recordKioskPunch,
@@ -40,11 +41,20 @@ const punch = credentials.extend({
   requestId: z.string().uuid().transform((id) => id.toLowerCase()),
   photo: z.string().min(1).max(Math.ceil(KIOSK_PUNCH_PHOTO_MAX_BYTES / 3) * 4).optional(),
   withoutPhoto: z.literal(true).optional(),
-}).strict().refine(({ photo, withoutPhoto }) => !photo || !withoutPhoto);
+  location: z.object({
+    latitude: z.number().finite().min(-90).max(90),
+    longitude: z.number().finite().min(-180).max(180),
+    accuracyMeters: z.number().finite().nonnegative(),
+  }).strict().optional(),
+  withoutLocation: z.literal(true).optional(),
+}).strict().refine(({ photo, withoutPhoto, location, withoutLocation }) =>
+  (!photo || !withoutPhoto) && (!location || !withoutLocation),
+);
 const employeeChange = z.union([
   z.object({ isActive: z.boolean() }).strict(),
   z.object({ renewKey: z.literal(true) }).strict(),
   z.object({ requiresPunchPhoto: z.boolean() }).strict(),
+  z.object({ requiresPunchLocation: z.boolean() }).strict(),
 ]);
 const adjustmentBase = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -119,6 +129,15 @@ kioskClockOrgRoutes.get('/punches/:id/photo', async (req, res, next) => {
   }
 });
 
+kioskClockOrgRoutes.get('/punches/:id/location', async (req, res, next) => {
+  try {
+    const id = z.string().min(1).max(64).parse(req.params.id);
+    res.json({ location: await getKioskPunchLocation(req.kioskOrganizationId, id) });
+  } catch (error) {
+    next(error);
+  }
+});
+
 kioskClockOrgRoutes.delete('/punches/:id/photo', async (req, res, next) => {
   try {
     const id = z.string().min(1).max(64).parse(req.params.id);
@@ -155,6 +174,7 @@ kioskClockOrgRoutes.post('/employees', async (req, res, next) => {
     const body = z.object({
       code: employeeCode, fullName: z.string().trim().min(2).max(160), workSchedule,
       requiresPunchPhoto: z.boolean().optional(),
+      requiresPunchLocation: z.boolean().optional(),
     }).parse(req.body);
     res.status(201).json(await createKioskEmployee(req.kioskOrganizationId, body));
   } catch (error) {

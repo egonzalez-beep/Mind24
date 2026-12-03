@@ -31,14 +31,37 @@ const cameraVideo = document.getElementById('camera-video');
 const cameraStatus = document.getElementById('camera-status');
 const cameraRetry = document.getElementById('camera-retry');
 const cameraFallback = document.getElementById('camera-fallback');
+const locationPanel = document.getElementById('location-panel');
+const locationStatus = document.getElementById('location-status');
+const locationRetry = document.getElementById('location-retry');
+const locationFallback = document.getElementById('location-fallback');
 
 let identity = null;
 let activePunch = null;
 let pending = false;
 let idleTimeout;
 let photoActions = [];
+let locationActions = [];
 let cameraAttempt = 0;
 let photoFallback = null;
+let locationDraft = null;
+
+function readPunchLocation() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error('Ubicación no disponible'));
+      return;
+    }
+    const timeout = setTimeout(() => reject(new Error('Tiempo de espera agotado')), 10_000);
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      clearTimeout(timeout);
+      resolve({ latitude: coords.latitude, longitude: coords.longitude, accuracyMeters: coords.accuracy });
+    }, (error) => {
+      clearTimeout(timeout);
+      reject(error);
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 8_000 });
+  });
+}
 
 function stopCamera() {
   cameraAttempt += 1;
@@ -167,6 +190,9 @@ function showIdentify(message = '', focus = true) {
   cameraFallback.hidden = true;
   photoFallback = null;
   photoActions = [];
+  locationActions = [];
+  locationDraft = null;
+  locationPanel.hidden = true;
   identity = null;
   activePunch = null;
   form.reset();
@@ -183,7 +209,7 @@ function armIdleTimeout() {
   idleTimeout = setTimeout(() => showIdentify('Vuelve a identificarte para checar.'), 30_000);
 }
 
-async function record(type, button, label, withoutPhoto = false) {
+async function record(type, button, label, { withoutPhoto = false, withoutLocation = false } = {}) {
   if (pending || !identity) return;
   if (!activePunch) {
     let evidence = {};
@@ -216,11 +242,38 @@ async function record(type, button, label, withoutPhoto = false) {
   for (const action of actionList.children) action.disabled = true;
   cancelButton.disabled = true;
   try {
+    if (locationActions.includes(type) && !activePunch.location && !activePunch.withoutLocation) {
+      if (withoutLocation) activePunch.withoutLocation = true;
+      else {
+        locationDraft = { type, button, label };
+        locationPanel.hidden = false;
+        locationRetry.hidden = true;
+        locationFallback.hidden = true;
+        locationStatus.textContent = 'Obteniendo la ubicación de esta checada…';
+        try {
+          activePunch.location = await readPunchLocation();
+        } catch {
+          locationStatus.textContent = 'No pudimos obtener la ubicación. Reintenta o registra la checada para revisión.';
+          label.textContent = labels[type];
+          locationRetry.hidden = false;
+          locationFallback.hidden = false;
+          locationRetry.focus({ preventScroll: true });
+          armIdleTimeout();
+          return;
+        }
+      }
+    }
+    locationPanel.hidden = true;
+    locationDraft = null;
     const punch = await send('marcar', { ...identity, ...activePunch });
     const time = new Intl.DateTimeFormat('es-MX', {
       timeZone: punch.timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
     }).format(new Date(punch.recordedAt));
-    successAction.textContent = labels[punch.type] + (punch.photoPendingReview ? ' · Sin foto, requiere revisión' : '');
+    const missing = [
+      punch.photoPendingReview && 'foto',
+      punch.locationPendingReview && 'ubicación',
+    ].filter(Boolean);
+    successAction.textContent = labels[punch.type] + (missing.length ? ' · Sin '+missing.join(' ni ')+', requiere revisión' : '');
     successTime.textContent = time;
     successTime.dateTime = punch.recordedAt;
     success.hidden = false;
@@ -255,6 +308,7 @@ form.addEventListener('submit', async (event) => {
     const employee = await send('identificar', credentials);
     identity = { ...credentials, revision: employee.revision };
     photoActions = employee.photoActions ?? [];
+    locationActions = employee.locationActions ?? [];
     employeeName.textContent = employee.fullName;
     actionList.replaceChildren(...employee.actions.map(createActionButton));
     form.hidden = true;
@@ -282,9 +336,16 @@ cameraRetry.addEventListener('click', () => {
 cameraFallback.addEventListener('click', () => {
   if (photoFallback) {
     const { type, button, label } = photoFallback;
-    void record(type, button, label, true);
+    void record(type, button, label, { withoutPhoto: true });
   }
 });
+function continueLocation(withoutLocation) {
+  if (!locationDraft) return;
+  const { type, button, label } = locationDraft;
+  void record(type, button, label, { withoutLocation });
+}
+locationRetry.addEventListener('click', () => continueLocation(false));
+locationFallback.addEventListener('click', () => continueLocation(true));
 window.addEventListener('pagehide', stopCamera);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) stopCamera();
