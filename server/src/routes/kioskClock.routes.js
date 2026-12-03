@@ -14,7 +14,7 @@ import {
   updateKioskEmployeeSchedule,
 } from '../services/kioskClock.service.js';
 import { exportKioskWeekPdf } from '../services/kioskClockReport.service.js';
-import { getKioskPunchPhoto, KIOSK_PUNCH_PHOTO_MAX_BYTES } from '../services/kioskPunchPhoto.service.js';
+import { deleteKioskPunchPhoto, getKioskPunchPhoto, KIOSK_PUNCH_PHOTO_MAX_BYTES } from '../services/kioskPunchPhoto.service.js';
 import { saveKioskAttendanceAdjustment } from '../services/kioskAttendanceAdjustment.service.js';
 import { KIOSK_INCIDENTS, KIOSK_PUNCH_TYPES } from '../utils/kioskAttendance.util.js';
 
@@ -114,6 +114,19 @@ kioskClockOrgRoutes.get('/punches/:id/photo', async (req, res, next) => {
       return;
     }
     res.set('Cross-Origin-Resource-Policy', 'same-origin').type('image/jpeg').send(Buffer.from(photo.jpeg));
+  } catch (error) {
+    next(error);
+  }
+});
+
+kioskClockOrgRoutes.delete('/punches/:id/photo', async (req, res, next) => {
+  try {
+    const id = z.string().min(1).max(64).parse(req.params.id);
+    if (!(await deleteKioskPunchPhoto(req.kioskOrganizationId, id))) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'La foto ya no está disponible.' });
+      return;
+    }
+    res.json({ ok: true });
   } catch (error) {
     next(error);
   }

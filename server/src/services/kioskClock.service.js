@@ -157,7 +157,7 @@ export async function getKioskDailyAttendance(organizationId, requestedDay, db =
           orderBy: kioskPunchOrder,
           select: {
             ...kioskAttendancePunchFields, id: true, photoStatus: true,
-            photo: { select: { expiresAt: true } },
+            photo: { select: { punchId: true } },
           },
         },
         attendanceAdjustments: {
@@ -184,9 +184,9 @@ export async function getKioskDailyAttendance(organizationId, requestedDay, db =
   const people = employees.flatMap((employee) => {
     const { punches: storedPunches, schedules, createdAt, attendanceAdjustments = [], ...person } = employee;
     const allPunches = storedPunches.map(({ id, photoStatus, photo, ...punch }) => {
-      if (photoStatus === 'MISSING') return { ...punch, photoStatus };
+      if (photoStatus === 'MISSING' || photoStatus === 'DELETED') return { ...punch, photoStatus };
       if (photoStatus === 'CAPTURED') {
-        return photo?.expiresAt > now
+        return photo
           ? { ...punch, photoStatus, photoPunchId: id }
           : { ...punch, photoStatus: 'EXPIRED' };
       }
@@ -369,7 +369,7 @@ export async function recordKioskPunch(input, db = prisma, now = () => new Date(
     }
 
     const recordedAt = now();
-    const photoData = requiresKioskPunchPhoto(locked, input.type) ? kioskPunchPhotoData(input, recordedAt) : {};
+    const photoData = requiresKioskPunchPhoto(locked, input.type) ? kioskPunchPhotoData(input) : {};
     const punch = await tx.kioskPunch.create({
       data: {
         employeeId: employee.id,

@@ -397,8 +397,12 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-punch-photo{display:grid;place-items:center;width:32px;min-height:28px;padding:0;border:1px solid #e6d7ef;border-radius:6px;background:#fff;color:var(--kiosk-accent);cursor:pointer;}
 .kiosk-punch-photo:hover,.kiosk-punch-photo:focus-visible{background:#ede2f8;}
 .kiosk-punch-photo .kiosk-icon{width:15px;height:15px;}
+.kiosk-person-photo{display:inline-grid;place-items:center;min-width:36px;min-height:34px;padding:4px;}
+.kiosk-person-photo[aria-pressed="true"]{background:#ede2f8;color:var(--kiosk-accent);}
+.kiosk-person-photo[aria-pressed="false"]{color:var(--kiosk-muted);}
 .kiosk-photo-missing{color:#8a461f;}
 .kiosk-photo-dialog-image{display:block;max-width:100%;max-height:52dvh;object-fit:contain;margin:auto;border-radius:10px;}
+.kiosk-photo-delete{color:#922b33;}
 .kiosk-admin .kiosk-photo-option{display:flex;align-items:center;gap:8px;margin:8px 0 4px;}
 .kiosk-photo-option input{accent-color:var(--kiosk-accent);}
 .kiosk-photo-hint{color:var(--kiosk-muted);margin:0 0 12px;font-size:12px;}
@@ -5646,6 +5650,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
     <symbol id="kiosk-icon-return" viewBox="0 0 24 24"><path d="M9 8l-4 4 4 4m-4-4h12a4 4 0 1 0 0-8h-3"/></symbol>
     <symbol id="kiosk-icon-empty" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke-dasharray="2.4 3.5"/></symbol>
     <symbol id="kiosk-icon-camera" viewBox="0 0 24 24"><path d="M4 6h4l2-2h4l2 2h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3.25"/></symbol>
+    <symbol id="kiosk-icon-camera-off" viewBox="0 0 24 24"><use href="#kiosk-icon-camera"/><path d="m3 3 18 18" stroke="#fff" stroke-width="4"/><path d="m3 3 18 18"/></symbol>
   </svg>
   <main class="main-content" onscroll="kioskTrackCalendar()">
     <header class="kiosk-hero">
@@ -5803,6 +5808,9 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
             <p id="kiosk-photo-status" class="kiosk-photo-hint" role="status"></p>
             <img id="kiosk-photo-image" class="kiosk-photo-dialog-image" alt="Evidencia fotográfica de la checada" hidden>
           </div>
+          <footer class="kiosk-employee-footer hidden" id="kiosk-photo-actions">
+            <button type="button" class="kiosk-ghost kiosk-photo-delete" id="kiosk-photo-delete">Eliminar foto</button>
+          </footer>
         </dialog>
         <section class="kiosk-card" id="kiosk-staff" aria-labelledby="kiosk-staff-title" tabindex="-1">
           <div class="kiosk-staff-head">
@@ -5830,7 +5838,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                     <label>Número de empleado<input class="create-input" name="code" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9\-]{0,31}" autocomplete="off" required></label>
                   </div>
                   <label class="kiosk-photo-option"><input type="checkbox" name="requiresPunchPhoto" aria-describedby="kiosk-photo-option-hint"> Requerir foto al checar</label>
-                  <p class="kiosk-photo-hint" id="kiosk-photo-option-hint">Aplica a la entrada y la salida. Las fotos se conservan 30 días.</p>
+                  <p class="kiosk-photo-hint" id="kiosk-photo-option-hint">Aplica a la entrada y la salida.</p>
                 </fieldset>
                 <div class="kiosk-hours-section" oninput="kioskScheduleInput(event)" onpaste="kioskSchedulePaste(event)">
                   <h4>Horario general</h4>
@@ -8066,11 +8074,11 @@ function kioskRender(clock){
     toggle.onclick=()=>kioskMutation(toggle,path,'PATCH',{isActive:!person.isActive});
     const photo=document.createElement('button');
     photo.type='button';
-    photo.className='kiosk-ghost';
-    photo.append(kioskIcon('camera'),person.requiresPunchPhoto?'Foto activada':'Foto desactivada');
+    photo.className='kiosk-ghost kiosk-person-photo';
+    photo.append(kioskIcon(person.requiresPunchPhoto?'camera':'camera-off'));
     photo.setAttribute('aria-label','Requerir foto al checar: '+person.fullName);
     photo.setAttribute('aria-pressed',String(person.requiresPunchPhoto===true));
-    photo.title='Requiere foto al entrar y salir. Las fotos se conservan 30 días.';
+    photo.title=person.requiresPunchPhoto?'Desactivar foto de checada':'Activar foto de checada';
     photo.onclick=()=>kioskMutation(photo,path,'PATCH',{requiresPunchPhoto:!person.requiresPunchPhoto});
     actions.append(reset,toggle,photo);
     const scheduleLine=document.createElement('div');
@@ -8156,6 +8164,8 @@ function kioskClearPunchPhoto(){
   image.onerror=null;
   image.removeAttribute('src');
   image.hidden=true;
+  document.getElementById('kiosk-photo-delete').onclick=null;
+  document.getElementById('kiosk-photo-actions').classList.add('hidden');
   document.getElementById('kiosk-photo-caption').textContent='';
   document.getElementById('kiosk-photo-status').textContent='';
 }
@@ -8165,14 +8175,39 @@ function kioskOpenPunchPhoto(punch,person,timeZone){
   const dialog=document.getElementById('kiosk-photo-dialog');
   const status=document.getElementById('kiosk-photo-status');
   const image=document.getElementById('kiosk-photo-image');
+  const actions=document.getElementById('kiosk-photo-actions');
+  const remove=document.getElementById('kiosk-photo-delete');
+  const url=kioskApi+'/punches/'+encodeURIComponent(punch.photoPunchId)+'/photo';
   const date=new Intl.DateTimeFormat('es-MX',{timeZone,dateStyle:'medium',timeStyle:'short'});
   document.getElementById('kiosk-photo-caption').textContent=
     person.fullName+' · '+kioskPunchLabels[punch.type]+' · '+date.format(new Date(punch.originalRecordedAt||punch.recordedAt));
   status.textContent='Cargando foto…';
-  image.onload=()=>{ if(dialog.open){status.textContent='';image.hidden=false;} };
+  image.onload=()=>{
+    if(!dialog.open) return;
+    status.textContent='';
+    image.hidden=false;
+    actions.classList.remove('hidden');
+  };
   image.onerror=()=>{ if(dialog.open) status.textContent='La foto ya no está disponible o no se pudo cargar.'; };
+  remove.disabled=false;
+  const deletePhoto=async()=>{
+    if(!confirm('¿Eliminar esta foto de forma definitiva? La checada se conservará.')) return;
+    const version=kioskViewVersion;
+    remove.disabled=true;
+    status.textContent='Eliminando foto…';
+    try{
+      await apiJson(url,{method:'DELETE'});
+      if(remove.onclick===deletePhoto) dialog.close();
+      if(version===kioskViewVersion) await kioskLoadDay(document.getElementById('kiosk-day-date').value);
+    }catch(error){
+      if(remove.onclick===deletePhoto) status.textContent=error.message||'No se pudo eliminar la foto.';
+    }finally{
+      if(remove.onclick===deletePhoto) remove.disabled=false;
+    }
+  };
+  remove.onclick=deletePhoto;
   dialog.showModal();
-  image.src=kioskApi+'/punches/'+encodeURIComponent(punch.photoPunchId)+'/photo';
+  image.src=url;
 }
 
 function kioskDayPunchList(punches,formatTime,person,timeZone){
@@ -8212,10 +8247,10 @@ function kioskDayPunchList(punches,formatTime,person,timeZone){
       photo.append(kioskIcon('camera'));
       photo.onclick=()=>kioskOpenPunchPhoto(punch,person,timeZone);
       item.append(photo);
-    }else if(punch.photoStatus==='MISSING'||punch.photoStatus==='EXPIRED'){
+    }else if(['MISSING','EXPIRED','DELETED'].includes(punch.photoStatus)){
       const photo=document.createElement('small');
       photo.className='kiosk-punch-source kiosk-photo-missing';
-      photo.textContent=punch.photoStatus==='MISSING'?'Sin foto · Requiere revisión':'Foto vencida';
+      photo.textContent={MISSING:'Sin foto · Requiere revisión',EXPIRED:'Foto vencida',DELETED:'Foto eliminada'}[punch.photoStatus];
       text.append(' ',photo);
     }
     list.append(item);

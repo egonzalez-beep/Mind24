@@ -1,0 +1,2 @@
+ALTER TYPE "KioskPunchPhotoStatus" ADD VALUE 'DELETED';
+ALTER TABLE "KioskPunchPhoto" ALTER COLUMN "expiresAt" DROP NOT NULL;

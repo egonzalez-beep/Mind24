@@ -1,7 +1,6 @@
 import { prisma } from '../db/client.js';
 
 export const KIOSK_PUNCH_PHOTO_MAX_BYTES = 150 * 1024;
-const PHOTO_RETENTION_MS = 30 * 24 * 60 * 60 * 1_000;
 
 export function requiresKioskPunchPhoto(employee, type) {
   return employee.requiresPunchPhoto === true && (type === 'CHECK_IN' || type === 'CHECK_OUT');
@@ -32,7 +31,7 @@ function hasBoundedJpegFrame(jpeg) {
   return false;
 }
 
-export function kioskPunchPhotoData(input, recordedAt) {
+export function kioskPunchPhotoData(input) {
   if (input.withoutPhoto === true && !input.photo) return { photoStatus: 'MISSING' };
   const jpeg = Buffer.from(input.photo ?? '', 'base64');
   if (jpeg.length < 5 || jpeg.length > KIOSK_PUNCH_PHOTO_MAX_BYTES ||
@@ -45,25 +44,26 @@ export function kioskPunchPhotoData(input, recordedAt) {
   }
   return {
     photoStatus: 'CAPTURED',
-    photo: { create: { jpeg, expiresAt: new Date(+recordedAt + PHOTO_RETENTION_MS) } },
+    photo: { create: { jpeg } },
   };
 }
 
-export async function getKioskPunchPhoto(organizationId, punchId, db = prisma, now = new Date()) {
+function kioskPunchPhotoWhere(organizationId, punchId) {
+  return { punchId, punch: { employee: { clock: { organizationId } } } };
+}
+
+export async function getKioskPunchPhoto(organizationId, punchId, db = prisma) {
   return db.kioskPunchPhoto.findFirst({
-    where: { punchId, expiresAt: { gt: now }, punch: { employee: { clock: { organizationId } } } },
+    where: kioskPunchPhotoWhere(organizationId, punchId),
     select: { jpeg: true },
   });
 }
 
-export function pruneKioskPunchPhotos(db = prisma, now = new Date()) {
-  return db.kioskPunchPhoto.deleteMany({ where: { expiresAt: { lte: now } } });
-}
-
-export function startKioskPunchPhotoCleanup() {
-  const prune = () => pruneKioskPunchPhotos().catch(() => {
-    console.error('[kiosk-photo] No se pudieron eliminar las fotos vencidas.');
+export function deleteKioskPunchPhoto(organizationId, punchId, db = prisma) {
+  return db.$transaction(async (tx) => {
+    const { count } = await tx.kioskPunchPhoto.deleteMany({ where: kioskPunchPhotoWhere(organizationId, punchId) });
+    if (!count) return false;
+    await tx.kioskPunch.update({ where: { id: punchId }, data: { photoStatus: 'DELETED' }, select: { id: true } });
+    return true;
   });
-  void prune();
-  setInterval(prune, 60 * 60 * 1_000).unref();
 }

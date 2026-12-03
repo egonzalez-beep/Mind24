@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { prepareKioskWeekReport } from '../src/services/kioskClockReport.service.js';
-import { getKioskPunchPhoto, pruneKioskPunchPhotos } from '../src/services/kioskPunchPhoto.service.js';
+import { deleteKioskPunchPhoto, getKioskPunchPhoto } from '../src/services/kioskPunchPhoto.service.js';
 import {
   createKioskEmployee, getKioskClock, getKioskDailyAttendance, getPublicKioskContext, identifyKioskEmployee, recordKioskPunch,
   updateKioskEmployee, updateKioskEmployeeSchedule,
@@ -529,7 +529,7 @@ const photoRows = () => records.filter((row) => row.employeeId === photoEmployee
 assert.equal(photoRows().length, 1);
 assert.equal(photoRows()[0].photoStatus, 'CAPTURED');
 assert.deepEqual(photoRows()[0].photo.create.jpeg, jpeg);
-assert.equal(photoRows()[0].photo.create.expiresAt.toISOString(), '2026-12-25T04:30:00.000Z');
+assert.deepEqual(photoRows()[0].photo.create, { jpeg });
 assert.deepEqual((await identifyKioskEmployee(photoCredentials, db)).photoActions, ['CHECK_OUT']);
 await recordKioskPunch({ ...photoRequest('MEAL_OUT', 1), photo }, db, mealTime);
 await recordKioskPunch(photoRequest('MEAL_IN', 2), db, mealTime);
@@ -547,48 +547,63 @@ assert.deepEqual((await identifyKioskEmployee(photoCredentials, db)).photoAction
 await recordKioskPunch({ ...photoRequest('CHECK_IN', 4), photo }, db);
 assert(!('photoStatus' in photoRows()[4]));
 
-const expiration = photoRows()[0].photo.create.expiresAt;
+let storedPhotoStatus = 'CAPTURED';
+let hasPhoto = true;
 const photoDb = {
   kioskPunchPhoto: {
     findFirst: async ({ where, select }) => {
       assert.deepEqual(select, { jpeg: true });
-      return where.punchId === 'entry-a' && where.punch.employee.clock.organizationId === 'org-a' &&
-        where.expiresAt.gt < expiration ? { jpeg } : null;
+      assert(!('expiresAt' in where));
+      return hasPhoto && where.punchId === 'entry-a' && where.punch.employee.clock.organizationId === 'org-a' ? { jpeg } : null;
     },
     deleteMany: async ({ where }) => {
-      assert.equal(where.expiresAt.lte, expiration);
+      if (!hasPhoto || where.punchId !== 'entry-a' || where.punch.employee.clock.organizationId !== 'org-a') return { count: 0 };
+      hasPhoto = false;
       return { count: 1 };
     },
   },
+  kioskPunch: {
+    update: async ({ where, data }) => {
+      assert.deepEqual(where, { id: 'entry-a' });
+      assert.deepEqual(data, { photoStatus: 'DELETED' });
+      storedPhotoStatus = data.photoStatus;
+    },
+  },
+  $transaction: async (operation) => operation(photoDb),
 };
-assert.deepEqual(await getKioskPunchPhoto('org-a', 'entry-a', photoDb, beforeMidnight()), { jpeg });
-assert.equal(await getKioskPunchPhoto('org-b', 'entry-a', photoDb, beforeMidnight()), null);
-assert.equal(await getKioskPunchPhoto('org-a', 'entry-a', photoDb, expiration), null);
-assert.equal((await pruneKioskPunchPhotos(photoDb, expiration)).count, 1);
+assert.deepEqual(await getKioskPunchPhoto('org-a', 'entry-a', photoDb), { jpeg });
+assert.equal(await getKioskPunchPhoto('org-b', 'entry-a', photoDb), null);
+assert.equal(await deleteKioskPunchPhoto('org-b', 'entry-a', photoDb), false);
+assert.equal(storedPhotoStatus, 'CAPTURED');
 const evidenceDayDb = {
   ...dailyDb,
   $queryRaw: async () => [],
   kioskEmployee: {
     async findMany({ select }) {
-      assert.deepEqual(select.punches.select.photo, { select: { expiresAt: true } });
+      assert.deepEqual(select.punches.select.photo, { select: { punchId: true } });
       return [{
         ...photoEmployee.employee,
         schedules: [],
         punches: [
-          { id: 'entry-a', ...punchFields(photoRows()[0]), photoStatus: 'CAPTURED', photo: { expiresAt: expiration } },
+          { id: 'entry-a', ...punchFields(photoRows()[0]), photoStatus: storedPhotoStatus, photo: hasPhoto ? { punchId: 'entry-a' } : null },
           { id: 'exit-a', ...punchFields(photoRows()[3]), photoStatus: 'MISSING', photo: null },
         ],
       }];
     },
   },
 };
-const visibleEvidence = await getKioskDailyAttendance('org-a', '2026-11-24', evidenceDayDb, morning);
+const later = new Date('2027-03-01T00:00:00.000Z');
+const visibleEvidence = await getKioskDailyAttendance('org-a', '2026-11-24', evidenceDayDb, later);
 const [visibleEntry, missingExit] = visibleEvidence.people[0].punches;
 assert.equal(visibleEntry.photoPunchId, 'entry-a');
 assert(!('photo' in visibleEntry));
 assert.equal(missingExit.photoStatus, 'MISSING');
-const expiredEvidence = await getKioskDailyAttendance('org-a', '2026-11-24', evidenceDayDb, expiration);
-const expiredEntry = expiredEvidence.people[0].punches[0];
-assert.equal(expiredEntry.photoStatus, 'EXPIRED');
-assert(!('photoPunchId' in expiredEntry));
-console.log('Foto de checada: configuración por persona, JPEG, reintentos, comida, revisión y vencimiento (base simulada).');
+assert.equal(await deleteKioskPunchPhoto('org-a', 'entry-a', photoDb), true);
+assert.equal(await getKioskPunchPhoto('org-a', 'entry-a', photoDb), null);
+assert.equal(await deleteKioskPunchPhoto('org-a', 'entry-a', photoDb), false);
+const deletedEvidence = await getKioskDailyAttendance('org-a', '2026-11-24', evidenceDayDb, later);
+const deletedEntry = deletedEvidence.people[0].punches[0];
+assert.equal(deletedEntry.photoStatus, 'DELETED');
+assert.equal(deletedEntry.recordedAt, visibleEntry.recordedAt);
+assert(!('photoPunchId' in deletedEntry));
+console.log('Foto de checada: configuración por persona, JPEG, reintentos, revisión, conservación y eliminación por organización (base simulada).');

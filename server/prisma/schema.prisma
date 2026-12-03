@@ -160,13 +160,15 @@ model KioskPunch {
 enum KioskPunchPhotoStatus {
   CAPTURED
   MISSING
+  DELETED
 }
 
 model KioskPunchPhoto {
   punchId   String    @id
   punch     KioskPunch @relation(fields: [punchId], references: [id], onDelete: Cascade)
   jpeg      Bytes
-  expiresAt DateTime  @db.Timestamptz(6)
+  /// Campo anterior compatible con la versión que se reemplaza durante el despliegue.
+  expiresAt DateTime? @db.Timestamptz(6)
 
   @@index([expiresAt])
 }

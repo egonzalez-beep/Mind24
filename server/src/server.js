@@ -8,7 +8,6 @@ import { startRecruitmentStageNovedadSweep } from './services/workforceRecruitme
 import { startCandidateAutoArchiveSweep } from './services/recruitmentProcessClosure.service.js';
 import { startScheduledHireReminderSweep } from './services/recruitmentScheduledHireReminder.service.js';
 import { resolveTimeclockPublicLinkBase } from './services/timeclockToken.service.js';
-import { startKioskPunchPhotoCleanup } from './services/kioskPunchPhoto.service.js';
 
 const app = createApp();
 
@@ -34,7 +33,6 @@ app.listen(env.PORT, () => {
   startRecruitmentStageNovedadSweep();
   startCandidateAutoArchiveSweep();
   startScheduledHireReminderSweep();
-  startKioskPunchPhotoCleanup();
   try {
     console.log(`[timeclock] public link base: ${resolveTimeclockPublicLinkBase()}`);
   } catch (e) {
