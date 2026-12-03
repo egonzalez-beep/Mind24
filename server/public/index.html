@@ -4760,11 +4760,9 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
     <p style="font-size:13px;color:var(--slate-600);margin:0 0 4px;">Fecha de ingreso</p>
     <p id="rec-exit-start" style="font-size:14px;font-weight:700;margin:0 0 12px;"></p>
     <div id="rec-exit-form-wrap">
-      <label class="rec-iv-label form-label" for="rec-exit-date">Fecha de baja</label>
-      <label class="rec-iv-field" style="margin-top:0;">
-        <span aria-hidden="true">📅</span>
-        <input type="date" id="rec-exit-date" class="form-input" required aria-label="Fecha de baja">
-      </label>
+      <label class="rec-iv-label form-label" id="rec-exit-date-label" for="rec-exit-date">Fecha de baja</label>
+      <input type="date" id="rec-exit-date" class="form-input rec-cand-form-native" required>
+      <button type="button" id="rec-exit-date-trigger" class="form-input rec-cand-form-picker-trigger" data-rec-form-date aria-labelledby="rec-exit-date-label rec-exit-date-trigger" aria-controls="rec-cand-form-date-picker" aria-expanded="false" aria-haspopup="dialog"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#admin-icon-calendar"/></svg></button>
       <label class="rec-iv-label form-label" for="rec-exit-reason">Motivo de baja</label>
       <textarea id="rec-exit-reason" class="form-input" maxlength="160" rows="2" placeholder="Motivo breve" aria-label="Motivo de baja"></textarea>
       <p class="rec-iv-label form-label" id="rec-exit-warranty-label">¿Aplica garantía?</p>
@@ -9425,6 +9423,7 @@ function closeModal(id){
     if(typeof recCandCvExtractOnModalClose==='function') recCandCvExtractOnModalClose();
   }
   if(id==='modal-rec-hire-confirm'&&recCandFormPickerDate?.id==='rec-hire-confirm-date') recCandFormClosePickers(false);
+  if(id==='modal-rec-employment-exit'&&recCandFormPickerDate?.id==='rec-exit-date') recCandFormClosePickers(false);
   if(id==='modal-rec-vacancy-detail'&&typeof recHiredPopoverClose==='function') recHiredPopoverClose(false);
   const m=document.getElementById(id);
   if(m){
@@ -19513,6 +19512,7 @@ function recCandSetEmploymentExitBusy(busy){
   const cancel=document.getElementById('rec-exit-cancel');
   const closeBtn=document.getElementById('rec-exit-close');
   const dateEl=document.getElementById('rec-exit-date');
+  const dateTrigger=document.getElementById('rec-exit-date-trigger');
   const reasonEl=document.getElementById('rec-exit-reason');
   const overlay=document.getElementById('modal-rec-employment-exit');
   if(submit){
@@ -19523,6 +19523,7 @@ function recCandSetEmploymentExitBusy(busy){
   if(cancel) cancel.disabled=!!busy;
   if(closeBtn) closeBtn.disabled=!!busy;
   if(dateEl) dateEl.disabled=!!busy;
+  if(dateTrigger) dateTrigger.disabled=!!busy;
   if(reasonEl) reasonEl.disabled=!!busy;
   document.querySelectorAll('input[name="rec-exit-warranty"]').forEach(function(r){ r.disabled=!!busy; });
   if(overlay) overlay.dataset.recBusy=busy?'1':'0';
@@ -19542,6 +19543,7 @@ function recCandBindEmploymentExitEscape(){
     ev.preventDefault();
     ev.stopImmediatePropagation();
     if(recCandEmploymentExitBusy()) return;
+    if(recCandFormPickerDate?.id==='rec-exit-date'&&recCandFormClosePickers(true)) return;
     recCandCloseEmploymentExit();
   },true);
 }
@@ -19558,6 +19560,7 @@ function recCandShowEmploymentExitOverlay(){
 function recCandCloseEmploymentExit(){
   // No abortar ni invalidar un guardado en curso: Cancelar/X/Escape/fondo quedan bloqueados.
   if(recCandEmploymentExitBusy()) return;
+  if(recCandFormPickerDate?.id==='rec-exit-date') recCandFormClosePickers(false);
   recEmploymentExitEpoch+=1;
   recEmploymentExitPending=null;
   const overlay=document.getElementById('modal-rec-employment-exit');
@@ -19664,14 +19667,18 @@ function recCandOpenEmploymentExit(applicationId, opts){
   }
   if(formWrap) formWrap.classList.remove('hidden');
   if(submit) submit.classList.remove('hidden');
+  const usePicker=typeof HTMLElement.prototype.showPopover==='function';
   if(dateEl){
     dateEl.min=startRaw;
     dateEl.max=recOrgTodayYmd();
-    dateEl.value=recOrgTodayYmd();
+    dateEl.dataset.pickerToday=dateEl.max;
+    dateEl.value=dateEl.max;
     if(dateEl.value<startRaw) dateEl.value=startRaw;
+    recCandFormConfigurePickers(modal,usePicker);
+    recCandFormSyncDateLabel(dateEl);
   }
   recCandShowEmploymentExitOverlay();
-  if(dateEl) dateEl.focus();
+  if(dateEl) (usePicker?dateEl.nextElementSibling:dateEl).focus();
 }
 async function recCandConfirmEmploymentExit(){
   const modal=document.getElementById('modal-rec-employment-exit');
@@ -19698,6 +19705,7 @@ async function recCandConfirmEmploymentExit(){
     return;
   }
   if(recCandEmploymentExitBusy()) return;
+  if(recCandFormPickerDate?.id==='rec-exit-date') recCandFormClosePickers(false);
   recCandSetEmploymentExitBusy(true);
   const epoch=++recEmploymentExitEpoch;
   try{
@@ -21850,7 +21858,7 @@ function recCandOpenDatePicker(dateTrigger){
   recCandFormClosePickers(false);
   if(same) return;
   recCandFormPickerDate=dateInput;
-  dateTrigger.closest('.rec-cand-form-modal,#rec-iv-overlay,#modal-rec-hire-confirm .rec-iv-dialog,.kiosk-export-dialog').append(datePicker);
+  dateTrigger.closest('.rec-cand-form-modal,#rec-iv-overlay,#modal-rec-hire-confirm .rec-iv-dialog,#modal-rec-employment-exit .rec-iv-dialog,.kiosk-export-dialog').append(datePicker);
   datePicker.setAttribute('aria-labelledby',dateTrigger.getAttribute('aria-labelledby').split(' ')[0]);
   const now=new Date();
   const today=dateInput.dataset.pickerToday||recCandInterviewLocalPartsFromIso(now.toISOString(),false).date;
