@@ -29,6 +29,12 @@ const justifiedLabels = {
   INCOMPLETE: 'Checada incompleta justificada',
   LATE_EXIT: 'Salida posterior justificada',
 };
+const punchLabels = {
+  CHECK_IN: 'Entrada',
+  MEAL_OUT: 'Salida a comer',
+  MEAL_IN: 'Regreso de comer',
+  CHECK_OUT: 'Salida',
+};
 
 function measuredTime(punches, attendance) {
   let sessionStart = null;
@@ -74,7 +80,7 @@ function dayStatus(attendance, owned, now, justified) {
 }
 
 function buildReportDay(window, attendance, otherPunches, justified, context) {
-  const { timeZone, punchTime, now } = context;
+  const { timeZone, punchTime, now, includePhotos } = context;
   const { dateKey, end } = window;
   const owned = attendance.punches;
   const last = owned.at(-1);
@@ -105,8 +111,22 @@ function buildReportDay(window, attendance, otherPunches, justified, context) {
     ? formatTimeEs(attendance.startAt, timeZone) + '–' + formatTimeEs(attendance.endAt, timeZone) +
       (attendance.endAt >= end ? ' (+1 día)' : '')
     : null;
+  const photos = includePhotos ? punches.flatMap((punch) => {
+    if (punch.photoStatus !== 'CAPTURED' || !punch.photo?.jpeg?.length) return [];
+    const capturedAt = punch.originalRecordedAt ?? punch.recordedAt;
+    const time = punchTime.format(capturedAt);
+    const date = localDateKey(capturedAt, timeZone);
+    const captureLabel = date === dateKey ? time
+      : date === addDaysToDateKey(dateKey, 1) ? time + ' (+1 día)'
+      : date + ' · ' + time;
+    return [{
+      label: punchLabels[punch.type] + ' · ' + captureLabel,
+      jpegBase64: Buffer.from(punch.photo.jpeg).toString('base64'),
+    }];
+  }) : null;
   return {
     dateKey, weekday, status, expected, coverage,
+    ...(includePhotos && { photos }),
     onTime: attendance.flags.includes('ON_TIME'),
     late: attendance.flags.includes('LATE'),
     absent: attendance.flags.includes('ABSENT'),
@@ -161,6 +181,7 @@ function reportPerson(employee, windows, context) {
     timeZone: context.timeZone,
     scheduleLabel: [...hours].map(([time, weekdays]) => `${formatWeekdaySelection(weekdays)} · ${time}`).join(' | '),
     days,
+    ...(context.includePhotos && { includePhotos: true }),
     summary: {
       punctualityPct: evaluated.length ? Math.round(100 * evaluated.filter((day) => day.onTime).length / evaluated.length) : null,
       expectedCoveragePct: coverage.length ? Math.round(100 * coverage.reduce((sum, day) => sum + day.coverage, 0) / coverage.length) : null,
@@ -169,7 +190,7 @@ function reportPerson(employee, windows, context) {
   };
 }
 
-export async function prepareKioskWeekReport(organizationId, week, db = prisma, now = new Date()) {
+export async function prepareKioskWeekReport(organizationId, week, db = prisma, now = new Date(), { includePhotos = false } = {}) {
   const anchor = new Date(`${week}T00:00:00.000Z`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(week) || week < '1900-01-01' ||
       !Number.isFinite(anchor.getTime()) || anchor.toISOString().slice(0, 10) !== week) {
@@ -205,7 +226,9 @@ export async function prepareKioskWeekReport(organizationId, week, db = prisma, 
       punches: {
         where: { recordedAt: { gte: windows[0].start, lt: followingEnd, lte: now } },
         orderBy: kioskPunchOrder,
-        select: kioskAttendancePunchFields,
+        select: includePhotos
+          ? { ...kioskAttendancePunchFields, photoStatus: true, photo: { select: { jpeg: true } } }
+          : kioskAttendancePunchFields,
       },
       attendanceAdjustments: {
         where: { action: 'JUSTIFY', date: { gte: new Date(weekStart), lte: new Date(lastDate) }, createdAt: { lte: now } },
@@ -216,7 +239,7 @@ export async function prepareKioskWeekReport(organizationId, week, db = prisma, 
   const punchTime = new Intl.DateTimeFormat('es-MX', {
     timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   });
-  const context = { timeZone, punchTime, now, atMinute: kioskMinuteLookup(timeZone) };
+  const context = { timeZone, punchTime, now, includePhotos, atMinute: kioskMinuteLookup(timeZone) };
   const people = employees.map((employee) => reportPerson(employee, windows, context)).filter(Boolean);
   const model = {
     organizationName: clock.organization.name,
@@ -230,8 +253,8 @@ export async function prepareKioskWeekReport(organizationId, week, db = prisma, 
   return { ...model, html: buildWeeklyPunctualityReportDocument(model), filename: `mind24-checadas-${weekStart}.pdf` };
 }
 
-export async function exportKioskWeekPdf(organizationId, week) {
-  const { html, filename } = await prepareKioskWeekReport(organizationId, week);
+export async function exportKioskWeekPdf(organizationId, week, options) {
+  const { html, filename } = await prepareKioskWeekReport(organizationId, week, prisma, new Date(), options);
   const buffer = await renderHtmlToPdfBuffer(html, weeklyPunctualityPdfOptions());
   return { buffer, filename };
 }

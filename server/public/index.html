@@ -317,6 +317,8 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-key output{font:700 19px ui-monospace,monospace;letter-spacing:.09em;color:var(--kiosk-accent);}
 .kiosk-day-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin-bottom:10px;}
 .kiosk-day-tools{align-items:flex-end;}
+.kiosk-export-photos{display:inline-flex;align-items:center;align-self:center;gap:6px;color:var(--kiosk-muted);font-size:12px;cursor:pointer;}
+.kiosk-export-photos input{accent-color:var(--kiosk-accent);}
 .kiosk-day-control{display:grid;gap:4px;}
 .kiosk-day-control-label{font-size:11px;font-weight:700;color:var(--kiosk-muted);}
 .kiosk-date-trigger{display:inline-flex;align-items:center;justify-content:space-between;gap:7px;min-width:133px;text-align:left;}
@@ -367,6 +369,8 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-punch-copy{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 4px;min-width:0;line-height:1.2;}
 .kiosk-punch-label{color:var(--kiosk-muted);font-size:11px;}
 .kiosk-punch time{color:var(--kiosk-ink);font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.kiosk-punch-detail-trigger{border:0;background:transparent;padding:2px 0;color:var(--kiosk-ink);font:inherit;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;}
+.kiosk-punch-detail-trigger:hover,.kiosk-punch-detail-trigger:focus-visible{color:var(--kiosk-accent);}
 .kiosk-no-events{display:block;width:min(155px,80%);border-top:2px dashed #e3d4ed;}
 .kiosk-shift{margin-bottom:3px;}
 .kiosk-shift-track{position:relative;height:15px;margin:0 5px;color:#6732a1;}
@@ -402,6 +406,12 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-person-evidence[aria-pressed="false"]{color:var(--kiosk-muted);}
 .kiosk-photo-missing{color:#8a461f;}
 .kiosk-photo-dialog-image{display:block;max-width:100%;max-height:52dvh;object-fit:contain;margin:auto;border-radius:10px;}
+.kiosk-photo-dialog-image[hidden]{display:none;}
+.kiosk-punch-detail-times{display:flex;flex-wrap:wrap;gap:8px;margin:0;}
+.kiosk-punch-detail-times div{flex:1 1 150px;padding:8px 10px;border:1px solid var(--kiosk-line);border-radius:8px;background:#faf5fd;}
+.kiosk-punch-detail-times dt{color:var(--kiosk-muted);font-size:11px;}
+.kiosk-punch-detail-times dd{margin:2px 0 0;font-size:13px;font-weight:750;}
+.kiosk-punch-detail-items{margin:0;padding:0;}
 .kiosk-photo-delete{color:#922b33;}
 .kiosk-admin .kiosk-photo-option{display:flex;align-items:center;gap:8px;margin:8px 0 4px;}
 .kiosk-photo-option input{accent-color:var(--kiosk-accent);}
@@ -5708,6 +5718,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                 </button>
               </div>
               <button type="button" class="kiosk-ghost" onclick="kioskLoadDay()">Hoy</button>
+              <label class="kiosk-export-photos"><input type="checkbox" id="kiosk-week-photos" disabled>Incluir fotos</label>
               <button type="button" id="kiosk-week-download" class="kiosk-primary kiosk-export-btn" onclick="kioskDownloadWeek()" disabled>
                 <svg class="kiosk-icon" aria-hidden="true"><use href="#kiosk-icon-download"/></svg><span>Descargar semana</span><span class="kiosk-export-week" id="kiosk-week-range"></span>
               </button>
@@ -5803,12 +5814,22 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
         </dialog>
         <dialog id="kiosk-photo-dialog" class="kiosk-employee-dialog" aria-labelledby="kiosk-photo-title" onclose="kioskClearPunchPhoto()">
           <header class="kiosk-employee-head">
-            <div><h3 id="kiosk-photo-title">Foto de checada</h3><p id="kiosk-photo-caption"></p></div>
-            <button type="button" class="kiosk-ghost" aria-label="Cerrar foto" onclick="this.closest('dialog').close()">✕</button>
+            <div><h3 id="kiosk-photo-title">Detalle de checada</h3><p id="kiosk-photo-caption"></p></div>
+            <button type="button" class="kiosk-ghost" aria-label="Cerrar detalle" onclick="this.closest('dialog').close()">✕</button>
           </header>
           <div class="kiosk-employee-body">
-            <p id="kiosk-photo-status" class="kiosk-photo-hint" role="status"></p>
-            <img id="kiosk-photo-image" class="kiosk-photo-dialog-image" alt="Evidencia fotográfica de la checada" hidden>
+            <dl id="kiosk-punch-detail-times" class="kiosk-punch-detail-times"></dl>
+            <section class="kiosk-adjustment-history" aria-labelledby="kiosk-punch-detail-history">
+              <h4 id="kiosk-punch-detail-history">Historial de esta checada</h4>
+              <p id="kiosk-punch-detail-no-history" class="kiosk-photo-hint" hidden>Sin ajustes registrados para esta checada.</p>
+              <ul id="kiosk-punch-detail-items" class="kiosk-punch-detail-items"></ul>
+            </section>
+            <section class="kiosk-adjustment-history" aria-labelledby="kiosk-punch-detail-evidence">
+              <h4 id="kiosk-punch-detail-evidence">Evidencia</h4>
+              <div id="kiosk-punch-detail-location"></div>
+              <p id="kiosk-photo-status" class="kiosk-photo-hint" role="status"></p>
+              <img id="kiosk-photo-image" class="kiosk-photo-dialog-image" alt="Evidencia fotográfica de la checada" hidden>
+            </section>
           </div>
           <footer class="kiosk-employee-footer hidden" id="kiosk-photo-actions">
             <button type="button" class="kiosk-ghost kiosk-photo-delete" id="kiosk-photo-delete">Eliminar foto</button>
@@ -7799,6 +7820,7 @@ function kioskSyncDayControls(){
   document.getElementById('kiosk-week-range').textContent=tcSchedExportCivilWeekRangeLabel(week);
   const button=document.getElementById('kiosk-week-download');
   button.disabled=!week||Boolean(kioskExportRequest)||document.getElementById('kiosk-day').getAttribute('aria-busy')==='true';
+  document.getElementById('kiosk-week-photos').disabled=button.disabled;
   button.setAttribute('aria-busy',String(Boolean(kioskExportRequest)));
 }
 
@@ -7907,7 +7929,9 @@ async function kioskDownloadWeek(){
   errorBox.textContent='';
   kioskSyncDayControls();
   try{
-    const res=await fetch(kioskApi+'/weekly/export?week='+encodeURIComponent(week),{credentials:'include',signal:controller.signal});
+    const query=new URLSearchParams({week});
+    if(document.getElementById('kiosk-week-photos').checked) query.set('includePhotos','1');
+    const res=await fetch(kioskApi+'/weekly/export?'+query,{credentials:'include',signal:controller.signal});
     if(!res.ok){
       const body=await res.json().catch(()=>null);
       throw new Error(body?.message||'No se pudo descargar el registro semanal.');
@@ -7991,6 +8015,7 @@ function kioskOnShow(){
   document.getElementById('kiosk-setup').classList.add('hidden');
   document.getElementById('kiosk-copy-status').textContent='';
   document.getElementById('kiosk-day-date').value='';
+  document.getElementById('kiosk-week-photos').checked=false;
   document.getElementById('kiosk-day').removeAttribute('aria-busy');
   document.getElementById('kiosk-week-error').textContent='';
   kioskDayToday='';
@@ -8177,20 +8202,63 @@ function kioskClearPunchPhoto(){
   document.getElementById('kiosk-photo-status').textContent='';
 }
 
-function kioskPunchCaption(punch,person,timeZone){
-  const date=new Intl.DateTimeFormat('es-MX',{timeZone,dateStyle:'medium',timeStyle:'short'});
-  return person.fullName+' · '+kioskPunchLabels[punch.type]+' · '+date.format(new Date(punch.originalRecordedAt||punch.recordedAt));
+function kioskPunchLocationLink(punch,person){
+  const link=document.createElement('a');
+  link.href=kioskApi+'/punches/'+encodeURIComponent(punch.locationPunchId)+'/location/map';
+  link.target='_blank';
+  link.rel='noopener noreferrer';
+  const accuracy=Number.isFinite(punch.locationAccuracyMeters)
+    ? ' · Precisión estimada: ± '+new Intl.NumberFormat('es-MX',{maximumFractionDigits:1}).format(punch.locationAccuracyMeters)+' m'
+    : '';
+  link.title='Ver ubicación en Google Maps'+accuracy;
+  link.setAttribute('aria-label','Ver ubicación en Google Maps de '+kioskPunchLabels[punch.type]+' de '+person.fullName+accuracy);
+  return link;
 }
 
-function kioskOpenPunchPhoto(punch,person,timeZone){
+function kioskOpenPunchDetail(punch,person,timeZone){
   kioskClearPunchPhoto();
   const dialog=document.getElementById('kiosk-photo-dialog');
+  const formatter=new Intl.DateTimeFormat('es-MX',{timeZone,dateStyle:'medium',timeStyle:'short'});
+  const format=(value)=>formatter.format(new Date(value));
+  document.getElementById('kiosk-photo-caption').textContent=person.fullName+' · '+kioskPunchLabels[punch.type]+(punch.isManual?' · Manual':'');
+  const rows=[['Hora registrada',punch.recordedAt]];
+  if(punch.originalRecordedAt) rows.push(['Hora original',punch.originalRecordedAt]);
+  document.getElementById('kiosk-punch-detail-times').replaceChildren(...rows.map(([label,value])=>{
+    const row=document.createElement('div');
+    const term=document.createElement('dt');
+    const description=document.createElement('dd');
+    term.textContent=label;
+    description.textContent=format(value);
+    row.append(term,description);
+    return row;
+  }));
+  const history=punch.history||[];
+  document.getElementById('kiosk-punch-detail-no-history').hidden=history.length>0;
+  document.getElementById('kiosk-punch-detail-items').replaceChildren(...history.map(entry=>
+    kioskAdjustmentHistoryItem({...entry,changes:[{...entry,type:punch.type}]},format)
+  ));
+  const location=document.getElementById('kiosk-punch-detail-location');
+  location.replaceChildren();
+  if(punch.locationStatus==='CAPTURED'&&punch.locationPunchId){
+    const link=kioskPunchLocationLink(punch,person);
+    link.className='card-action';
+    link.textContent=link.title;
+    location.append(link);
+  }else if(punch.locationStatus==='MISSING'){
+    location.textContent='Sin ubicación · Requiere revisión';
+  }
+  dialog.querySelector('.kiosk-employee-body').scrollTop=0;
+  dialog.showModal();
   const status=document.getElementById('kiosk-photo-status');
+  if(punch.photoStatus!=='CAPTURED'||!punch.photoPunchId){
+    status.textContent={MISSING:'Sin foto · Requiere revisión',EXPIRED:'Foto vencida',DELETED:'Foto eliminada'}[punch.photoStatus]
+      || (location.textContent?'':'Sin foto ni ubicación registradas.');
+    return;
+  }
   const image=document.getElementById('kiosk-photo-image');
   const actions=document.getElementById('kiosk-photo-actions');
   const remove=document.getElementById('kiosk-photo-delete');
   const url=kioskApi+'/punches/'+encodeURIComponent(punch.photoPunchId)+'/photo';
-  document.getElementById('kiosk-photo-caption').textContent=kioskPunchCaption(punch,person,timeZone);
   status.textContent='Cargando foto…';
   image.onload=()=>{
     if(!dialog.open) return;
@@ -8216,7 +8284,6 @@ function kioskOpenPunchPhoto(punch,person,timeZone){
     }
   };
   remove.onclick=deletePhoto;
-  dialog.showModal();
   image.src=url;
 }
 
@@ -8240,7 +8307,14 @@ function kioskDayPunchList(punches,formatTime,person,timeZone){
     const time=document.createElement('time');
     time.dateTime=punch.recordedAt;
     time.textContent=formatTime(punch.recordedAt);
-    text.append(label,' ',time);
+    const detail=document.createElement('button');
+    detail.type='button';
+    detail.className='kiosk-punch-detail-trigger';
+    detail.title='Ver detalle de checada';
+    detail.setAttribute('aria-label','Ver detalle de '+kioskPunchLabels[punch.type]+' de '+person.fullName+' · '+time.textContent);
+    detail.onclick=()=>kioskOpenPunchDetail(punch,person,timeZone);
+    detail.append(time);
+    text.append(label,' ',detail);
     if(punch.isManual||punch.originalRecordedAt){
       const source=document.createElement('small');
       source.className='kiosk-punch-source';
@@ -8255,7 +8329,7 @@ function kioskDayPunchList(punches,formatTime,person,timeZone){
       photo.setAttribute('aria-label','Ver foto de '+kioskPunchLabels[punch.type]+' de '+person.fullName);
       photo.title='Ver foto de checada';
       photo.append(kioskIcon('camera'));
-      photo.onclick=()=>kioskOpenPunchPhoto(punch,person,timeZone);
+      photo.onclick=()=>kioskOpenPunchDetail(punch,person,timeZone);
       item.append(photo);
     }else if(['MISSING','EXPIRED','DELETED'].includes(punch.photoStatus)){
       const photo=document.createElement('small');
@@ -8266,16 +8340,8 @@ function kioskDayPunchList(punches,formatTime,person,timeZone){
       text.append(' ',photo);
     }
     if(punch.locationStatus==='CAPTURED'&&punch.locationPunchId){
-      const location=document.createElement('a');
+      const location=kioskPunchLocationLink(punch,person);
       location.className='kiosk-punch-evidence';
-      location.href=kioskApi+'/punches/'+encodeURIComponent(punch.locationPunchId)+'/location/map';
-      location.target='_blank';
-      location.rel='noopener noreferrer';
-      const accuracy=Number.isFinite(punch.locationAccuracyMeters)
-        ? ' · Precisión estimada: ± '+new Intl.NumberFormat('es-MX',{maximumFractionDigits:1}).format(punch.locationAccuracyMeters)+' m'
-        : '';
-      location.title='Ver ubicación en Google Maps'+accuracy;
-      location.setAttribute('aria-label','Ver ubicación en Google Maps de '+kioskPunchLabels[punch.type]+' de '+person.fullName+accuracy);
       location.append(kioskIcon('location'));
       item.append(location);
     }else if(punch.locationStatus==='MISSING'&&punch.photoStatus!=='MISSING'){
@@ -8503,6 +8569,26 @@ function kioskAdjustmentPickerKey(event){
   choices[Math.max(0,Math.min(next,choices.length-1))]?.focus();
 }
 
+function kioskAdjustmentHistoryItem(entry,format,labels={}){
+  const li=document.createElement('li');
+  const label=document.createElement('strong');
+  label.textContent=entry.action==='JUSTIFY'
+    ? 'Justificación · '+(labels[entry.incident]||'Incidencia')
+    : entry.action==='EDIT_PUNCH'?'Hora corregida':'Checada agregada';
+  const by=document.createElement('small');
+  by.textContent=entry.actorName+' · '+format(entry.createdAt);
+  const reason=document.createElement('div');
+  reason.textContent=entry.reason;
+  li.append(label,by,reason);
+  for(const change of entry.changes||[]){
+    const line=document.createElement('small');
+    line.textContent=kioskPunchLabels[change.type]+' · '+
+      (change.previousAt?format(change.previousAt)+' → ':'')+format(change.recordedAt);
+    li.append(line);
+  }
+  return li;
+}
+
 function kioskOpenAdjustment(person,day){
   if(kioskAdjustmentSaving) return;
   const form=document.getElementById('kiosk-adjustment-form');
@@ -8536,27 +8622,8 @@ function kioskOpenAdjustment(person,day){
   kioskSetAdjustmentMode(incidents.length?'JUSTIFY':punches.length?'EDIT_PUNCH':'ADD_PUNCH');
 
   const history=document.getElementById('kiosk-adjustment-items');
-  history.replaceChildren();
+  history.replaceChildren(...adjustments.map(entry=>kioskAdjustmentHistoryItem(entry,format,labels)));
   document.getElementById('kiosk-adjustment-history').hidden=!adjustments.length;
-  for(const entry of adjustments){
-    const li=document.createElement('li');
-    const label=document.createElement('strong');
-    label.textContent=entry.action==='JUSTIFY'
-      ? 'Justificación · '+(labels[entry.incident]||'Incidencia')
-      : entry.action==='EDIT_PUNCH'?'Hora corregida':'Checada agregada';
-    const by=document.createElement('small');
-    by.textContent=entry.actorName+' · '+format(entry.createdAt);
-    const reason=document.createElement('div');
-    reason.textContent=entry.reason;
-    li.append(label,by,reason);
-    for(const change of entry.changes||[]){
-      const line=document.createElement('small');
-      line.textContent=kioskPunchLabels[change.type]+' · '+
-        (change.previousAt?format(change.previousAt)+' → ':'')+format(change.recordedAt);
-      li.append(line);
-    }
-    history.append(li);
-  }
   form.querySelector('.kiosk-employee-body').scrollTop=0;
   dialog.showModal();
   form.querySelector('[aria-pressed="true"]').focus({preventScroll:true});

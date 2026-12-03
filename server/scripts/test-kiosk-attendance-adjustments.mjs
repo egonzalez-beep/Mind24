@@ -133,6 +133,11 @@ assert.deepEqual(corrected.attendance.flags, ['ON_TIME']);
 assert.equal(corrected.attendance.punches[0].recordedAt.toISOString(), '2026-11-25T14:05:00.000Z');
 assert.equal(corrected.attendance.punches[0].originalRecordedAt.toISOString(), correction.previousAt);
 assert.equal(corrected.adjustments.at(-1).actorName, admin.fullName);
+assert.deepEqual(corrected.attendance.punches[0].history.map(({ action, previousAt, recordedAt, actorName, reason }) =>
+  ({ action, previousAt, recordedAt, actorName, reason })), [{
+  action: 'EDIT_PUNCH', previousAt: correction.previousAt, recordedAt: '2026-11-25T14:05:00.000Z',
+  actorName: admin.fullName, reason: correction.reason,
+}]);
 assert.deepEqual(await recordKioskPunch(swipe, db, now), original);
 await assert.rejects(save({ ...correction, requestId: randomUUID() }), { code: 'CONFLICT' });
 await assert.rejects(save(input('2026-11-25', 'ADD_PUNCH', { events: [time('CHECK_IN', '09:00')] })), { code: 'CONFLICT' });
@@ -141,6 +146,10 @@ const manualExit = records.find(row => row.isManual && row.type === 'CHECK_OUT')
 await save(input('2026-11-24', 'EDIT_PUNCH', {
   ordinal: manualExit.ordinal, previousAt: manualExit.recordedAt.toISOString(), time: '16:55', nextDay: false,
 }));
+const manualDay = (await getKioskDailyAttendance('org', '2026-11-24', db, now())).people[0];
+assert.deepEqual(manualDay.attendance.punches.find(({ ordinal }) => ordinal === manualExit.ordinal)
+  .history.map(({ action }) => action).sort(), ['ADD_PUNCH', 'EDIT_PUNCH']);
+assert.equal(manualDay.adjustments.length, 2);
 const report = await prepareKioskWeekReport('org', '2026-11-23', db, now());
 assert.match(report.html, /\(manual\)/);
 assert.match(report.html, /\(corregida\)/);

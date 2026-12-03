@@ -164,8 +164,11 @@ kioskClockOrgRoutes.delete('/punches/:id/photo', async (req, res, next) => {
 
 kioskClockOrgRoutes.get('/weekly/export', async (req, res, next) => {
   try {
-    const { week } = z.object({ week: z.string().length(10) }).parse(req.query);
-    const { buffer, filename } = await exportKioskWeekPdf(req.kioskOrganizationId, week);
+    const { week, includePhotos } = z.object({
+      week: z.string().length(10),
+      includePhotos: z.enum(['0', '1']).optional(),
+    }).parse(req.query);
+    const { buffer, filename } = await exportKioskWeekPdf(req.kioskOrganizationId, week, { includePhotos: includePhotos === '1' });
     res.type('pdf').attachment(filename).send(buffer);
   } catch (error) {
     next(error);

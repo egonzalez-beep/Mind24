@@ -455,6 +455,12 @@ let reportEmployees = [{
     ['MEAL_IN', '2026-03-02T18:30:00Z'], ['CHECK_OUT', '2026-03-02T22:00:00Z'],
   ),
 }];
+const reportEvidence = reportEmployees[1].punches[1];
+reportEvidence.originalRecordedAt = new Date('2026-03-09T10:09:00Z');
+reportEvidence.photoStatus = 'CAPTURED';
+reportEvidence.photo = { jpeg: Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]) };
+reportEmployees[0].punches[0].photoStatus = 'CAPTURED';
+reportEmployees[0].punches[1].photoStatus = 'DELETED';
 const reportDb = {
   kioskClock: {
     async findUnique({ where }) {
@@ -467,7 +473,9 @@ const reportDb = {
     async findMany({ where, select }) {
       assert.equal(where.clockId, 'clock-report');
       const { gte, lt, lte } = select.punches.where.recordedAt;
-      assert.deepEqual(Object.keys(select.punches.select), ['type', 'recordedAt', 'ordinal', 'originalRecordedAt', 'isManual']);
+      const { photo, photoStatus, ...punchFields } = select.punches.select;
+      assert.deepEqual(Object.keys(punchFields), ['type', 'recordedAt', 'ordinal', 'originalRecordedAt', 'isManual']);
+      assert.deepEqual(photo, photoStatus ? { select: { jpeg: true } } : undefined);
       assert.deepEqual(Object.keys(select.attendanceAdjustments.select), ['date', 'incident']);
       assert.equal(select.punchKeyDigest, undefined);
       return reportEmployees.map((employee) => ({
@@ -486,6 +494,14 @@ assert.match(report.html, /03:10/);
 assert.doesNotMatch(report.html, /GMT[+-]|01:50:00|03:10:00/);
 assert.match(report.html, /Entrada real/);
 assert.match(report.html, /06:07 \(\+1 día\)/);
+assert.doesNotMatch(report.html, /data:image\/jpeg|Evidencia fotográfica/);
+const withPhotos = await prepareKioskWeekReport('org-report', '2026-03-08', reportDb, reportNow, { includePhotos: true });
+const nightPhotos = withPhotos.people.find(({ code }) => code === '0002').days.find(({ dateKey }) => dateKey === '2026-03-08').photos;
+assert.deepEqual(nightPhotos, [{ label: 'Salida · 06:09 (+1 día)', jpegBase64: '/9j/2Q==' }]);
+assert.equal((withPhotos.html.match(/data:image\/jpeg/g) || []).length, 1);
+assert.match(withPhotos.html, /Sin fotos disponibles en la semana/);
+const followingWithPhotos = await prepareKioskWeekReport('org-report', '2026-03-09', reportDb, reportNow, { includePhotos: true });
+assert.doesNotMatch(followingWithPhotos.html, /data:image\/jpeg/);
 assert.match(report.html, /<th scope="col">Estado<\/th><th scope="col">Comida<\/th>/);
 const mealDay = report.people.find((person) => person.code === '0003').days.find((day) => day.dateKey === '2026-03-02');
 assert.deepEqual(mealDay.cells.entry, ['08:00']);

@@ -114,6 +114,17 @@ function pctLabel(value) {
   return value == null ? '—' : `${value}%`;
 }
 
+function personEvidenceHtml(person) {
+  if (!person.includePhotos) return '';
+  const groups = person.days.filter((day) => day.photos?.length).map((day) => {
+    const figures = day.photos.map(({ label, jpegBase64 }) =>
+      `<figure><img alt="" src="data:image/jpeg;base64,${escapeReportHtml(jpegBase64)}"><figcaption>${escapeReportHtml(label)}</figcaption></figure>`
+    ).join('');
+    return `<div class="evidence-day"><h4>${escapeReportHtml(day.cells.day)}</h4><div>${figures}</div></div>`;
+  }).join('');
+  return `<section class="person-evidence"><h3>Evidencia fotográfica</h3>${groups || '<p class="note">Sin fotos disponibles en la semana.</p>'}</section>`;
+}
+
 function personHtml(person, showMealColumn) {
   const schedule = person.scheduleLabel || (person.schedule
     ? `${formatWeekdaySelection(person.schedule.weekdays)} · ${formatMinuteEsMx(person.schedule.startMinute)}–${formatMinuteEsMx(person.schedule.endMinute)}`
@@ -138,7 +149,7 @@ function personHtml(person, showMealColumn) {
     : '';
   const tableClass = showMealColumn ? ' class="has-meal-column"' : '';
   const mealHeader = showMealColumn ? '<th scope="col">Comida</th>' : '';
-  return `<section class="person">${head}${note}<table${tableClass}><thead><tr><th scope="col">Día</th><th scope="col">Entrada real</th><th scope="col">Salida real</th><th scope="col">Tiempo trabajado</th><th scope="col">Retardo</th><th scope="col">Estado</th>${mealHeader}</tr></thead><tbody>${rows}</tbody></table></section>`;
+  return `<section class="person${person.includePhotos ? ' person-with-evidence' : ''}">${head}${note}<table${tableClass}><thead><tr><th scope="col">Día</th><th scope="col">Entrada real</th><th scope="col">Salida real</th><th scope="col">Tiempo trabajado</th><th scope="col">Retardo</th><th scope="col">Estado</th>${mealHeader}</tr></thead><tbody>${rows}</tbody></table>${personEvidenceHtml(person)}</section>`;
 }
 
 function timeCellHtml(value) {
@@ -217,6 +228,16 @@ export function buildWeeklyPunctualityReportDocument(model) {
     td.status-INCOMPLETE,td.status-NO_SHIFT{color:#64748b;}
     td.status-COMPLETED,td.status-ON_TIME{color:#166534;font-weight:600;}
     td.status-ABSENT,td.status-LATE{color:#9a3412;font-weight:600;}
+    .person-with-evidence{break-inside:auto;}
+    .person-with-evidence table{break-inside:avoid;}
+    .person-evidence{margin:8px 0 0;}
+    .person-evidence h3,.person-evidence h4{margin:0 0 4px;break-after:avoid;}
+    .person-evidence h3{font-size:11px;color:#4c1d95;}
+    .person-evidence h4{font-size:10px;color:#475569;}
+    .evidence-day{margin:0 0 6px;break-inside:avoid;}
+    .person-evidence figure{display:inline-block;vertical-align:top;width:108px;margin:0 8px 4px 0;break-inside:avoid;}
+    .person-evidence img{display:block;width:108px;height:72px;object-fit:contain;background:#f5f3ff;border-radius:5px;}
+    .person-evidence figcaption{font-size:9px;margin-top:2px;}
   </style></head><body>${mast}${summaryNote}${people}</body></html>`;
 }
 

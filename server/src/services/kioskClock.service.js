@@ -204,9 +204,12 @@ export async function getKioskDailyAttendance(organizationId, requestedDay, db =
           },
         },
         attendanceAdjustments: {
-          where: { date: dateCheck, createdAt: { lte: now } },
+          where: {
+            date: { gte: new Date(addDaysToDateKey(date, -1)), lte: new Date(nextDate) },
+            createdAt: { lte: now },
+          },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-          select: kioskAdjustmentFields,
+          select: { ...kioskAdjustmentFields, date: true },
         },
       },
     }),
@@ -226,7 +229,18 @@ export async function getKioskDailyAttendance(organizationId, requestedDay, db =
   const atMinute = kioskMinuteLookup(clock.timeZone);
   const people = employees.flatMap((employee) => {
     const { punches: storedPunches, schedules, createdAt, attendanceAdjustments = [], ...person } = employee;
+    const adjustments = attendanceAdjustments.filter((entry) => +entry.date === +dateCheck)
+      .map(({ date: adjustmentDate, ...entry }) => entry);
+    const punchHistory = new Map();
+    for (const { action, reason, actorName, createdAt: adjustedAt, changes } of attendanceAdjustments) {
+      if (action === 'JUSTIFY' || !Array.isArray(changes)) continue;
+      for (const { ordinal, recordedAt, previousAt } of changes) {
+        if (!punchHistory.has(ordinal)) punchHistory.set(ordinal, []);
+        punchHistory.get(ordinal).push({ action, reason, actorName, createdAt: adjustedAt, recordedAt, previousAt });
+      }
+    }
     const allPunches = storedPunches.map(({ id, photoStatus, photo, locationStatus, locationAccuracyMeters, ...punch }) => {
+      if (punchHistory.has(punch.ordinal)) punch.history = punchHistory.get(punch.ordinal);
       if (locationStatus) punch.locationStatus = locationStatus;
       if (locationStatus === 'CAPTURED') {
         punch.locationPunchId = id;
@@ -242,11 +256,11 @@ export async function getKioskDailyAttendance(organizationId, requestedDay, db =
     });
     const punches = allPunches.filter((punch) => punch.recordedAt < end);
     const priorType = priorByEmployee.get(person.id);
-    if (!person.isActive && !priorType && !punches.length && !attendanceAdjustments.length) return [];
+    if (!person.isActive && !priorType && !punches.length && !adjustments.length) return [];
     const lastType = punches.at(-1)?.type ?? priorType;
     const status = lastType === 'CHECK_OUT' ? 'OUT' : lastType === 'MEAL_OUT' ? 'MEAL' : lastType ? 'IN' : 'NO_PUNCHES';
     const attendance = kioskAttendanceForDay({ ...employee, punches: allPunches }, { date, nextStart: end, now, atMinute });
-    return [{ ...person, status, carriedIn: Boolean(priorType), punches, attendance, adjustments: attendanceAdjustments }];
+    return [{ ...person, status, carriedIn: Boolean(priorType), punches, attendance, adjustments }];
   });
   return { date, today, timeZone: clock.timeZone, asOf: now, nextDayAt: end, people };
 }
