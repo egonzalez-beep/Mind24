@@ -142,6 +142,7 @@ export function createApp() {
   });
 
   app.get('/reloj-checador', (_req, res) => {
+    res.set('Cache-Control', 'no-cache');
     res.set('Referrer-Policy', 'no-referrer');
     res.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     res.sendFile(path.join(__dirname, '../public/reloj-checador.html'));

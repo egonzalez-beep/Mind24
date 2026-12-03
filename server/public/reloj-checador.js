@@ -141,7 +141,9 @@ async function send(path, body = {}) {
   });
   const result = await response.json();
   if (!response.ok) {
-    throw Object.assign(new Error(result.message || 'No se pudo completar la solicitud.'), { status: response.status });
+    throw Object.assign(new Error(result.message || 'No se pudo completar la solicitud.'), {
+      status: response.status, code: result.error,
+    });
   }
   return result;
 }
@@ -209,6 +211,17 @@ function armIdleTimeout() {
   idleTimeout = setTimeout(() => showIdentify('Vuelve a identificarte para checar.'), 30_000);
 }
 
+function offerLocationRetry(type, button, label, message) {
+  locationDraft = { type, button, label };
+  locationPanel.hidden = false;
+  locationStatus.textContent = message;
+  label.textContent = labels[type];
+  locationRetry.hidden = false;
+  locationFallback.hidden = false;
+  locationRetry.focus({ preventScroll: true });
+  armIdleTimeout();
+}
+
 async function record(type, button, label, { withoutPhoto = false, withoutLocation = false } = {}) {
   if (pending || !identity) return;
   if (!activePunch) {
@@ -245,20 +258,17 @@ async function record(type, button, label, { withoutPhoto = false, withoutLocati
     if (locationActions.includes(type) && !activePunch.location && !activePunch.withoutLocation) {
       if (withoutLocation) activePunch.withoutLocation = true;
       else {
-        locationDraft = { type, button, label };
         locationPanel.hidden = false;
         locationRetry.hidden = true;
         locationFallback.hidden = true;
         locationStatus.textContent = 'Obteniendo la ubicación de esta checada…';
         try {
           activePunch.location = await readPunchLocation();
-        } catch {
-          locationStatus.textContent = 'No pudimos obtener la ubicación. Reintenta o registra la checada para revisión.';
-          label.textContent = labels[type];
-          locationRetry.hidden = false;
-          locationFallback.hidden = false;
-          locationRetry.focus({ preventScroll: true });
-          armIdleTimeout();
+        } catch (error) {
+          const message = error?.code === 1
+            ? 'El navegador bloqueó la ubicación. Permite el acceso para este sitio y reintenta.'
+            : 'No pudimos obtener la ubicación. Reintenta o registra la checada para revisión.';
+          offerLocationRetry(type, button, label, message);
           return;
         }
       }
@@ -280,7 +290,10 @@ async function record(type, button, label, { withoutPhoto = false, withoutLocati
     showIdentify('', false);
     success.focus({ preventScroll: true });
   } catch (error) {
-    if ([400, 401, 409].includes(error.status)) showIdentify(error.message);
+    if (error.code === 'LOCATION_REQUIRED' && !activePunch.location && !activePunch.withoutLocation) {
+      if (!locationActions.includes(type)) locationActions.push(type);
+      offerLocationRetry(type, button, label, 'Esta checada requiere ubicación. Puedes reintentar o registrarla para revisión.');
+    } else if ([400, 401, 409].includes(error.status)) showIdentify(error.message);
     else {
       errorBox.textContent = error.status ? error.message : 'No pudimos confirmar la checada. Reintenta la misma acción.';
       button.disabled = false;

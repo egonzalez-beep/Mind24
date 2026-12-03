@@ -40,4 +40,6 @@ export const env = {
    * En producción, si se omite, se usa `/data/uploads`.
    */
   AUDIO_UPLOAD_DIR: (process.env.AUDIO_UPLOAD_DIR || '').trim(),
+  GOOGLE_MAPS_EMBED_API_KEY: (process.env.GOOGLE_MAPS_EMBED_API_KEY || '').trim(),
+  GOOGLE_MAPS_GEOCODING_API_KEY: (process.env.GOOGLE_MAPS_GEOCODING_API_KEY || '').trim(),
 };

@@ -410,6 +410,13 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-location-data div{min-width:0;border:1px solid var(--kiosk-line);border-radius:10px;background:#faf5fd;padding:10px 12px;}
 .kiosk-location-data dt{font-size:12px;color:var(--kiosk-muted);}
 .kiosk-location-data dd{margin:3px 0 0;font-size:14px;font-weight:750;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+.kiosk-location-preview{margin-top:12px;border:1px solid var(--kiosk-line);border-radius:10px;overflow:hidden;background:#faf5fd;}
+.kiosk-location-preview iframe{display:block;width:100%;height:clamp(200px,38dvh,310px);border:0;}
+.kiosk-location-area{padding:10px 12px;color:var(--kiosk-ink);font-size:13px;}
+.kiosk-location-area small{display:block;color:var(--kiosk-muted);margin-top:2px;}
+#kiosk-location-dialog{max-height:calc(100dvh - 24px);overflow:auto;}
+#kiosk-location-actions{flex-wrap:wrap;}
+#kiosk-location-actions a{text-decoration:underline;text-underline-offset:2px;}
 .kiosk-adjustment-modes{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
 .kiosk-adjustment-modes [aria-pressed="true"]{border-color:#c098e2;background:#efe0fa;color:#50217c;}
 .kiosk-adjustment-panel{display:grid;gap:9px;}
@@ -5829,9 +5836,17 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
               <div><dt>Coordenadas</dt><dd id="kiosk-location-coordinates"></dd></div>
               <div><dt>Precisión estimada</dt><dd id="kiosk-location-accuracy"></dd></div>
             </dl>
+            <div class="kiosk-location-preview hidden" id="kiosk-location-preview">
+              <div class="kiosk-location-area hidden" id="kiosk-location-area">
+                <strong id="kiosk-location-area-name"></strong>
+                <small>Zona aproximada · Google Maps</small>
+              </div>
+              <iframe id="kiosk-location-frame" title="Mapa de la checada en Google Maps" referrerpolicy="strict-origin-when-cross-origin" loading="lazy" allowfullscreen></iframe>
+            </div>
           </div>
           <footer class="kiosk-employee-footer hidden" id="kiosk-location-actions">
-            <a class="kiosk-primary" id="kiosk-location-map" target="_blank" rel="noopener noreferrer">Abrir en el mapa</a>
+            <button type="button" class="kiosk-primary hidden" id="kiosk-location-show-map">Ver mapa aquí</button>
+            <a class="kiosk-ghost" id="kiosk-location-map" target="_blank" rel="noopener noreferrer">Abrir en Google Maps ↗</a>
           </footer>
         </dialog>
         <section class="kiosk-card" id="kiosk-staff" aria-labelledby="kiosk-staff-title" tabindex="-1">
@@ -8250,6 +8265,14 @@ function kioskClearPunchLocation(){
   document.getElementById('kiosk-location-coordinates').textContent='';
   document.getElementById('kiosk-location-accuracy').textContent='';
   document.getElementById('kiosk-location-map').removeAttribute('href');
+  document.getElementById('kiosk-location-frame').removeAttribute('src');
+  document.getElementById('kiosk-location-preview').classList.add('hidden');
+  document.getElementById('kiosk-location-area').classList.add('hidden');
+  document.getElementById('kiosk-location-area-name').textContent='';
+  const showMap=document.getElementById('kiosk-location-show-map');
+  showMap.classList.add('hidden');
+  showMap.onclick=null;
+  showMap.disabled=false;
   document.getElementById('kiosk-location-data').classList.add('hidden');
   document.getElementById('kiosk-location-actions').classList.add('hidden');
 }
@@ -8264,7 +8287,8 @@ async function kioskOpenPunchLocation(punch,person,timeZone){
   status.textContent='Cargando ubicación…';
   dialog.showModal();
   try{
-    const {location}=await apiJson(kioskApi+'/punches/'+encodeURIComponent(punch.locationPunchId)+'/location',{signal:request.signal});
+    const path=kioskApi+'/punches/'+encodeURIComponent(punch.locationPunchId)+'/location';
+    const {location,mapPreviewAvailable}=await apiJson(path,{signal:request.signal});
     if(!dialog.open||kioskLocationRequest!==request) return;
     const {latitude,longitude,accuracyMeters}=location;
     document.getElementById('kiosk-location-coordinates').textContent=latitude.toFixed(5)+', '+longitude.toFixed(5);
@@ -8275,9 +8299,37 @@ async function kioskOpenPunchLocation(punch,person,timeZone){
     document.getElementById('kiosk-location-map').href=map.href;
     document.getElementById('kiosk-location-data').classList.remove('hidden');
     document.getElementById('kiosk-location-actions').classList.remove('hidden');
+    if(mapPreviewAvailable){
+      const showMap=document.getElementById('kiosk-location-show-map');
+      showMap.classList.remove('hidden');
+      showMap.setAttribute('aria-label','Ver mapa de Google dentro de Mind24');
+      showMap.onclick=()=>kioskShowLocationMap(path,request,showMap,status);
+    }
     status.textContent='';
   }catch(error){
     if(dialog.open&&kioskLocationRequest===request) status.textContent=error.message||'No se pudo cargar la ubicación.';
+  }
+}
+
+async function kioskShowLocationMap(path,request,button,status){
+  button.disabled=true;
+  status.textContent='Cargando mapa…';
+  try{
+    const {preview}=await apiJson(path+'/preview',{signal:request.signal});
+    if(kioskLocationRequest!==request||!document.getElementById('kiosk-location-dialog').open) return;
+    document.getElementById('kiosk-location-frame').src=preview.mapUrl;
+    if(preview.area){
+      document.getElementById('kiosk-location-area-name').textContent=preview.area;
+      document.getElementById('kiosk-location-area').classList.remove('hidden');
+    }
+    document.getElementById('kiosk-location-preview').classList.remove('hidden');
+    button.classList.add('hidden');
+    document.getElementById('kiosk-location-map').focus({preventScroll:true});
+    status.textContent='';
+  }catch(_){
+    if(kioskLocationRequest===request) status.textContent='No se pudo cargar la vista. Reintenta o abre el punto en Google Maps.';
+  }finally{
+    if(kioskLocationRequest===request) button.disabled=false;
   }
 }
 

@@ -30,7 +30,10 @@ function requiresKioskPunchLocation(employee, type) {
 }
 
 function kioskPunchLocationData(input) {
-  if (input.withoutLocation === true && !input.location) return { locationStatus: 'MISSING' };
+  if (!input.location) {
+    if (input.withoutLocation === true) return { locationStatus: 'MISSING' };
+    throw kioskError('LOCATION_REQUIRED', 'Obtén la ubicación o registra la checada sin ubicación para revisión.');
+  }
   const { latitude, longitude, accuracyMeters } = input.location ?? {};
   if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
       !Number.isFinite(longitude) || longitude < -180 || longitude > 180 ||
