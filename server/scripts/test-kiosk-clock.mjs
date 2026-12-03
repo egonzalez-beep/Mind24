@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { prepareKioskWeekReport } from '../src/services/kioskClockReport.service.js';
+import { prepareKioskPeriodReport, prepareKioskWeekReport } from '../src/services/kioskClockReport.service.js';
 import { deleteKioskPunchPhoto, getKioskPunchPhoto } from '../src/services/kioskPunchPhoto.service.js';
 import {
   createKioskEmployee, getKioskClock, getKioskDailyAttendance, getKioskPunchLocation, getKioskPunchMapUrl, getPublicKioskContext, identifyKioskEmployee, recordKioskPunch,
-  updateKioskEmployee, updateKioskEmployeeSchedule,
+  updateKioskEmployee, updateKioskEmployeeSchedule, updateKioskPayrollCalendar,
 } from '../src/services/kioskClock.service.js';
 
 process.env.SESSION_SECRET = 'kiosk-test-secret';
@@ -463,9 +463,15 @@ reportEmployees[0].punches[0].photoStatus = 'CAPTURED';
 reportEmployees[0].punches[1].photoStatus = 'DELETED';
 const reportDb = {
   kioskClock: {
+    async updateMany({ where, data }) {
+      const clock = clocks.find(({ organizationId }) => organizationId === where.organizationId);
+      if (!clock) return { count: 0 };
+      Object.assign(clock, data);
+      return { count: 1 };
+    },
     async findUnique({ where }) {
       return where.organizationId === 'org-report'
-        ? { id: 'clock-report', timeZone: 'America/New_York', organization: { name: 'Empresa & equipo' } }
+        ? { id: 'clock-report', timeZone: 'America/New_York', payrollWeekEnd: 3, organization: { name: 'Empresa & equipo' } }
         : null;
     },
   },
@@ -514,6 +520,35 @@ assert.deepEqual(report.summary, { collaborators: 3, punctualityPct: 75, expecte
 const nextReport = await prepareKioskWeekReport('org-report', '2026-03-09', reportDb, reportNow);
 assert.doesNotMatch(nextReport.html, /06:07|<th scope="col">Comida<\/th>/);
 assert.doesNotMatch(report.html, /punchKey|publicKey/);
+assert.deepEqual(await updateKioskPayrollCalendar('org-a', 3, reportDb), { payrollWeekEnd: 3 });
+assert.equal(clocks[1].payrollWeekEnd, undefined);
+assert.deepEqual(await updateKioskPayrollCalendar('org-a', null, reportDb), { payrollWeekEnd: null });
+await assert.rejects(updateKioskPayrollCalendar('org-a', 8, reportDb), { code: 'VALIDATION_ERROR' });
+await assert.rejects(updateKioskPayrollCalendar('other-org', 3, reportDb), { code: 'NOT_FOUND' });
+const payroll = { mode: 'payroll', date: '2026-03-04', format: 'csv' };
+const closed = await prepareKioskPeriodReport('org-report', payroll, reportDb, reportNow);
+assert.equal(closed.filename, 'mind24-checadas-2026-02-26-2026-03-04.csv');
+assert.match(closed.buffer.toString(), /"0003","Daniela comida","2026-03-02".*"510"/);
+assert.doesNotMatch(closed.buffer.toString(), /2026-03-05|data:image/);
+const ongoing = await prepareKioskPeriodReport('org-report', { ...payroll, date: '2026-03-05' }, reportDb, reportNow);
+assert.equal(ongoing.filename, 'mind24-checadas-2026-03-05-2026-03-10.csv');
+const overnightPeriod = { mode: 'range', from: '2026-03-08', to: '2026-03-08' };
+const overnight = await prepareKioskPeriodReport('org-report', { ...overnightPeriod, format: 'pdf', includePhotos: true }, reportDb, reportNow);
+assert.match(overnight.html, /Reporte de asistencia y puntualidad/);
+assert.match(overnight.html, /Salida · 06:09 \(\+1 día\)/);
+const nextDay = await prepareKioskPeriodReport('org-report',
+  { mode: 'range', from: '2026-03-09', to: '2026-03-09', format: 'csv' }, reportDb, reportNow);
+assert.doesNotMatch(nextDay.buffer.toString(), /06:07|06:09/);
+const formulaName = reportEmployees[0].fullName;
+reportEmployees[0].fullName = '=1+1, "Prueba"';
+const escapedCsv = await prepareKioskPeriodReport('org-report', { ...overnightPeriod, format: 'csv' }, reportDb, reportNow);
+assert.ok(escapedCsv.buffer.toString().includes('"\'=1+1, ""Prueba"""'));
+reportEmployees[0].fullName = formulaName;
+await assert.rejects(prepareKioskPeriodReport('other-org', payroll, reportDb, reportNow), { code: 'NOT_FOUND' });
+for (const [from, to] of [['2026-02-31', '2026-03-02'], ['2026-03-08', '2026-03-02'], ['2026-03-08', '2026-03-11']]) {
+  await assert.rejects(prepareKioskPeriodReport('org-report', { mode: 'range', from, to, format: 'csv' }, reportDb, reportNow), { code: 'VALIDATION_ERROR' });
+}
+console.log('Exportación por periodo: cierre miércoles, fechas exactas, CSV, PDF y evidencia nocturna OK (base simulada).');
 reportEmployees = [];
 const emptyReport = await prepareKioskWeekReport('org-report', '2026-03-02', reportDb, reportNow);
 assert.match(emptyReport.html, /No hay colaboradores para esta semana/);

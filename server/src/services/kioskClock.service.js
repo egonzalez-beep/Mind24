@@ -138,6 +138,7 @@ export async function getKioskClock(organizationId, db = prisma, now = new Date(
     select: {
       publicKey: true,
       timeZone: true,
+      payrollWeekEnd: true,
       employees: {
         orderBy: [{ fullName: 'asc' }, { code: 'asc' }],
         select: {
@@ -163,6 +164,15 @@ export async function getKioskClock(organizationId, db = prisma, now = new Date(
       };
     }),
   };
+}
+
+export async function updateKioskPayrollCalendar(organizationId, payrollWeekEnd, db = prisma) {
+  if (payrollWeekEnd !== null && (!Number.isInteger(payrollWeekEnd) || payrollWeekEnd < 1 || payrollWeekEnd > 7)) {
+    throw kioskError('VALIDATION_ERROR', 'Selecciona un día de cierre válido.');
+  }
+  const { count } = await db.kioskClock.updateMany({ where: { organizationId }, data: { payrollWeekEnd } });
+  if (!count) throw kioskError('NOT_FOUND', 'Activa primero el reloj checador.');
+  return { payrollWeekEnd };
 }
 
 export async function getKioskDailyAttendance(organizationId, requestedDay, db = prisma, now = new Date(), employeeId = null) {

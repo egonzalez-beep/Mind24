@@ -317,23 +317,31 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-key output{font:700 19px ui-monospace,monospace;letter-spacing:.09em;color:var(--kiosk-accent);}
 .kiosk-day-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin-bottom:10px;}
 .kiosk-day-tools{align-items:flex-end;}
-.kiosk-export-group{display:inline-flex;align-items:stretch;max-width:100%;border:1px solid var(--kiosk-line);border-radius:10px;background:#fff;}
-.kiosk-export-btn,.kiosk-export-photos{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;border:0;background:transparent;font:inherit;cursor:pointer;}
-.kiosk-export-btn{min-width:0;padding:5px 9px;border-radius:9px 0 0 9px;color:var(--kiosk-accent);}
-.kiosk-export-btn:hover:enabled{background:#f4ebfc;}
-.kiosk-export-photos{flex:none;width:38px;border-inline-start:1px solid var(--kiosk-line);border-radius:0 9px 9px 0;color:#964014;background:#fff7ed;}
+.kiosk-export-btn,.kiosk-export-photos{display:inline-grid;place-items:center;width:38px;min-height:36px;padding:0;border:1px solid var(--kiosk-line);border-radius:9px;color:var(--kiosk-accent);}
+.kiosk-export-photos{color:#964014;background:#fff7ed;}
 .kiosk-export-photos:hover:enabled{background:#ffedd5;}
 .kiosk-export-photos[aria-pressed="true"]{color:#1853a1;background:#eaf3ff;}
 .kiosk-export-photos[aria-pressed="true"]:hover:enabled{background:#dbeafe;}
 .kiosk-export-photos[aria-pressed="false"] .kiosk-export-camera-on,.kiosk-export-photos[aria-pressed="true"] .kiosk-export-camera-off{display:none;}
-.kiosk-export-group button:disabled{opacity:.55;cursor:default;}
-.kiosk-export-group button:focus-visible{outline:2px solid currentColor;outline-offset:-3px;}
+.kiosk-export-photos:disabled{opacity:.55;cursor:default;}
+.kiosk-export-photos:focus-visible{outline:2px solid currentColor;outline-offset:-3px;}
+.kiosk-export-dialog .kiosk-employee-body{display:grid;gap:12px;}
+.kiosk-export-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.kiosk-export-fields label{display:grid;gap:4px;font-size:12px;font-weight:700;min-width:0;}
+.kiosk-export-fields :is(input,select){min-width:0;width:100%;min-height:38px;padding:5px 7px;border:1px solid var(--kiosk-line);border-radius:8px;background:white;color:var(--kiosk-ink);font:inherit;}
+.kiosk-export-period{margin:0;padding:8px 10px;border-radius:8px;background:#f4ebfc;color:#59238c;font-size:12px;font-weight:700;}
+.kiosk-export-camera{display:flex;align-items:center;gap:7px;font-size:12px;}
+.kiosk-export-config{border-top:1px solid var(--kiosk-line);padding-top:10px;font-size:12px;}
+.kiosk-export-config summary{color:var(--kiosk-accent);cursor:pointer;font-weight:700;}
+.kiosk-export-config .kiosk-export-fields{margin-top:8px;align-items:end;}
+.kiosk-export-config-status{margin:5px 0 0;color:var(--kiosk-muted);}
+.kiosk-export-dialog [role="alert"]:empty,.kiosk-export-config-status:empty{display:none;}
+@media(max-width:400px){.kiosk-export-dialog .kiosk-export-fields{grid-template-columns:minmax(0,1fr);}}
 .kiosk-day-control{display:grid;gap:4px;}
 .kiosk-day-control-label{font-size:11px;font-weight:700;color:var(--kiosk-muted);}
 .kiosk-date-trigger{display:inline-flex;align-items:center;justify-content:space-between;gap:7px;min-width:133px;text-align:left;}
 .kiosk-date-trigger[aria-expanded="true"]{border-color:#b586db;background:var(--kiosk-lavender);}
-.kiosk-date-trigger .kiosk-icon,.kiosk-export-group .kiosk-icon{flex:none;width:16px;height:16px;}
-.kiosk-export-week{font-size:11px;font-weight:700;text-align:start;line-height:1.2;}
+.kiosk-date-trigger .kiosk-icon,.kiosk-export-btn .kiosk-icon,.kiosk-export-photos .kiosk-icon{flex:none;width:16px;height:16px;}
 .kiosk-ghost:disabled{opacity:.55;cursor:default;}
 .kiosk-date-picker{gap:7px;padding:10px;border-color:#e2d3ef;}
 .kiosk-date-picker .tc-noshow-date-day{min-height:31px;}
@@ -5726,15 +5734,9 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                 </button>
               </div>
               <button type="button" class="kiosk-ghost" onclick="kioskLoadDay()">Hoy</button>
-              <div class="kiosk-export-group" role="group" aria-label="Reporte semanal">
-                <button type="button" id="kiosk-week-download" class="kiosk-export-btn" aria-label="Descargar PDF semanal" aria-describedby="kiosk-week-range" title="Descargar PDF semanal" onclick="kioskDownloadWeek()" disabled>
-                  <svg class="kiosk-icon" aria-hidden="true"><use href="#kiosk-icon-download"/></svg><span class="kiosk-export-week" id="kiosk-week-range"></span>
-                </button>
-                <button type="button" id="kiosk-week-photos" class="kiosk-export-photos" aria-label="Incluir fotos en el PDF semanal" title="Incluir fotos en el PDF semanal" aria-pressed="false" onclick="this.setAttribute('aria-pressed',this.getAttribute('aria-pressed')!=='true')" disabled>
-                  <svg class="kiosk-icon kiosk-export-camera-off" aria-hidden="true"><use href="#kiosk-icon-camera-off"/></svg>
-                  <svg class="kiosk-icon kiosk-export-camera-on" aria-hidden="true"><use href="#kiosk-icon-camera"/></svg>
-                </button>
-              </div>
+              <button type="button" id="kiosk-export-open" class="kiosk-ghost kiosk-export-btn" aria-label="Exportar asistencia" aria-haspopup="dialog" title="Exportar asistencia" onclick="kioskOpenExport()" disabled>
+                <svg class="kiosk-icon" aria-hidden="true"><use href="#kiosk-icon-download"/></svg>
+              </button>
             </div>
           </div>
           <div id="kiosk-day-date-picker" class="rec-cand-ms-menu rec-cand-form-picker kiosk-date-picker" popover="auto" role="dialog" aria-label="Fecha de asistencia" onbeforetoggle="kioskCalendarState(event)" onclick="kioskCalendarClick(event)" onkeydown="kioskCalendarKey(event)">
@@ -5748,7 +5750,61 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
             </div>
             <div class="tc-noshow-date-grid" id="kiosk-calendar-grid"></div>
           </div>
-          <p id="kiosk-week-error" class="kiosk-message" role="alert"></p>
+          <dialog id="kiosk-export-dialog" class="kiosk-employee-dialog kiosk-export-dialog" aria-labelledby="kiosk-export-title" onclose="kioskExportRequest?.abort()">
+            <form onsubmit="kioskDownloadAttendance(event)">
+              <header class="kiosk-employee-head">
+                <h3 id="kiosk-export-title">Exportar asistencia</h3>
+                <button type="button" class="kiosk-ghost" aria-label="Cerrar" onclick="this.closest('dialog').close()">✕</button>
+              </header>
+              <div class="kiosk-employee-body">
+                <div class="kiosk-export-fields">
+                  <label>Periodo
+                    <select name="period" onchange="kioskSyncExport()">
+                      <option value="week">Semana consultada</option>
+                      <option value="month">Mes consultado</option>
+                      <option value="payroll">Periodo de nómina</option>
+                      <option value="range">Rango de fechas</option>
+                    </select>
+                  </label>
+                  <label>Formato
+                    <select name="format" onchange="kioskSyncExport()"><option value="csv">CSV</option><option value="pdf">PDF</option></select>
+                  </label>
+                </div>
+                <div class="kiosk-export-fields hidden" id="kiosk-export-dates">
+                  <label>Desde <input type="date" name="from" min="1900-01-01" onchange="kioskSyncExport()"></label>
+                  <label>Hasta <input type="date" name="to" min="1900-01-01" onchange="kioskSyncExport()"></label>
+                </div>
+                <p class="kiosk-export-period" id="kiosk-export-period" aria-live="polite"></p>
+                <div class="kiosk-export-camera hidden" id="kiosk-export-camera">
+                  <button type="button" id="kiosk-export-photos" class="kiosk-export-photos" aria-label="Incluir fotos" aria-pressed="false" onclick="this.setAttribute('aria-pressed',this.getAttribute('aria-pressed')!=='true')">
+                    <svg class="kiosk-icon kiosk-export-camera-off" aria-hidden="true"><use href="#kiosk-icon-camera-off"/></svg>
+                    <svg class="kiosk-icon kiosk-export-camera-on" aria-hidden="true"><use href="#kiosk-icon-camera"/></svg>
+                  </button>
+                  <span aria-hidden="true">Incluir fotos</span>
+                </div>
+                <details class="kiosk-export-config" id="kiosk-export-config">
+                  <summary>Configurar corte de nómina</summary>
+                  <div class="kiosk-export-fields">
+                    <label>Día de cierre semanal
+                      <select name="closeDay" onchange="kioskSyncExport()">
+                        <option value="">Sin configurar</option>
+                        <option value="1">Lunes</option><option value="2">Martes</option><option value="3">Miércoles</option>
+                        <option value="4">Jueves</option><option value="5">Viernes</option>
+                        <option value="6">Sábado</option><option value="7">Domingo</option>
+                      </select>
+                    </label>
+                    <button type="button" class="kiosk-ghost" id="kiosk-export-save" onclick="kioskSavePayrollCalendar()">Guardar corte</button>
+                  </div>
+                  <p class="kiosk-export-config-status" id="kiosk-export-config-status" role="status"></p>
+                </details>
+                <p id="kiosk-export-error" class="kiosk-message" role="alert"></p>
+              </div>
+              <footer class="kiosk-employee-footer">
+                <button type="button" class="kiosk-ghost" onclick="this.closest('dialog').close()">Cancelar</button>
+                <button type="submit" class="kiosk-primary" id="kiosk-export-download">Descargar CSV</button>
+              </footer>
+            </form>
+          </dialog>
           <p id="kiosk-day-message" class="kiosk-day-message" role="status"></p>
           <div id="kiosk-day-totals" class="kiosk-day-totals"></div>
           <div id="kiosk-day-table" class="kiosk-day-table hidden">
@@ -7821,19 +7877,8 @@ let kioskAdjustmentState=null;
 let kioskAdjustmentSaving=false;
 let kioskCalendarMonth='';
 let kioskExportRequest=null;
-
-function kioskWeekRangeLabel(week){
-  if(!week) return '';
-  const end=tcMetricsAddDaysYmd(week,6);
-  const crossesYear=week.slice(0,4)!==end.slice(0,4);
-  const format=new Intl.DateTimeFormat('es-MX',{
-    timeZone:'UTC',day:'numeric',month:'long',...(crossesYear&&{year:'numeric'}),
-  });
-  const startLabel=week.slice(0,7)===end.slice(0,7)
-    ? Number(week.slice(-2))
-    : format.format(new Date(week+'T12:00:00Z'));
-  return startLabel+' a '+format.format(new Date(end+'T12:00:00Z'));
-}
+let kioskPayrollWeekEnd=null;
+let kioskPayrollSaving=false;
 
 function kioskSyncDayControls(){
   const date=document.getElementById('kiosk-day-date').value;
@@ -7842,12 +7887,8 @@ function kioskSyncDayControls(){
   document.getElementById('kiosk-day-date-value').textContent=date
     ? new Intl.DateTimeFormat('es-MX',{timeZone:'UTC',dateStyle:'medium'}).format(new Date(date+'T12:00:00Z'))
     : 'Elegir fecha';
-  const week=date?tcMetricsWeekStartYmd(date):'';
-  document.getElementById('kiosk-week-range').textContent=kioskWeekRangeLabel(week);
-  const button=document.getElementById('kiosk-week-download');
-  button.disabled=!week||Boolean(kioskExportRequest)||document.getElementById('kiosk-day').getAttribute('aria-busy')==='true';
-  document.getElementById('kiosk-week-photos').disabled=button.disabled;
-  button.setAttribute('aria-busy',String(Boolean(kioskExportRequest)));
+  const button=document.getElementById('kiosk-export-open');
+  button.disabled=!date||Boolean(kioskExportRequest)||document.getElementById('kiosk-day').getAttribute('aria-busy')==='true';
 }
 
 function kioskCalendarState(event){
@@ -7944,41 +7985,145 @@ function kioskCalendarKey(event){
   next.focus({preventScroll:true});
 }
 
-async function kioskDownloadWeek(){
+function kioskExportPeriod(form){
+  const date=document.getElementById('kiosk-day-date').value;
+  const mode=form.elements.period.value;
+  if(mode==='range') return {mode,from:form.elements.from.value,to:form.elements.to.value};
+  if(mode==='month'){
+    const from=date.slice(0,7)+'-01';
+    const nextMonth=new Date(from+'T12:00:00Z');
+    nextMonth.setUTCMonth(nextMonth.getUTCMonth()+1);
+    const end=tcMetricsAddDaysYmd(nextMonth.toISOString().slice(0,10),-1);
+    return {mode:'range',from,to:end<kioskDayToday?end:kioskDayToday};
+  }
+  if(mode==='payroll'&&!kioskPayrollWeekEnd) return null;
+  const weekday=new Date(date+'T12:00:00Z').getUTCDay()||7;
+  const closeDay=mode==='payroll'?kioskPayrollWeekEnd:7;
+  const end=tcMetricsAddDaysYmd(date,(closeDay-weekday+7)%7);
+  return {mode,date,from:tcMetricsAddDaysYmd(end,-6),to:end<kioskDayToday?end:kioskDayToday};
+}
+
+function kioskOpenExport(){
   const date=document.getElementById('kiosk-day-date').value;
   if(!date||kioskExportRequest) return;
   kioskCloseCalendar(false);
-  const week=tcMetricsWeekStartYmd(date);
-  const errorBox=document.getElementById('kiosk-week-error');
+  const dialog=document.getElementById('kiosk-export-dialog');
+  const form=dialog.querySelector('form');
+  form.reset();
+  form.elements.period.value=kioskPayrollWeekEnd?'payroll':'week';
+  form.elements.from.value=tcMetricsWeekStartYmd(date);
+  form.elements.to.value=date;
+  form.elements.from.max=kioskDayToday;
+  form.elements.to.max=kioskDayToday;
+  form.elements.closeDay.value=kioskPayrollWeekEnd??'';
+  document.getElementById('kiosk-export-photos').setAttribute('aria-pressed','false');
+  document.getElementById('kiosk-export-config').open=false;
+  document.getElementById('kiosk-export-error').textContent='';
+  document.getElementById('kiosk-export-config-status').textContent='';
+  kioskSyncExport();
+  dialog.showModal();
+}
+
+function kioskSyncExport(){
+  const form=document.querySelector('#kiosk-export-dialog form');
+  const range=form.elements.period.value==='range';
+  document.getElementById('kiosk-export-dates').classList.toggle('hidden',!range);
+  const busy=Boolean(kioskExportRequest)||kioskPayrollSaving;
+  form.elements.from.disabled=!range||busy;
+  form.elements.to.disabled=!range||busy;
+  form.elements.period.disabled=busy;
+  form.elements.format.disabled=busy;
+  form.elements.closeDay.disabled=busy;
+  document.getElementById('kiosk-export-save').disabled=busy||form.elements.closeDay.value===String(kioskPayrollWeekEnd??'');
+  const pdf=form.elements.format.value==='pdf';
+  document.getElementById('kiosk-export-camera').classList.toggle('hidden',!pdf);
+  document.getElementById('kiosk-export-photos').disabled=busy;
+  const period=kioskExportPeriod(form);
+  const caption=document.getElementById('kiosk-export-period');
+  const valid=period?.from&&period.to&&period.from<=period.to&&period.to<=kioskDayToday;
+  if(!period){
+    caption.textContent='Configura el día de cierre semanal.';
+    document.getElementById('kiosk-export-config').open=true;
+  }else if(valid){
+    const format=new Intl.DateTimeFormat('es-MX',{dateStyle:'long',timeZone:'UTC'});
+    const from=new Date(period.from+'T12:00:00Z');
+    const to=new Date(period.to+'T12:00:00Z');
+    caption.textContent=period.from===period.to?format.format(from):format.formatRange(from,to);
+  }else{
+    caption.textContent='Selecciona un rango válido hasta hoy.';
+  }
+  const download=document.getElementById('kiosk-export-download');
+  download.disabled=busy||!valid;
+  download.textContent=kioskExportRequest?'Descargando…':pdf?'Descargar PDF':'Descargar CSV';
+}
+
+async function kioskSavePayrollCalendar(){
+  const dialog=document.getElementById('kiosk-export-dialog');
+  const select=dialog.querySelector('form').elements.closeDay;
+  if(kioskPayrollSaving||kioskExportRequest) return;
+  const view=kioskViewVersion;
+  const status=document.getElementById('kiosk-export-config-status');
+  kioskPayrollSaving=true;
+  status.textContent='Guardando…';
+  kioskSyncExport();
+  try{
+    const result=await apiJson(kioskApi+'/payroll-calendar',{
+      method:'PATCH',body:JSON.stringify({payrollWeekEnd:select.value?Number(select.value):null}),
+    });
+    if(view!==kioskViewVersion) return;
+    kioskPayrollWeekEnd=result.payrollWeekEnd;
+    select.value=kioskPayrollWeekEnd??'';
+    status.textContent=kioskPayrollWeekEnd?'Corte guardado.':'Configuración eliminada.';
+    if(kioskPayrollWeekEnd) dialog.querySelector('form').elements.period.value='payroll';
+  }catch(error){
+    if(view===kioskViewVersion) status.textContent=error.message||'No se pudo guardar el corte.';
+  }finally{
+    kioskPayrollSaving=false;
+    if(dialog.open) kioskSyncExport();
+  }
+}
+
+async function kioskDownloadAttendance(event){
+  event.preventDefault();
+  const form=event.currentTarget;
+  if(document.getElementById('kiosk-export-download').disabled) return;
+  const {mode,date,from,to}=kioskExportPeriod(form);
+  const format=form.elements.format.value;
+  const query=new URLSearchParams(mode==='range'?{mode,from,to,format}:{mode,date,format});
+  if(format==='pdf'&&document.getElementById('kiosk-export-photos').getAttribute('aria-pressed')==='true') query.set('includePhotos','1');
+  const errorBox=document.getElementById('kiosk-export-error');
   const controller=new AbortController();
   kioskExportRequest=controller;
   errorBox.textContent='';
   kioskSyncDayControls();
+  kioskSyncExport();
   try{
-    const query=new URLSearchParams({week});
-    if(document.getElementById('kiosk-week-photos').getAttribute('aria-pressed')==='true') query.set('includePhotos','1');
-    const res=await fetch(kioskApi+'/weekly/export?'+query,{credentials:'include',signal:controller.signal});
+    const res=await fetch(kioskApi+'/attendance/export?'+query,{credentials:'include',signal:controller.signal});
     if(!res.ok){
       const body=await res.json().catch(()=>null);
-      throw new Error(body?.message||'No se pudo descargar el registro semanal.');
+      throw new Error(body?.message||'No se pudo descargar la asistencia.');
     }
     const bytes=new Uint8Array(await res.arrayBuffer());
     if(controller.signal.aborted) return;
-    if(!tcSchedExportLooksLikePdf(bytes)) throw new Error('La respuesta no es un PDF válido.');
-    const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+    const type=format==='pdf'?'application/pdf':'text/csv';
+    if(format==='pdf'&&!tcSchedExportLooksLikePdf(bytes)) throw new Error('La respuesta no es un PDF válido.');
+    if(format==='csv'&&!res.headers.get('Content-Type')?.startsWith(type)) throw new Error('La respuesta no es un CSV válido.');
+    const url=URL.createObjectURL(new Blob([bytes],{type}));
     const link=document.createElement('a');
     link.href=url;
-    link.download='mind24-checadas-'+week+'.pdf';
+    const filename=res.headers.get('Content-Disposition')?.match(/mind24-checadas-\d{4}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}\.(?:csv|pdf)/)?.[0];
+    link.download=filename||'mind24-checadas-'+from+'-'+to+'.'+format;
     document.body.append(link);
     link.click();
     link.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }catch(error){
-    if(!controller.signal.aborted) errorBox.textContent=error.message||'No se pudo descargar el registro semanal.';
+    if(!controller.signal.aborted) errorBox.textContent=error.message||'No se pudo descargar la asistencia.';
   }finally{
     if(kioskExportRequest===controller){
       kioskExportRequest=null;
       kioskSyncDayControls();
+      if(form.closest('dialog').open) kioskSyncExport();
     }
   }
 }
@@ -8021,6 +8166,7 @@ function kioskHideKey(){
 
 function kioskOnLeave(){
   document.getElementById('kiosk-photo-dialog').close();
+  document.getElementById('kiosk-export-dialog').close();
   kioskRefreshVersion++;
   kioskViewVersion++;
   kioskDayVersion++;
@@ -8041,10 +8187,9 @@ function kioskOnShow(){
   document.getElementById('kiosk-setup').classList.add('hidden');
   document.getElementById('kiosk-copy-status').textContent='';
   document.getElementById('kiosk-day-date').value='';
-  document.getElementById('kiosk-week-photos').setAttribute('aria-pressed','false');
   document.getElementById('kiosk-day').removeAttribute('aria-busy');
-  document.getElementById('kiosk-week-error').textContent='';
   kioskDayToday='';
+  kioskPayrollWeekEnd=null;
   kioskSyncDayControls();
   kioskRefresh();
 }
@@ -8081,6 +8226,7 @@ function kioskRender(clock){
   document.getElementById('kiosk-setup').classList.toggle('hidden',Boolean(clock));
   document.getElementById('kiosk-admin-content').classList.toggle('hidden',!clock);
   if(!clock) return;
+  kioskPayrollWeekEnd=clock.payrollWeekEnd??null;
   const url=new URL('/reloj-checador',location.origin);
   url.hash=clock.publicKey;
   document.getElementById('kiosk-link').value=url.href;
@@ -8727,7 +8873,6 @@ async function kioskLoadDay(date=''){
   const field=document.getElementById('kiosk-day-date');
   const rows=document.getElementById('kiosk-day-people');
   section.setAttribute('aria-busy','true');
-  document.getElementById('kiosk-week-error').textContent='';
   kioskSyncDayControls();
   message.textContent='Cargando checadas…';
   totals.replaceChildren();

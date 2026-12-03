@@ -14,8 +14,9 @@ import {
   recordKioskPunch,
   updateKioskEmployee,
   updateKioskEmployeeSchedule,
+  updateKioskPayrollCalendar,
 } from '../services/kioskClock.service.js';
-import { exportKioskWeekPdf } from '../services/kioskClockReport.service.js';
+import { exportKioskPeriodReport, exportKioskWeekPdf } from '../services/kioskClockReport.service.js';
 import { deleteKioskPunchPhoto, getKioskPunchPhoto, KIOSK_PUNCH_PHOTO_MAX_BYTES } from '../services/kioskPunchPhoto.service.js';
 import { saveKioskAttendanceAdjustment } from '../services/kioskAttendanceAdjustment.service.js';
 import { KIOSK_INCIDENTS, KIOSK_PUNCH_TYPES } from '../utils/kioskAttendance.util.js';
@@ -66,6 +67,16 @@ const punchTime = {
   time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
   nextDay: z.boolean(),
 };
+const exportOptions = z.object({
+  format: z.enum(['csv', 'pdf']),
+  includePhotos: z.enum(['0', '1']).optional(),
+});
+const civilDate = z.string().length(10);
+const exportPeriod = z.discriminatedUnion('mode', [
+  exportOptions.extend({ mode: z.literal('week'), date: civilDate }).strict(),
+  exportOptions.extend({ mode: z.literal('payroll'), date: civilDate }).strict(),
+  exportOptions.extend({ mode: z.literal('range'), from: civilDate, to: civilDate }).strict(),
+]);
 const adjustment = z.discriminatedUnion('action', [
   adjustmentBase.extend({ action: z.literal('JUSTIFY'), incident: z.enum(KIOSK_INCIDENTS) }).strict(),
   adjustmentBase.extend({
@@ -170,6 +181,29 @@ kioskClockOrgRoutes.get('/weekly/export', async (req, res, next) => {
     }).parse(req.query);
     const { buffer, filename } = await exportKioskWeekPdf(req.kioskOrganizationId, week, { includePhotos: includePhotos === '1' });
     res.type('pdf').attachment(filename).send(buffer);
+  } catch (error) {
+    next(error);
+  }
+});
+
+kioskClockOrgRoutes.get('/attendance/export', async (req, res, next) => {
+  try {
+    const period = exportPeriod.parse(req.query);
+    const { buffer, filename } = await exportKioskPeriodReport(req.kioskOrganizationId, {
+      ...period,
+      includePhotos: period.includePhotos === '1',
+    });
+    res.attachment(filename).type(period.format === 'csv' ? 'text/csv; charset=utf-8' : 'pdf').send(buffer);
+  } catch (error) {
+    next(error);
+  }
+});
+
+kioskClockOrgRoutes.patch('/payroll-calendar', async (req, res, next) => {
+  try {
+    const { payrollWeekEnd } = z.object({ payrollWeekEnd: z.number().int().min(1).max(7).nullable() })
+      .strict().parse(req.body);
+    res.json(await updateKioskPayrollCalendar(req.kioskOrganizationId, payrollWeekEnd));
   } catch (error) {
     next(error);
   }

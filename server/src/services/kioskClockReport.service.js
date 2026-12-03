@@ -126,6 +126,9 @@ function buildReportDay(window, attendance, otherPunches, justified, context) {
   }) : null;
   return {
     dateKey, weekday, status, expected, coverage,
+    workedMinutes: workedMs == null ? null : Math.floor(workedMs / 60_000),
+    isOpen: Boolean(isOpen),
+    lateMinutes: attendance.lateMinutes,
     ...(includePhotos && { photos }),
     onTime: attendance.flags.includes('ON_TIME'),
     late: attendance.flags.includes('LATE'),
@@ -190,31 +193,57 @@ function reportPerson(employee, windows, context) {
   };
 }
 
-export async function prepareKioskWeekReport(organizationId, week, db = prisma, now = new Date(), { includePhotos = false } = {}) {
-  const anchor = new Date(`${week}T00:00:00.000Z`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(week) || week < '1900-01-01' ||
-      !Number.isFinite(anchor.getTime()) || anchor.toISOString().slice(0, 10) !== week) {
-    throw Object.assign(new Error('Selecciona una semana válida.'), { code: 'VALIDATION_ERROR' });
+function invalidPeriod(message) {
+  return Object.assign(new Error(message), { code: 'VALIDATION_ERROR' });
+}
+
+function validCivilDate(date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < '1900-01-01') return false;
+  const midnight = new Date(date);
+  return Number.isFinite(+midnight) && midnight.toISOString().slice(0, 10) === date;
+}
+
+function resolveReportPeriod(period, clock, now) {
+  const today = localDateKey(now, clock.timeZone);
+  if (period.mode === 'range') {
+    const { from, to } = period;
+    if (!validCivilDate(from) || !validCivilDate(to) || from > to || to > today) {
+      throw invalidPeriod('Elige un rango válido hasta hoy.');
+    }
+    if (+new Date(to) - +new Date(from) >= 366 * 86_400_000) {
+      throw invalidPeriod('Elige un periodo de hasta 366 días.');
+    }
+    return { from, to };
   }
+  if (!validCivilDate(period.date)) throw invalidPeriod('Selecciona una fecha válida.');
+  if (period.mode === 'payroll') {
+    if (clock.payrollWeekEnd == null) throw invalidPeriod('Configura primero el día de cierre de nómina.');
+    if (period.date > today) throw invalidPeriod('Selecciona una fecha hasta hoy.');
+    const weekday = new Date(period.date).getUTCDay() || 7;
+    const close = addDaysToDateKey(period.date, (clock.payrollWeekEnd - weekday + 7) % 7);
+    return { from: addDaysToDateKey(close, -6), to: close < today ? close : today };
+  }
+  const { weekStart, weekEnd, future } = resolvePunctualityWeek(period.date, clock.timeZone, now);
+  if (future) throw invalidPeriod('No puedes descargar una semana futura.');
+  return { from: weekStart, to: weekEnd < today ? weekEnd : today, week: true };
+}
+
+async function reportModel(organizationId, period, db, now, includePhotos) {
   const clock = await db.kioskClock.findUnique({
     where: { organizationId },
-    select: { id: true, timeZone: true, organization: { select: { name: true } } },
+    select: { id: true, timeZone: true, payrollWeekEnd: true, organization: { select: { name: true } } },
   });
   if (!clock) {
     throw Object.assign(new Error('Activa primero el reloj checador.'), { code: 'NOT_FOUND' });
   }
   const { timeZone } = clock;
-  const { weekStart, weekEnd, future } = resolvePunctualityWeek(week, timeZone, now);
-  if (future) {
-    throw Object.assign(new Error('No puedes descargar una semana futura.'), { code: 'VALIDATION_ERROR' });
-  }
-  const today = localDateKey(now, timeZone);
-  const lastDay = today < weekEnd ? today : weekEnd;
-  const boundaries = Array.from({ length: 10 }, (_, index) => {
-    const dateKey = addDaysToDateKey(weekStart, index - 1);
+  const { from, to, week } = resolveReportPeriod(period, clock, now);
+  const dayCount = (+new Date(to) - +new Date(from)) / 86_400_000 + 1;
+  const boundaries = Array.from({ length: dayCount + 3 }, (_, index) => {
+    const dateKey = addDaysToDateKey(from, index - 1);
     return { dateKey, start: localMidnightUtc(dateKey, timeZone) };
   });
-  const windows = boundaries.slice(0, -2).filter(({ dateKey }) => dateKey <= lastDay)
+  const windows = boundaries.slice(0, -2)
     .map((day, i) => ({ ...day, end: boundaries[i + 1].start, followingEnd: boundaries[i + 2].start }));
   const { dateKey: lastDate, end, followingEnd } = windows.at(-1);
   const employees = await db.kioskEmployee.findMany({
@@ -231,7 +260,7 @@ export async function prepareKioskWeekReport(organizationId, week, db = prisma, 
           : kioskAttendancePunchFields,
       },
       attendanceAdjustments: {
-        where: { action: 'JUSTIFY', date: { gte: new Date(weekStart), lte: new Date(lastDate) }, createdAt: { lte: now } },
+        where: { action: 'JUSTIFY', date: { gte: new Date(from), lte: new Date(lastDate) }, createdAt: { lte: now } },
         select: { date: true, incident: true },
       },
     },
@@ -241,16 +270,64 @@ export async function prepareKioskWeekReport(organizationId, week, db = prisma, 
   });
   const context = { timeZone, punchTime, now, includePhotos, atMinute: kioskMinuteLookup(timeZone) };
   const people = employees.map((employee) => reportPerson(employee, windows, context)).filter(Boolean);
-  const model = {
+  const dateFormat = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeZone: 'UTC' });
+  const rangeLabel = from === to ? dateFormat.format(new Date(from)) : dateFormat.formatRange(new Date(from), new Date(to));
+  return {
+    from, to, rangeLabel,
     organizationName: clock.organization.name,
-    weekLabel: formatPunctualityWeekLabel(weekStart, timeZone),
+    weekLabel: week ? formatPunctualityWeekLabel(from, timeZone) : rangeLabel,
     generatedAtLabel: formatReportGeneratedAt(now, timeZone),
     summary: summarizePunctualityReports(people),
     summaryNote: 'La cobertura mide cuánto del horario previsto respaldan las checadas. El tiempo trabajado descuenta la comida registrada. Los indicadores reflejan las checadas, incluidas las incidencias justificadas.',
     showMealColumn: people.some(({ days }) => days.some(({ cells }) => cells.meal.length > 0)),
     people,
   };
-  return { ...model, html: buildWeeklyPunctualityReportDocument(model), filename: `mind24-checadas-${weekStart}.pdf` };
+}
+
+export async function prepareKioskWeekReport(organizationId, week, db = prisma, now = new Date(), { includePhotos = false } = {}) {
+  const model = await reportModel(organizationId, { mode: 'week', date: week }, db, now, includePhotos);
+  return { ...model, html: buildWeeklyPunctualityReportDocument(model), filename: `mind24-checadas-${model.from}.pdf` };
+}
+
+function csvCell(value) {
+  const raw = Array.isArray(value) ? value.join(' | ') : String(value ?? '');
+  const text = /^[\s\uFEFF]*[=+\-@]|^[\t\r\n]/.test(raw) ? "'" + raw : raw;
+  return '"' + text.replaceAll('"', '""') + '"';
+}
+
+export async function prepareKioskPeriodReport(organizationId, period, db = prisma, now = new Date()) {
+  const { format, includePhotos = false } = period;
+  const model = await reportModel(organizationId, period, db, now, format === 'pdf' && includePhotos);
+  const filename = `mind24-checadas-${model.from}-${model.to}.${format}`;
+  if (format === 'pdf') {
+    const html = buildWeeklyPunctualityReportDocument({
+      ...model,
+      title: 'Reporte de asistencia y puntualidad',
+      weekLabel: model.rangeLabel,
+      emptyLabel: 'No hay colaboradores para este periodo.',
+    });
+    return { filename, html };
+  }
+  const rows = [[
+    'Número de empleado', 'Colaborador', 'Fecha de jornada', 'Zona horaria', 'Turno previsto',
+    'Entradas', 'Salidas', 'Comida', 'Minutos trabajados', 'Tiempo parcial', 'Minutos de retardo', 'Estado',
+  ]];
+  for (const person of model.people) {
+    for (const day of person.days) {
+      rows.push([
+        person.code, person.fullName, day.dateKey, person.timeZone, day.expected,
+        day.cells.entry === '—' ? '' : day.cells.entry, day.cells.exit === '—' ? '' : day.cells.exit,
+        day.cells.meal, day.workedMinutes, day.isOpen ? 'Sí' : '', day.lateMinutes, day.cells.status,
+      ]);
+    }
+  }
+  const buffer = Buffer.from('\uFEFF' + rows.map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n');
+  return { filename, buffer };
+}
+
+export async function exportKioskPeriodReport(organizationId, period) {
+  const { filename, buffer, html } = await prepareKioskPeriodReport(organizationId, period);
+  return { filename, buffer: buffer ?? await renderHtmlToPdfBuffer(html, weeklyPunctualityPdfOptions()) };
 }
 
 export async function exportKioskWeekPdf(organizationId, week, options) {

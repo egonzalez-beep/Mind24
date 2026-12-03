@@ -184,11 +184,12 @@ export function weeklyPunctualityPdfOptions() {
 }
 
 export function buildWeeklyPunctualityReportDocument(model) {
-  const mast = `<header class="mast"><p class="org">${escapeReportHtml(model.organizationName)}</p><h1>Reporte semanal de horarios y puntualidad</h1><p class="meta">${escapeReportHtml(model.weekLabel)} · Generado ${escapeReportHtml(model.generatedAtLabel)}</p></header>${summaryHtml(model.summary)}`;
+  const title = escapeReportHtml(model.title || 'Reporte semanal de horarios y puntualidad');
+  const mast = `<header class="mast"><p class="org">${escapeReportHtml(model.organizationName)}</p><h1>${title}</h1><p class="meta">${escapeReportHtml(model.weekLabel)} · Generado ${escapeReportHtml(model.generatedAtLabel)}</p></header>${summaryHtml(model.summary)}`;
   const summaryNote = model.summaryNote ? `<p class="note summary-note">${escapeReportHtml(model.summaryNote)}</p>` : '';
   const people = (model.people || []).map((person) => personHtml(person, model.showMealColumn)).join('') ||
     `<p class="note">${escapeReportHtml(model.emptyLabel || 'No hay colaboradores para esta semana.')}</p>`;
-  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Reporte semanal de horarios y puntualidad</title><style>
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${title}</title><style>
     @page{size:A4 landscape;}
     *{box-sizing:border-box;}
     html,body{margin:0;padding:0;background:#fff;color:#0f172a;font-family:"Segoe UI",Arial,sans-serif;font-size:11px;line-height:1.35;}
