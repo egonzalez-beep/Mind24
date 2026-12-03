@@ -317,15 +317,23 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-key output{font:700 19px ui-monospace,monospace;letter-spacing:.09em;color:var(--kiosk-accent);}
 .kiosk-day-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin-bottom:10px;}
 .kiosk-day-tools{align-items:flex-end;}
-.kiosk-export-photos{display:inline-flex;align-items:center;align-self:center;gap:6px;color:var(--kiosk-muted);font-size:12px;cursor:pointer;}
-.kiosk-export-photos input{accent-color:var(--kiosk-accent);}
+.kiosk-export-group{display:inline-flex;align-items:stretch;max-width:100%;border:1px solid var(--kiosk-line);border-radius:10px;background:#fff;}
+.kiosk-export-btn,.kiosk-export-photos{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;border:0;background:transparent;font:inherit;cursor:pointer;}
+.kiosk-export-btn{min-width:0;padding:5px 9px;border-radius:9px 0 0 9px;color:var(--kiosk-accent);}
+.kiosk-export-btn:hover:enabled{background:#f4ebfc;}
+.kiosk-export-photos{flex:none;width:38px;border-inline-start:1px solid var(--kiosk-line);border-radius:0 9px 9px 0;color:#964014;background:#fff7ed;}
+.kiosk-export-photos:hover:enabled{background:#ffedd5;}
+.kiosk-export-photos[aria-pressed="true"]{color:#1853a1;background:#eaf3ff;}
+.kiosk-export-photos[aria-pressed="true"]:hover:enabled{background:#dbeafe;}
+.kiosk-export-photos[aria-pressed="false"] .kiosk-export-camera-on,.kiosk-export-photos[aria-pressed="true"] .kiosk-export-camera-off{display:none;}
+.kiosk-export-group button:disabled{opacity:.55;cursor:default;}
+.kiosk-export-group button:focus-visible{outline:2px solid currentColor;outline-offset:-3px;}
 .kiosk-day-control{display:grid;gap:4px;}
 .kiosk-day-control-label{font-size:11px;font-weight:700;color:var(--kiosk-muted);}
 .kiosk-date-trigger{display:inline-flex;align-items:center;justify-content:space-between;gap:7px;min-width:133px;text-align:left;}
 .kiosk-date-trigger[aria-expanded="true"]{border-color:#b586db;background:var(--kiosk-lavender);}
-.kiosk-date-trigger .kiosk-icon,.kiosk-export-btn .kiosk-icon{width:15px;height:15px;}
-.kiosk-export-btn{min-height:34px;white-space:nowrap;}
-.kiosk-export-week{font-size:10px;font-variant-numeric:tabular-nums;font-weight:600;color:#fff;}
+.kiosk-date-trigger .kiosk-icon,.kiosk-export-group .kiosk-icon{flex:none;width:16px;height:16px;}
+.kiosk-export-week{font-size:11px;font-weight:700;text-align:start;line-height:1.2;}
 .kiosk-ghost:disabled{opacity:.55;cursor:default;}
 .kiosk-date-picker{gap:7px;padding:10px;border-color:#e2d3ef;}
 .kiosk-date-picker .tc-noshow-date-day{min-height:31px;}
@@ -5718,10 +5726,15 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                 </button>
               </div>
               <button type="button" class="kiosk-ghost" onclick="kioskLoadDay()">Hoy</button>
-              <label class="kiosk-export-photos"><input type="checkbox" id="kiosk-week-photos" disabled>Incluir fotos</label>
-              <button type="button" id="kiosk-week-download" class="kiosk-primary kiosk-export-btn" onclick="kioskDownloadWeek()" disabled>
-                <svg class="kiosk-icon" aria-hidden="true"><use href="#kiosk-icon-download"/></svg><span>Descargar semana</span><span class="kiosk-export-week" id="kiosk-week-range"></span>
-              </button>
+              <div class="kiosk-export-group" role="group" aria-label="Reporte semanal">
+                <button type="button" id="kiosk-week-download" class="kiosk-export-btn" aria-label="Descargar PDF semanal" aria-describedby="kiosk-week-range" title="Descargar PDF semanal" onclick="kioskDownloadWeek()" disabled>
+                  <svg class="kiosk-icon" aria-hidden="true"><use href="#kiosk-icon-download"/></svg><span class="kiosk-export-week" id="kiosk-week-range"></span>
+                </button>
+                <button type="button" id="kiosk-week-photos" class="kiosk-export-photos" aria-label="Incluir fotos en el PDF semanal" title="Incluir fotos en el PDF semanal" aria-pressed="false" onclick="this.setAttribute('aria-pressed',this.getAttribute('aria-pressed')!=='true')" disabled>
+                  <svg class="kiosk-icon kiosk-export-camera-off" aria-hidden="true"><use href="#kiosk-icon-camera-off"/></svg>
+                  <svg class="kiosk-icon kiosk-export-camera-on" aria-hidden="true"><use href="#kiosk-icon-camera"/></svg>
+                </button>
+              </div>
             </div>
           </div>
           <div id="kiosk-day-date-picker" class="rec-cand-ms-menu rec-cand-form-picker kiosk-date-picker" popover="auto" role="dialog" aria-label="Fecha de asistencia" onbeforetoggle="kioskCalendarState(event)" onclick="kioskCalendarClick(event)" onkeydown="kioskCalendarKey(event)">
@@ -7809,6 +7822,19 @@ let kioskAdjustmentSaving=false;
 let kioskCalendarMonth='';
 let kioskExportRequest=null;
 
+function kioskWeekRangeLabel(week){
+  if(!week) return '';
+  const end=tcMetricsAddDaysYmd(week,6);
+  const crossesYear=week.slice(0,4)!==end.slice(0,4);
+  const format=new Intl.DateTimeFormat('es-MX',{
+    timeZone:'UTC',day:'numeric',month:'long',...(crossesYear&&{year:'numeric'}),
+  });
+  const startLabel=week.slice(0,7)===end.slice(0,7)
+    ? Number(week.slice(-2))
+    : format.format(new Date(week+'T12:00:00Z'));
+  return startLabel+' a '+format.format(new Date(end+'T12:00:00Z'));
+}
+
 function kioskSyncDayControls(){
   const date=document.getElementById('kiosk-day-date').value;
   const trigger=document.getElementById('kiosk-day-date-trigger');
@@ -7817,7 +7843,7 @@ function kioskSyncDayControls(){
     ? new Intl.DateTimeFormat('es-MX',{timeZone:'UTC',dateStyle:'medium'}).format(new Date(date+'T12:00:00Z'))
     : 'Elegir fecha';
   const week=date?tcMetricsWeekStartYmd(date):'';
-  document.getElementById('kiosk-week-range').textContent=tcSchedExportCivilWeekRangeLabel(week);
+  document.getElementById('kiosk-week-range').textContent=kioskWeekRangeLabel(week);
   const button=document.getElementById('kiosk-week-download');
   button.disabled=!week||Boolean(kioskExportRequest)||document.getElementById('kiosk-day').getAttribute('aria-busy')==='true';
   document.getElementById('kiosk-week-photos').disabled=button.disabled;
@@ -7930,7 +7956,7 @@ async function kioskDownloadWeek(){
   kioskSyncDayControls();
   try{
     const query=new URLSearchParams({week});
-    if(document.getElementById('kiosk-week-photos').checked) query.set('includePhotos','1');
+    if(document.getElementById('kiosk-week-photos').getAttribute('aria-pressed')==='true') query.set('includePhotos','1');
     const res=await fetch(kioskApi+'/weekly/export?'+query,{credentials:'include',signal:controller.signal});
     if(!res.ok){
       const body=await res.json().catch(()=>null);
@@ -8015,7 +8041,7 @@ function kioskOnShow(){
   document.getElementById('kiosk-setup').classList.add('hidden');
   document.getElementById('kiosk-copy-status').textContent='';
   document.getElementById('kiosk-day-date').value='';
-  document.getElementById('kiosk-week-photos').checked=false;
+  document.getElementById('kiosk-week-photos').setAttribute('aria-pressed','false');
   document.getElementById('kiosk-day').removeAttribute('aria-busy');
   document.getElementById('kiosk-week-error').textContent='';
   kioskDayToday='';
