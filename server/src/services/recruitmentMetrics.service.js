@@ -151,6 +151,27 @@ async function countDistinctCandidatesEnteredProcess(organizationId, start, end)
   return rows.length;
 }
 
+async function countCandidatesApproved(organizationId, start, end) {
+  return prisma.recruitmentCandidate.count({
+    where: {
+      organizationId,
+      applications: {
+        some: {
+          organizationId,
+          stageEvents: {
+            some: {
+              organizationId,
+              toStage: { organizationId, key: 'APPROVED' },
+              changedByUserId: { not: null },
+              createdAt: { gte: start, lt: end },
+            },
+          },
+        },
+      },
+    },
+  });
+}
+
 async function loadApplicationsForTerminalMetrics(organizationId, rangeStart, rangeEnd) {
   const touched = await prisma.recruitmentApplicationStageEvent.findMany({
     where: {
@@ -542,6 +563,8 @@ export async function getRecruitmentMetrics(organizationId, year, month, now = n
     currRegistered,
     prevRegistered,
     enteredProcess,
+    currApproved,
+    prevApproved,
     currCoverage,
     prevCoverage,
     declinedCurr,
@@ -553,6 +576,8 @@ export async function getRecruitmentMetrics(organizationId, year, month, now = n
     countCandidatesCreated(organizationId, kpiStart, kpiEnd),
     countCandidatesCreated(organizationId, prevStart, prevEnd),
     countDistinctCandidatesEnteredProcess(organizationId, kpiStart, kpiEnd),
+    countCandidatesApproved(organizationId, kpiStart, kpiEnd),
+    countCandidatesApproved(organizationId, prevStart, prevEnd),
     avgCoverageDaysForMonth(organizationId, kpiStart, kpiEnd, timeZone),
     avgCoverageDaysForMonth(organizationId, prevStart, prevEnd, timeZone),
     countDeclinedApplicationsForMonth(organizationId, kpiStart, kpiEnd),
@@ -620,6 +645,7 @@ export async function getRecruitmentMetrics(organizationId, year, month, now = n
     comparisonLabel: labels.comparisonLabel,
     compareLabelShort: compareLabel,
     registrations: { current: currRegistered, previous: prevRegistered },
+    approved: { current: currApproved, previous: prevApproved },
     hired: { current: hired, previous: prevHired },
     rejectionShare: {
       current: terminalClosures.rejectionShare,
@@ -659,6 +685,12 @@ export async function getRecruitmentMetrics(organizationId, year, month, now = n
         compareLabel,
       },
       enteredProcess: { total: enteredProcess },
+      approved: {
+        total: currApproved,
+        previousTotal: prevApproved,
+        deltaVsPrevious: currApproved - prevApproved,
+        compareLabel,
+      },
       hired: {
         total: hired,
         deltaVsPrevious: hired - prevHired,

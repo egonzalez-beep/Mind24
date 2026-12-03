@@ -17219,6 +17219,7 @@ function recMetricsIcon(name){
   const icons={
     users:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3.5"/><path d="M2.5 20v-2a4 4 0 0 1 4-4h5a4 4 0 0 1 4 4v2m3.5-13v6m-3-3h6"/></svg>',
     process:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l2.5 1.5M12 21a9 9 0 1 1 9-9m-7 6 2.5 2.5L22 15"/></svg>',
+    approved:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>',
     hired:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 6 9 17l-5-5"/></svg>',
     rejected:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>',
     declined:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>',
@@ -17427,7 +17428,7 @@ function recMetricsTrendIconKey(icon){
 }
 function recMetricsTrendSignalRow(signal){
   const key=signal&&signal.key;
-  const names={hired:'Contrataciones',registrations:'Registros',rejectionShare:'Participación de rechazos',coverageDays:'Tiempo promedio de cobertura'};
+  const names={hired:'Contrataciones',approved:'Aprobados',registrations:'Registros',rejectionShare:'Participación de rechazos',coverageDays:'Tiempo promedio de cobertura'};
   const name=names[key]||(signal&&signal.label)||'Señal';
   let statusKey='none';
   let statusText='Sin comparar';
@@ -17455,9 +17456,8 @@ function recMetricsRenderTrendInsight(trend){
     ?('<ul class="rec-metrics-insight-reasons">'+primary.map(function(r){ return '<li>'+tcEsc(r.text||'')+'</li>'; }).join('')+'</ul>')
     :'';
   const eligibleN=Number.isFinite(Number(trend.eligibleSignals))?Number(trend.eligibleSignals):signals.filter(function(s){ return s&&s.eligible; }).length;
-  const totalN=signals.length||4;
-  const eligibleHtml='<span class="rec-metrics-trend-eligible">'+tcEsc(String(eligibleN)+' de '+String(totalN)+' indicadores comparables')+'</span>';
-  const order=['hired','registrations','rejectionShare','coverageDays'];
+  const order=['hired','approved','registrations','rejectionShare','coverageDays'];
+  const eligibleHtml='<span class="rec-metrics-trend-eligible">'+tcEsc(String(eligibleN)+' de '+String(order.length)+' indicadores comparables')+'</span>';
   const byKey={};
   signals.forEach(function(s){ if(s&&s.key) byKey[s.key]=s; });
   const rows=order.map(function(k){
@@ -17474,8 +17474,20 @@ function recMetricsRenderTrendInsight(trend){
     compare+reasonsHtml+eligibleHtml+recMetricsTrendDetailBtnHtml(false,detailId)+
     '</div>'+detailHtml+'</div>';
 }
-function recMetricsRenderInsights(insights,trend){
+function recMetricsRenderApprovedInsight(approved,trend){
+  if(!approved) return '';
+  const approvedSignal=(trend?.signals||[]).find(signal=>signal.key==='approved');
+  const comparison=approvedSignal?.eligible
+    ? ' · '+recMetricsCmpSpan(recMetricsFmtDelta(approved.deltaVsPrevious)+' vs. '+tcEsc(approved.compareLabel),recMetricsCmpClass(approved.deltaVsPrevious,true))
+    : '';
+  return '<div class="rec-metrics-insight" data-insight-kind="approved">'+
+    '<span class="rec-metrics-insight-icon rec-metrics-insight-icon--purple" aria-hidden="true">'+recMetricsIcon('approved')+'</span>'+
+    '<div class="rec-metrics-insight-body"><p class="rec-metrics-insight-title">Aprobados del mes</p>'+
+    '<p class="rec-metrics-insight-text"><strong>'+tcEsc(String(approved.total))+'</strong>'+comparison+'</p></div></div>';
+}
+function recMetricsRenderInsights(insights,trend,approved){
   const trendHtml=recMetricsRenderTrendInsight(trend);
+  const approvedHtml=recMetricsRenderApprovedInsight(approved,trend);
   const list=Array.isArray(insights)?insights.slice(0,2):[];
   const rest=!list.length
     ?''
@@ -17486,8 +17498,8 @@ function recMetricsRenderInsights(insights,trend){
         '<div class="rec-metrics-insight-body"><p class="rec-metrics-insight-title">'+tcEsc(ins.title)+'</p>'+
         '<p class="rec-metrics-insight-text">'+tcEsc(ins.body)+'</p></div></div>';
     }).join('');
-  if(!trendHtml&&!rest) return '<p class="rec-metrics-kpi-sub" style="margin:0;">Sin destacados este mes.</p>';
-  return trendHtml+rest;
+  if(!trendHtml&&!approvedHtml&&!rest) return '<p class="rec-metrics-kpi-sub" style="margin:0;">Sin destacados este mes.</p>';
+  return trendHtml+approvedHtml+rest;
 }
 function recMetricsMount(host){
   if(host.querySelector('.rec-metrics-month-nav')) return;
@@ -17576,7 +17588,7 @@ function recMetricsRender(data){
     '<span>Menor → Mayor</span><span>·</span><span><span class="rec-metrics-cal-hire" style="position:static;display:inline-block;vertical-align:middle;margin-right:4px;"></span>Contratación</span>'+
     (peakTxt?'<span class="rec-metrics-cal-peak">'+tcEsc(peakTxt)+'</span>':'');
   host.querySelector('.rec-metrics-cal-grid').innerHTML=recMetricsBuildCalendar(data);
-  host.querySelector('.rec-metrics-insights-list').innerHTML=recMetricsRenderInsights(data.insights,data.trend);
+  host.querySelector('.rec-metrics-insights-list').innerHTML=recMetricsRenderInsights(data.insights,data.trend,k.approved);
   host.querySelector('.rec-metrics-insights').classList.remove('hidden');
   recMetricsSetStatus(host,'');
   recMetricsBindKpiTips(host);

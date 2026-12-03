@@ -174,7 +174,7 @@ export function resolveTrendComparisonWindows({
 }
 
 /**
- * Variación relativa para bases no negativas (registros, contrataciones, días de cobertura).
+ * Variación relativa para bases no negativas (registros, aprobaciones, contrataciones, días de cobertura).
  * relativeDelta = (current - previous) / Math.max(previous, 1)
  * Evita división entre cero, Infinity y NaN; no usa el valor actual como denominador.
  */
@@ -408,7 +408,7 @@ export function evaluateCoverageSignal(currValue, prevValue, currSample, prevSam
   };
 }
 
-const REASON_PRIORITY = ['hired', 'rejectionShare', 'coverageDays', 'registrations'];
+const REASON_PRIORITY = ['hired', 'approved', 'rejectionShare', 'coverageDays', 'registrations'];
 
 export function reasonForSignal(signal) {
   if (!signal) return null;
@@ -441,6 +441,13 @@ export function reasonForSignal(signal) {
         polarity: 'neutral',
       };
     }
+    if (signal.key === 'approved') {
+      return {
+        key: signal.key,
+        text: 'No hubo aprobaciones en los periodos comparados.',
+        polarity: 'neutral',
+      };
+    }
     return {
       key: signal.key,
       text: signal.ineligibleReason || 'Señal no elegible.',
@@ -450,6 +457,7 @@ export function reasonForSignal(signal) {
   if (signal.score === 0) {
     const stable = {
       registrations: 'El volumen de registros se mantuvo estable.',
+      approved: 'Las aprobaciones se mantuvieron estables.',
       hired: 'Las contrataciones se mantuvieron estables.',
       rejectionShare: 'La participación de rechazos se mantuvo estable.',
       coverageDays: 'El tiempo de cobertura se mantuvo estable.',
@@ -467,6 +475,13 @@ export function reasonForSignal(signal) {
     return {
       key: signal.key,
       text: signal.score > 0 ? 'Aumentaron las contrataciones.' : 'Disminuyeron las contrataciones.',
+      polarity: signal.score > 0 ? 'positive' : 'negative',
+    };
+  }
+  if (signal.key === 'approved') {
+    return {
+      key: signal.key,
+      text: signal.score > 0 ? 'Aumentaron las aprobaciones.' : 'Disminuyeron las aprobaciones.',
       polarity: signal.score > 0 ? 'positive' : 'negative',
     };
   }
@@ -508,7 +523,7 @@ export function classifyTrendScore(scores) {
 
 /**
  * primaryReasons honestas: no contradicen status.
- * Prioridad de señales: Contrataciones → Rechazos → Cobertura → Registros.
+ * Prioridad de señales: Contrataciones → Aprobados → Rechazos → Cobertura → Registros.
  */
 export function selectPrimaryReasons(status, signals, reasons) {
   const byPriority = (list) =>
@@ -615,6 +630,7 @@ export function buildMonthlyTrend({
   comparisonLabel,
   compareLabelShort,
   registrations,
+  approved = { current: 0, previous: 0 },
   hired,
   rejectionShare,
   coverage,
@@ -658,6 +674,14 @@ export function buildMonthlyTrend({
       minAbs: 2,
       minCombinedForEligibility: 5,
       positiveWhenHigher: true,
+    }),
+    evaluateCountSignal({
+      key: 'approved',
+      label: 'Aprobados',
+      current: approved.current,
+      previous: approved.previous,
+      minAbs: 1,
+      requireEitherSide: true,
     }),
     evaluateCountSignal({
       key: 'hired',

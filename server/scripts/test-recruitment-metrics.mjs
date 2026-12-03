@@ -248,6 +248,7 @@ console.log('\n=== Tendencia mensual (unit) ===\n');
     comparisonLabel: 'vs. septiembre de 2026',
     compareLabelShort: 'septiembre',
     registrations: { current: 20, previous: 10 },
+    approved: { current: 3, previous: 1 },
     hired: { current: 5, previous: 2 },
     rejectionShare: { current: 0.2, previous: 0.4, currentDecisions: 10, previousDecisions: 10 },
     coverage: { current: 5, previous: 8, currentSampleSize: 3, previousSampleSize: 3 },
@@ -307,6 +308,28 @@ console.log('\n=== Tendencia mensual (unit) ===\n');
       oneEligible.signals.find((s) => s.key === 'hired').score === 1 &&
       oneEligible.signals.find((s) => !s.eligible).score === null,
     'score null en no elegibles; elegible positiva = 1',
+  );
+
+  const approvalTrend = (current, previous, hired) => buildMonthlyTrend({
+    comparisonMode: 'MONTH_TO_DATE',
+    registrations: { current: 0, previous: 0 },
+    approved: { current, previous },
+    hired,
+    rejectionShare: { current: null, previous: null, currentDecisions: 0, previousDecisions: 0 },
+    coverage: { current: null, previous: null, currentSampleSize: 0, previousSampleSize: 0 },
+  });
+  const approvalUp = approvalTrend(1, 0, { current: 1, previous: 0 });
+  check(
+    approvalUp.status === 'UP' && approvalUp.score === 2 &&
+      approvalUp.primaryReasons.some((reason) => reason.key === 'approved'),
+    'aprobados suma a contrataciones para una tendencia al alza',
+  );
+  const approvalDown = approvalTrend(0, 1, { current: 0, previous: 1 });
+  check(approvalDown.status === 'DOWN' && approvalDown.score === -2, 'una caída de aprobados cuenta como señal negativa');
+  check(
+    approvalTrend(1, 1, { current: 1, previous: 1 }).signals.find((signal) => signal.key === 'approved').score === 0 &&
+      approvalTrend(0, 0, { current: 1, previous: 0 }).signals.find((signal) => signal.key === 'approved').score === null,
+    'aprobados iguales son estables y dos ceros quedan sin comparar',
   );
 
   const twoUp = buildMonthlyTrend({
@@ -390,6 +413,16 @@ console.log('\n=== Tendencia mensual (unit) ===\n');
   check(mtd.comparisonMode === 'MONTH_TO_DATE', '13) mes actual → MONTH_TO_DATE');
   check(/mismo periodo/i.test(mtd.labels.comparisonLabel || ''), '13b) etiqueta MTD');
   check(/mismo periodo de octubre/i.test(mtd.labels.compareLabelShort || ''), 'MTD compareLabelShort explícito');
+
+  const decemberWindow = (now) => resolveTrendComparisonWindows({
+    year: 2026, month: 12, timeZone: MIND24_DEFAULT_IANA_TIMEZONE, now: new Date(now), getLocalMonthRange,
+  });
+  const novemberThirdLate = new Date('2026-11-03T23:00:00.000Z');
+  check(
+    novemberThirdLate >= decemberWindow('2026-12-03T18:00:00.000Z').prev.end &&
+      novemberThirdLate < decemberWindow('2026-12-04T06:00:00.000Z').prev.end,
+    'el avance del calendario incluye el día 3 completo al comenzar el 4, en hora local',
+  );
 
   const full = resolveTrendComparisonWindows({
     year: 2026,
@@ -946,6 +979,19 @@ async function runPg() {
       where: { candidateId: candMulti.id },
       data: { createdAt: mid, appliedAt: mid },
     });
+    const approvalApps = await prisma.recruitmentApplication.findMany({
+      where: { organizationId: org.id, candidateId: { in: [candA.id, candOld.id, candMulti.id] } },
+      select: { id: true, candidateId: true },
+    });
+    await prisma.recruitmentApplicationStageEvent.createMany({
+      data: approvalApps.map((app) => ({
+        organizationId: org.id,
+        applicationId: app.id,
+        toStageId: byKey.APPROVED.id,
+        changedByUserId: app.candidateId === candOld.id ? null : admin.id,
+        createdAt: mid,
+      })),
+    });
 
     const metricsMid = await getRecruitmentMetrics(org.id, 2026, 10, new Date('2026-11-15T12:00:00.000Z'));
     check(
@@ -956,6 +1002,12 @@ async function runPg() {
       metricsMid.kpis.enteredProcess.total >= 3,
       'Ingresaron cuenta personas con app en mes',
     );
+    check(
+      metricsMid.kpis.approved.total === 2 && metricsMid.kpis.approved.previousTotal === 0,
+      'Aprobados cuenta personas distintas, incluso si tienen dos vacantes, y excluye el alta inicial del portal',
+    );
+    const beforeApprovals = await getRecruitmentMetrics(org.id, 2026, 10, mid);
+    check(beforeApprovals.kpis.approved.total === 0, 'Aprobados respeta el corte exacto del mes en curso');
 
     const candCountBeforeReapply = await prisma.recruitmentCandidate.count({
       where: { organizationId: org.id },
@@ -1232,6 +1284,7 @@ async function runVisual() {
           compareLabel: 'septiembre',
         },
         enteredProcess: { total: 10 },
+        approved: { total: 5, previousTotal: 3, deltaVsPrevious: 2, compareLabel: 'septiembre' },
         hired: { total: 3, deltaVsPrevious: 1, compareLabel: 'septiembre' },
         rejected: {
           total: 2,
@@ -1273,8 +1326,8 @@ async function runVisual() {
       insights: [],
       trend: {
         status: 'UP',
-        score: 2,
-        eligibleSignals: 3,
+        score: 4,
+        eligibleSignals: 4,
         comparisonMode: 'FULL_MONTH',
         comparisonLabel: 'vs. septiembre de 2026',
         compareLabelShort: 'septiembre',
@@ -1283,6 +1336,7 @@ async function runVisual() {
         icon: 'trendUp',
         signals: [
           { key: 'hired', label: 'Contrataciones', eligible: true, score: 1 },
+          { key: 'approved', label: 'Aprobados', eligible: true, score: 1 },
           { key: 'registrations', label: 'Registros', eligible: true, score: 1 },
           { key: 'rejectionShare', label: 'Participación de rechazos', eligible: true, score: 1 },
           { key: 'coverageDays', label: 'Tiempo promedio de cobertura', eligible: false, score: null },
@@ -1442,7 +1496,10 @@ async function runVisual() {
           trendTitle: /Tendencia al alza/i.test(host.textContent || ''),
           trendCompare: /vs\. septiembre de 2026/i.test(host.textContent || ''),
           trendReasons: /Aumentaron las contrataciones/i.test(host.textContent || ''),
-          trendEligible: /3 de 4 indicadores comparables/i.test(host.textContent || ''),
+          trendEligible: /4 de 5 indicadores comparables/i.test(host.textContent || ''),
+          approvedHighlight: /Aprobados del mes\s*5\s*·\s*\+2 vs\. septiembre/i.test(
+            host.querySelector('.rec-metrics-insights [data-insight-kind="approved"]')?.textContent || '',
+          ),
           detailGhost:
             !!detailBtn &&
             !!detailBtn.querySelector('.rec-metrics-trend-detail-chevron') &&
@@ -1450,7 +1507,7 @@ async function runVisual() {
             btnCs &&
             btnCs.textDecorationLine === 'none' &&
             btnCs.borderStyle !== 'none',
-          noScoreLeak: !/score\s*=\s*2/i.test(host.textContent || ''),
+          noScoreLeak: !/score\s*=\s*4/i.test(host.textContent || ''),
         };
       }, fixture);
       const expectCols = expectedColsForContainer(probe.containerWidth);
@@ -1477,6 +1534,7 @@ async function runVisual() {
       check(!probe.titleEllipsis, `${width}px: títulos sin line-clamp/ellipsis`);
       check(probe.trendTitle && probe.trendCompare && probe.trendReasons, `${width}px: insight de tendencia visible`);
       check(probe.trendEligible, `${width}px: indicadores comparables visibles`);
+      check(probe.approvedHighlight, `${width}px: Aprobados cuenta y compara dentro de Highlights`);
       check(probe.detailGhost, `${width}px: botón detalle ghost + chevron`);
       check(probe.noScoreLeak, `${width}px: sin score técnico en UI`);
       if (probe.cols === 7) {
@@ -1499,7 +1557,7 @@ async function runVisual() {
       const rows = [...panel.querySelectorAll('.rec-metrics-trend-signal')].map((li) => li.textContent.replace(/\s+/g, ' ').trim());
       const detailText = panel.textContent || '';
       const reasonsDup = /Aumentaron las contrataciones/i.test(detailText);
-      const hasStatusIcons = [...panel.querySelectorAll('.rec-metrics-trend-signal-status svg')].length >= 4;
+      const hasStatusIcons = [...panel.querySelectorAll('.rec-metrics-trend-signal-status svg')].length === 5;
       document.body.click();
       recMetricsCloseTrendDetail();
       const closed = panel.hidden === true && btn.getAttribute('aria-expanded') === 'false';
@@ -1525,11 +1583,12 @@ async function runVisual() {
     check(trendUi.ariaControls && trendUi.hasStatusIcons, 'aria-controls + iconos de estado en filas');
     check(!trendUi.reasonsDup, 'detalle no repite razones principales');
     check(
-      trendUi.rows.length === 4 &&
+      trendUi.rows.length === 5 &&
         /Contrataciones.*Mejoró/i.test(trendUi.rows[0] || '') &&
-        /Participación de rechazos/i.test(trendUi.rows[2] || '') &&
-        /Tiempo promedio de cobertura.*Sin comparar/i.test(trendUi.rows[3] || ''),
-      'detalle muestra 4 filas de señales',
+        /Aprobados.*Mejoró/i.test(trendUi.rows[1] || '') &&
+        /Participación de rechazos/i.test(trendUi.rows[3] || '') &&
+        /Tiempo promedio de cobertura.*Sin comparar/i.test(trendUi.rows[4] || ''),
+      'detalle muestra cinco señales con Aprobados',
     );
     check(trendUi.namesCanWrap, 'los nombres de los indicadores se leen completos');
     check(
