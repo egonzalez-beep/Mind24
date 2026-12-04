@@ -353,6 +353,7 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-export-dialog [role="alert"]:empty,.kiosk-export-config-status:empty{display:none;}
 .kiosk-period-review{border-top:1px solid var(--kiosk-line);padding-top:8px;}
 .kiosk-period-review summary{font-size:13px;}
+.kiosk-period-count{min-inline-size:23px;padding:2px 6px;border-radius:999px;background:#ede2f8;color:var(--kiosk-accent);font-size:11px;font-variant-numeric:tabular-nums;line-height:1.4;text-align:center;}
 .kiosk-period-review .kiosk-adjustment-fold-content{display:grid;gap:8px;}
 .kiosk-period-review :is(p,ul){margin:0;}
 .kiosk-period-review p{font-size:12px;color:var(--kiosk-muted);}
@@ -5876,8 +5877,8 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                   </div>
                 </div>
                 <p class="kiosk-export-period" id="kiosk-export-period" aria-live="polite"></p>
-                <details class="kiosk-period-review kiosk-fold" id="kiosk-period-review" ontoggle="kioskSyncPeriodReview()">
-                  <summary>Incidencias pendientes <svg class="kiosk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+                <details class="kiosk-period-review kiosk-fold" id="kiosk-period-review">
+                  <summary>Incidencias pendientes <span class="kiosk-period-count" id="kiosk-period-count" hidden></span><svg class="kiosk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
                   <div class="kiosk-adjustment-fold-content">
                     <p id="kiosk-period-status" role="status"></p>
                     <ul id="kiosk-period-issues" class="kiosk-period-issues" aria-label="Jornadas por revisar"></ul>
@@ -5886,6 +5887,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                     <ul id="kiosk-period-history" aria-label="Historial de cierres"></ul>
                     <p id="kiosk-period-error" role="alert"></p>
                     <div class="kiosk-period-actions">
+                      <button type="button" class="kiosk-ghost" id="kiosk-period-retry" onclick="kioskLoadPeriodReview(kioskPeriodReview)" hidden>Reintentar</button>
                       <button type="button" class="kiosk-primary" id="kiosk-period-change" onclick="kioskSavePeriodReview()" hidden></button>
                       <button type="button" class="kiosk-ghost" id="kiosk-period-select" onclick="kioskSelectClosedPeriod()" hidden>Ver el periodo cerrado</button>
                     </div>
@@ -8178,6 +8180,7 @@ function kioskOpenExport(){
   document.getElementById('kiosk-export-config').open=false;
   document.getElementById('kiosk-export-period').textContent='';
   document.getElementById('kiosk-period-review').open=Boolean(reviewRange);
+  kioskPeriodReview?.request?.abort();
   kioskPeriodReview=null;
   document.getElementById('kiosk-export-error').textContent='';
   document.getElementById('kiosk-export-config-status').textContent='';
@@ -8186,10 +8189,12 @@ function kioskOpenExport(){
 }
 
 function kioskCloseExport(dialog){
+  if(dialog.open) return;
   if(typeof HTMLElement.prototype.hidePopover==='function'){
     dialog.querySelector('.rec-cand-form-picker:popover-open')?.hidePopover();
   }
   kioskExportRequest?.abort();
+  kioskPeriodReview?.request?.abort();
   kioskPeriodReview=null;
 }
 
@@ -8244,35 +8249,47 @@ function kioskSyncExport(){
 
 function kioskSyncPeriodReview(){
   const details=document.getElementById('kiosk-period-review');
-  if(!details.open||kioskPeriodSaving) return;
+  if(kioskPeriodSaving) return;
   const form=details.closest('form');
   const period=kioskExportPeriod(form);
   const valid=period?.from&&period.to&&period.from<=period.to&&period.to<=kioskDayToday;
   const key=valid?period.from+'/'+period.to:'';
   if(kioskPeriodReview?.key===key) return;
-  const state={key,from:period?.from,to:period?.to,busy:Boolean(key)};
+  kioskPeriodReview?.request?.abort();
+  const state={key,from:period?.from,to:period?.to};
   kioskPeriodReview=state;
   document.getElementById('kiosk-period-accept').checked=false;
   document.getElementById('kiosk-period-reason').value='';
-  kioskRenderPeriodReview();
   if(key) kioskLoadPeriodReview(state);
+  else kioskRenderPeriodReview();
 }
 
 async function kioskLoadPeriodReview(state){
+  if(!state?.key||state!==kioskPeriodReview||state.busy) return;
+  const request=new AbortController();
+  state.request=request;
+  state.busy=true;
   state.error='';
+  kioskRenderPeriodReview();
   try{
-    state.result=await apiJson(kioskApi+'/attendance/period?'+new URLSearchParams({from:state.from,to:state.to}));
+    state.result=await apiJson(kioskApi+'/attendance/period?'+new URLSearchParams({from:state.from,to:state.to}),{signal:request.signal});
   }catch(error){
+    if(request.signal.aborted) return;
+    state.result=null;
     state.error=error.message||'No se pudo consultar el periodo.';
   }finally{
+    state.request=null;
     state.busy=false;
-    if(state===kioskPeriodReview) kioskRenderPeriodReview();
+    if(!request.signal.aborted&&state===kioskPeriodReview) kioskRenderPeriodReview();
   }
 }
 
 function kioskRenderPeriodReview(){
   const state=kioskPeriodReview;
   const result=state?.result;
+  const count=document.getElementById('kiosk-period-count');
+  count.hidden=!state?.busy&&!result;
+  count.textContent=state?.busy?'…':result?.issues.reduce((total,issue)=>total+issue.labels.length,0)??'';
   const closed=result?.period?.closedAt;
   const status=document.getElementById('kiosk-period-status');
   status.textContent=state?.busy?'Consultando jornadas…':!state?.key?'Selecciona un periodo válido.'
@@ -8296,7 +8313,7 @@ function kioskRenderPeriodReview(){
     date.textContent=recAgendaDateLabel(issue.date,{day:'numeric',month:'short'});
     date.setAttribute('aria-label','Gestionar jornada de '+issue.name+' el '+issue.date);
     date.setAttribute('aria-haspopup','dialog');
-    date.disabled=kioskPeriodSaving;
+    date.disabled=kioskPeriodSaving||state.busy;
     date.onclick=()=>kioskOpenPeriodAdjustment(state,issue,date);
     row.append(info);
     if(!closed) row.append(date);
@@ -8317,16 +8334,17 @@ function kioskRenderPeriodReview(){
   document.getElementById('kiosk-period-reason').disabled=kioskPeriodSaving;
   const button=document.getElementById('kiosk-period-change');
   button.hidden=!closed&&!ready;
-  button.disabled=kioskPeriodSaving||Boolean(accept&&!checkbox.checked);
+  button.disabled=kioskPeriodSaving||state?.busy||Boolean(accept&&!checkbox.checked);
   button.textContent=kioskPeriodSaving?'Guardando…':closed?'Reabrir periodo':'Cerrar periodo';
   const select=document.getElementById('kiosk-period-select');
   select.hidden=!result?.overlap;
   select.disabled=kioskPeriodSaving;
   document.getElementById('kiosk-period-error').textContent=state?.error??'';
+  document.getElementById('kiosk-period-retry').hidden=!state?.error||Boolean(result);
 }
 
 async function kioskOpenPeriodAdjustment(state,issue,trigger){
-  if(state!==kioskPeriodReview||state.loadingIssue||kioskAdjustmentSaving||kioskPeriodSaving) return;
+  if(state!==kioskPeriodReview||state.busy||state.loadingIssue||kioskAdjustmentSaving||kioskPeriodSaving) return;
   const error=document.getElementById('kiosk-period-error');
   state.loadingIssue=true;
   state.error='';
@@ -8382,7 +8400,6 @@ async function kioskSavePeriodReview(){
   try{
     await apiJson(kioskApi+'/attendance/period',{method:'POST',body:JSON.stringify(body)});
     if(state===kioskPeriodReview) {
-      state.busy=true;
       document.getElementById('kiosk-period-accept').checked=false;
       input.value='';
       await kioskLoadPeriodReview(state);
