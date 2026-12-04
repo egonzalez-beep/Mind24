@@ -125,7 +125,7 @@ function personEvidenceHtml(person) {
   return `<section class="person-evidence"><h3>Evidencia fotográfica</h3>${groups || '<p class="note">Sin fotos disponibles en la semana.</p>'}</section>`;
 }
 
-function personHtml(person, showMealColumn) {
+function personHtml(person, { showMealColumn, showOvertimeColumn }) {
   const schedule = person.scheduleLabel || (person.schedule
     ? `${formatWeekdaySelection(person.schedule.weekdays)} · ${formatMinuteEsMx(person.schedule.startMinute)}–${formatMinuteEsMx(person.schedule.endMinute)}`
     : 'Sin horario aplicable en la semana');
@@ -142,14 +142,17 @@ function personHtml(person, showMealColumn) {
     const cells = day.cells || punctualityPdfDayCells(day, person.timeZone);
     const statusClass = /^[A-Z_]+$/.test(String(day.status || '')) ? ` class="status-${day.status}"` : '';
     const meal = showMealColumn ? `<td>${timeCellHtml(cells.meal?.length ? cells.meal : '-')}</td>` : '';
-    return `<tr><td>${escapeReportHtml(cells.day)}</td><td>${timeCellHtml(cells.entry)}</td><td>${timeCellHtml(cells.exit)}</td><td>${escapeReportHtml(cells.worked)}</td><td>${escapeReportHtml(cells.late)}</td><td${statusClass}>${escapeReportHtml(cells.status)}</td>${meal}</tr>`;
+    const overtime = showOvertimeColumn ? `<td class="overtime-column">${timeCellHtml(cells.overtime)}</td>` : '';
+    return `<tr><td>${escapeReportHtml(cells.day)}</td><td>${timeCellHtml(cells.entry)}</td><td>${timeCellHtml(cells.exit)}</td><td>${escapeReportHtml(cells.worked)}</td><td>${escapeReportHtml(cells.late)}</td><td${statusClass}>${escapeReportHtml(cells.status)}</td>${overtime}${meal}</tr>`;
   }).join('');
   const note = person.emptyReason === 'NO_EVALUABLE'
     ? '<p class="note">Aún no hay días evaluables en esta semana.</p>'
     : '';
-  const tableClass = showMealColumn ? ' class="has-meal-column"' : '';
+  const classes = [showMealColumn && 'has-meal-column', showOvertimeColumn && 'has-overtime-column'].filter(Boolean).join(' ');
+  const tableClass = classes ? ` class="${classes}"` : '';
   const mealHeader = showMealColumn ? '<th scope="col">Comida</th>' : '';
-  return `<section class="person${person.includePhotos ? ' person-with-evidence' : ''}">${head}${note}<table${tableClass}><thead><tr><th scope="col">Día</th><th scope="col">Entrada real</th><th scope="col">Salida real</th><th scope="col">Tiempo trabajado</th><th scope="col">Retardo</th><th scope="col">Estado</th>${mealHeader}</tr></thead><tbody>${rows}</tbody></table>${personEvidenceHtml(person)}</section>`;
+  const overtimeHeader = showOvertimeColumn ? '<th scope="col" class="overtime-column">Tiempo extra</th>' : '';
+  return `<section class="person${person.includePhotos ? ' person-with-evidence' : ''}">${head}${note}<table${tableClass}><thead><tr><th scope="col">Día</th><th scope="col">Entrada real</th><th scope="col">Salida real</th><th scope="col">Tiempo trabajado</th><th scope="col">Retardo</th><th scope="col">Estado</th>${overtimeHeader}${mealHeader}</tr></thead><tbody>${rows}</tbody></table>${personEvidenceHtml(person)}</section>`;
 }
 
 function timeCellHtml(value) {
@@ -187,7 +190,7 @@ export function buildWeeklyPunctualityReportDocument(model) {
   const title = escapeReportHtml(model.title || 'Reporte semanal de horarios y puntualidad');
   const mast = `<header class="mast"><p class="org">${escapeReportHtml(model.organizationName)}</p><h1>${title}</h1><p class="meta">${escapeReportHtml(model.weekLabel)} · Generado ${escapeReportHtml(model.generatedAtLabel)}</p></header>${summaryHtml(model.summary)}`;
   const summaryNote = model.summaryNote ? `<p class="note summary-note">${escapeReportHtml(model.summaryNote)}</p>` : '';
-  const people = (model.people || []).map((person) => personHtml(person, model.showMealColumn)).join('') ||
+  const people = (model.people || []).map((person) => personHtml(person, model)).join('') ||
     `<p class="note">${escapeReportHtml(model.emptyLabel || 'No hay colaboradores para esta semana.')}</p>`;
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${title}</title><style>
     @page{size:A4 landscape;}
@@ -225,6 +228,11 @@ export function buildWeeklyPunctualityReportDocument(model) {
     .has-meal-column :is(th,td):nth-child(5){width:8%;}
     .has-meal-column :is(th,td):nth-child(6){width:22%;}
     .has-meal-column :is(th,td):nth-child(7){width:18%;}
+    .has-overtime-column :is(th,td):nth-child(2),.has-overtime-column :is(th,td):nth-child(3){width:16%;}
+    .has-overtime-column.has-meal-column :is(th,td):is(:nth-child(2),:nth-child(3)){width:12%;}
+    .has-overtime-column :is(th,td):nth-child(6){width:20%;}
+    .has-overtime-column .overtime-column{width:10%;}
+    .has-overtime-column.has-meal-column :is(th,td):nth-child(8){width:14%;}
     td.status-IN_PROGRESS{color:#b45309;font-weight:600;}
     td.status-INCOMPLETE,td.status-NO_SHIFT{color:#64748b;}
     td.status-COMPLETED,td.status-ON_TIME{color:#166534;font-weight:600;}

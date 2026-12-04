@@ -4,7 +4,7 @@ import { getKioskDailyAttendance, kioskPunchState } from './kioskClock.service.j
 import { addDaysToDateKey, localDateKey } from './remoteWorkSessionHistory.service.js';
 import { utcInstantFromLocalParts } from '../utils/timezoneLocalInstant.util.js';
 import {
-  KIOSK_NEXT_PUNCH, kioskComparePunches, kioskLatestPunchOrder, kioskPunchOrder,
+  KIOSK_NEXT_PUNCH, KIOSK_OVERTIME_MAX_MINUTES, kioskComparePunches, kioskLatestPunchOrder, kioskPunchOrder,
 } from '../utils/kioskAttendance.util.js';
 
 function adjustmentError(code, message) {
@@ -79,6 +79,23 @@ export async function saveKioskAttendanceAdjustment(admin, employeeId, input, db
       note: input.note?.trim() || null, isCatalogReason: true,
       actorId: admin.id, actorName: admin.fullName, createdAt: now,
     };
+    if (input.action === 'SET_OVERTIME') {
+      const { overtimeMinutes, overtimeRevision } = input;
+      if (!Number.isInteger(overtimeMinutes) || overtimeMinutes < 0 || overtimeMinutes > KIOSK_OVERTIME_MAX_MINUTES) {
+        throw adjustmentError('VALIDATION_ERROR', 'El tiempo extra debe estar entre 0 y 1440 minutos.');
+      }
+      const previous = person.overtime;
+      if (overtimeRevision !== (previous?.overtimeRevision ?? 0)) {
+        throw adjustmentError('CONFLICT', 'El tiempo extra cambió. Actualiza la jornada antes de editarlo.');
+      }
+      if (!overtimeMinutes && !previous?.overtimeMinutes) {
+        throw adjustmentError('VALIDATION_ERROR', 'Escribe una duración mayor a cero para registrar tiempo extra.');
+      }
+      return tx.kioskAttendanceAdjustment.create({
+        data: { ...data, overtimeMinutes, overtimeRevision: overtimeRevision + 1 },
+        select: { id: true },
+      });
+    }
     if (input.action === 'JUSTIFY') {
       if (!person.attendance.flags.includes(input.incident)) {
         throw adjustmentError('CONFLICT', 'La incidencia cambió. Actualiza la jornada antes de justificar.');

@@ -21,7 +21,7 @@ import { exportKioskPeriodReport, exportKioskWeekPdf } from '../services/kioskCl
 import { deleteKioskPunchPhoto, getKioskPunchPhoto, KIOSK_PUNCH_PHOTO_MAX_BYTES } from '../services/kioskPunchPhoto.service.js';
 import { saveKioskAttendanceAdjustment } from '../services/kioskAttendanceAdjustment.service.js';
 import {
-  KIOSK_INCIDENT_REASONS_LIMIT, KIOSK_INCIDENT_REASON_MAX_LENGTH, KIOSK_INCIDENTS, KIOSK_PUNCH_TYPES,
+  KIOSK_INCIDENT_REASONS_LIMIT, KIOSK_INCIDENT_REASON_MAX_LENGTH, KIOSK_INCIDENTS, KIOSK_OVERTIME_MAX_MINUTES, KIOSK_PUNCH_TYPES,
 } from '../utils/kioskAttendance.util.js';
 
 const employeeCode = z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,31}$/).transform((code) => code.toUpperCase());
@@ -82,6 +82,11 @@ const exportPeriod = z.discriminatedUnion('mode', [
   exportOptions.extend({ mode: z.literal('range'), from: civilDate, to: civilDate }).strict(),
 ]);
 const adjustment = z.discriminatedUnion('action', [
+  adjustmentBase.extend({
+    action: z.literal('SET_OVERTIME'),
+    overtimeMinutes: z.number().int().min(0).max(KIOSK_OVERTIME_MAX_MINUTES),
+    overtimeRevision: z.number().int().nonnegative(),
+  }).strict(),
   adjustmentBase.extend({ action: z.literal('JUSTIFY'), incident: z.enum(KIOSK_INCIDENTS) }).strict(),
   adjustmentBase.extend({
     action: z.literal('EDIT_PUNCH'), ordinal: z.number().int().positive(),

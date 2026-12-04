@@ -11,10 +11,14 @@ export const KIOSK_NEXT_PUNCH = {
 export const KIOSK_INCIDENTS = ['ABSENT', 'LATE', 'INCOMPLETE', 'EARLY_EXIT', 'LATE_EXIT'];
 export const KIOSK_INCIDENT_REASONS_LIMIT = 20;
 export const KIOSK_INCIDENT_REASON_MAX_LENGTH = 60;
+export const KIOSK_OVERTIME_MAX_MINUTES = 1440;
 export const kioskPunchOrder = [{ recordedAt: 'asc' }, { ordinal: 'asc' }];
 export const kioskLatestPunchOrder = [{ recordedAt: 'desc' }, { ordinal: 'desc' }];
 export const kioskAttendancePunchFields = { type: true, recordedAt: true, ordinal: true, originalRecordedAt: true, isManual: true };
-export const kioskAdjustmentFields = { id: true, action: true, reason: true, note: true, actorName: true, createdAt: true, incident: true, changes: true };
+export const kioskAdjustmentFields = {
+  id: true, action: true, reason: true, note: true, actorName: true, createdAt: true, incident: true, changes: true,
+  overtimeMinutes: true, overtimeRevision: true,
+};
 
 export function kioskComparePunches(a, b) {
   return +a.recordedAt - +b.recordedAt || a.ordinal - b.ordinal;

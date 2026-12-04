@@ -261,6 +261,8 @@ export async function getKioskDailyAttendance(organizationId, requestedDay, db =
     const { punches: storedPunches, schedules, createdAt, attendanceAdjustments = [], ...person } = employee;
     const adjustments = attendanceAdjustments.filter((entry) => +entry.date === +dateCheck)
       .map(({ date: adjustmentDate, ...entry }) => entry);
+    const overtime = adjustments.reduce((latest, entry) =>
+      entry.overtimeRevision > (latest?.overtimeRevision ?? 0) ? entry : latest, null);
     const punchHistory = new Map();
     for (const { action, reason, note, actorName, createdAt: adjustedAt, changes } of attendanceAdjustments) {
       if (action === 'JUSTIFY' || !Array.isArray(changes)) continue;
@@ -290,7 +292,7 @@ export async function getKioskDailyAttendance(organizationId, requestedDay, db =
     const lastType = punches.at(-1)?.type ?? priorType;
     const status = lastType === 'CHECK_OUT' ? 'OUT' : lastType === 'MEAL_OUT' ? 'MEAL' : lastType ? 'IN' : 'NO_PUNCHES';
     const attendance = kioskAttendanceForDay({ ...employee, punches: allPunches }, { date, nextStart: end, now, atMinute });
-    return [{ ...person, status, carriedIn: Boolean(priorType), punches, attendance, adjustments }];
+    return [{ ...person, status, carriedIn: Boolean(priorType), punches, attendance, adjustments, overtime }];
   });
   return { date, today, timeZone: clock.timeZone, asOf: now, nextDayAt: end, people };
 }

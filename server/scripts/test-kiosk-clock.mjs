@@ -484,7 +484,9 @@ const reportDb = {
       const { photo, photoStatus, ...punchFields } = select.punches.select;
       assert.deepEqual(Object.keys(punchFields), ['type', 'recordedAt', 'ordinal', 'originalRecordedAt', 'isManual']);
       assert.deepEqual(photo, photoStatus ? { select: { jpeg: true } } : undefined);
-      assert.deepEqual(Object.keys(select.attendanceAdjustments.select), ['date', 'incident', 'reason', 'isCatalogReason']);
+      assert.deepEqual(Object.keys(select.attendanceAdjustments.select), [
+        'date', 'action', 'incident', 'reason', 'isCatalogReason', 'overtimeMinutes', 'overtimeRevision',
+      ]);
       assert.equal(select.punchKeyDigest, undefined);
       return reportEmployees.map((employee) => ({
         ...employee,
@@ -510,7 +512,7 @@ assert.equal((withPhotos.html.match(/data:image\/jpeg/g) || []).length, 1);
 assert.match(withPhotos.html, /Sin fotos disponibles en la semana/);
 const followingWithPhotos = await prepareKioskWeekReport('org-report', '2026-03-09', reportDb, reportNow, { includePhotos: true });
 assert.doesNotMatch(followingWithPhotos.html, /data:image\/jpeg/);
-assert.match(report.html, /<th scope="col">Estado<\/th><th scope="col">Comida<\/th>/);
+assert.match(report.html, /<th scope="col" class="overtime-column">Tiempo extra<\/th><th scope="col">Comida<\/th>/);
 const mealDay = report.people.find((person) => person.code === '0003').days.find((day) => day.dateKey === '2026-03-02');
 assert.deepEqual(mealDay.cells.entry, ['08:00']);
 assert.deepEqual(mealDay.cells.exit, ['17:00']);

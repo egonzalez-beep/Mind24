@@ -189,6 +189,7 @@ enum KioskAttendanceAction {
   JUSTIFY
   ADD_PUNCH
   EDIT_PUNCH
+  SET_OVERTIME
 }
 
 model KioskAttendanceAdjustment {
@@ -206,8 +207,11 @@ model KioskAttendanceAdjustment {
   createdAt   DateTime             @default(now()) @db.Timestamptz(6)
   incident    String?              @db.VarChar(32)
   changes     Json                 @default("[]")
+  overtimeMinutes  Int?
+  overtimeRevision Int?
 
   @@unique([employeeId, requestId])
+  @@unique([employeeId, date, overtimeRevision])
   @@index([employeeId, date, createdAt])
 }
 

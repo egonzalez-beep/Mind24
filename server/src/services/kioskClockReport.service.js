@@ -91,7 +91,7 @@ function dayStatus(attendance, owned, now, justified) {
   return { status, label: labels.join(' · ') };
 }
 
-function buildReportDay(window, attendance, otherPunches, justified, context) {
+function buildReportDay(window, attendance, otherPunches, justified, overtime, context) {
   const { timeZone, punchTime, now, includePhotos } = context;
   const { dateKey, end } = window;
   const owned = attendance.punches;
@@ -139,6 +139,8 @@ function buildReportDay(window, attendance, otherPunches, justified, context) {
   return {
     dateKey, weekday, status, expected, coverage,
     workedMinutes: workedMs == null ? null : Math.floor(workedMs / 60_000),
+    overtimeMinutes: overtime?.overtimeMinutes || null,
+    overtimeReason: overtime?.overtimeMinutes ? overtime.reason : null,
     isOpen: Boolean(isOpen),
     lateMinutes: attendance.lateMinutes,
     pendingIncidents: attendance.flags.filter((flag) => KIOSK_INCIDENTS.includes(flag) && !justified.has(flag))
@@ -158,6 +160,7 @@ function buildReportDay(window, attendance, otherPunches, justified, context) {
       status: label + (otherPunches.length ? ' · Checada sin entrada identificada' : '') +
         (justified.size && !attendance.flags.some((flag) => justified.has(flag)) ? ' · Justificación en historial' : ''),
       meal,
+      overtime: overtime?.overtimeMinutes ? [formatDurationEs(overtime.overtimeMinutes * 60), overtime.reason] : '—',
     },
   };
 }
@@ -171,8 +174,15 @@ function reportPerson(employee, windows, context) {
   });
   const claimed = new Set(records.flatMap((attendance) => attendance.punches.map(({ ordinal }) => ordinal)));
   const justifications = new Map();
+  const overtimeByDate = new Map();
   for (const adjustment of employee.attendanceAdjustments ?? []) {
     const date = adjustment.date.toISOString().slice(0, 10);
+    if (adjustment.action === 'SET_OVERTIME') {
+      if (adjustment.overtimeRevision > (overtimeByDate.get(date)?.overtimeRevision ?? 0)) {
+        overtimeByDate.set(date, adjustment);
+      }
+      continue;
+    }
     if (!justifications.has(date)) justifications.set(date, new Map());
     justifications.get(date).set(adjustment.incident, adjustment);
   }
@@ -181,9 +191,10 @@ function reportPerson(employee, windows, context) {
     const otherPunches = employee.punches.filter((punch) =>
       !claimed.has(punch.ordinal) && punch.recordedAt >= window.start && punch.recordedAt < window.end);
     const justified = justifications.get(window.dateKey) ?? new Map();
-    if (!attendance.punches.length && !otherPunches.length && !justified.size &&
+    const overtime = overtimeByDate.get(window.dateKey);
+    if (!attendance.punches.length && !otherPunches.length && !justified.size && !overtime?.overtimeMinutes &&
       (!employee.isActive || employee.createdAt >= window.end)) return [];
-    return [buildReportDay(window, attendance, otherPunches, justified, context)];
+    return [buildReportDay(window, attendance, otherPunches, justified, overtime, context)];
   });
   if (!days.length) return null;
   const hours = new Map();
@@ -276,9 +287,9 @@ async function reportModel(organizationId, period, db, now, includePhotos) {
           : kioskAttendancePunchFields,
       },
       attendanceAdjustments: {
-        where: { action: 'JUSTIFY', date: { gte: new Date(from), lte: new Date(lastDate) }, createdAt: { lte: now } },
+        where: { action: { in: ['JUSTIFY', 'SET_OVERTIME'] }, date: { gte: new Date(from), lte: new Date(lastDate) }, createdAt: { lte: now } },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-        select: { date: true, incident: true, reason: true, isCatalogReason: true },
+        select: { date: true, action: true, incident: true, reason: true, isCatalogReason: true, overtimeMinutes: true, overtimeRevision: true },
       },
     },
   });
@@ -295,8 +306,9 @@ async function reportModel(organizationId, period, db, now, includePhotos) {
     weekLabel: week ? formatPunctualityWeekLabel(from, timeZone) : rangeLabel,
     generatedAtLabel: formatReportGeneratedAt(now, timeZone),
     summary: summarizePunctualityReports(people),
-    summaryNote: 'La cobertura mide cuánto del horario previsto respaldan las checadas. El tiempo trabajado descuenta la comida registrada. Los indicadores reflejan las checadas, incluidas las incidencias justificadas.',
+    summaryNote: 'La cobertura mide cuánto del horario previsto respaldan las checadas. El tiempo trabajado descuenta la comida registrada. Los indicadores reflejan las checadas, incluidas las incidencias justificadas. El tiempo extra se registra por separado.',
     showMealColumn: people.some(({ days }) => days.some(({ cells }) => cells.meal.length > 0)),
+    showOvertimeColumn: true,
     people,
   };
 }
@@ -328,7 +340,7 @@ export async function prepareKioskPeriodReport(organizationId, period, db = pris
   const rows = [[
     'Número de empleado', 'Colaborador', 'Fecha de jornada', 'Zona horaria', 'Turno previsto',
     'Entradas', 'Salidas', 'Comida', 'Minutos trabajados', 'Tiempo parcial', 'Minutos de retardo', 'Estado',
-    'Incidencias pendientes', 'Incidencias justificadas',
+    'Incidencias pendientes', 'Incidencias justificadas', 'Minutos de tiempo extra', 'Etiqueta de tiempo extra',
   ]];
   for (const person of model.people) {
     for (const day of person.days) {
@@ -336,7 +348,7 @@ export async function prepareKioskPeriodReport(organizationId, period, db = pris
         person.code, person.fullName, day.dateKey, person.timeZone, day.expected,
         day.cells.entry === '—' ? '' : day.cells.entry, day.cells.exit === '—' ? '' : day.cells.exit,
         day.cells.meal, day.workedMinutes, day.isOpen ? 'Sí' : '', day.lateMinutes, day.cells.status,
-        day.pendingIncidents, day.justifiedIncidents,
+        day.pendingIncidents, day.justifiedIncidents, day.overtimeMinutes, day.overtimeReason,
       ]);
     }
   }

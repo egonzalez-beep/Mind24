@@ -51,7 +51,7 @@ const db = {
         attendanceAdjustments: history.filter(item => {
           const filters = select.attendanceAdjustments.where;
           const same = filters.date instanceof Date ? +item.date === +filters.date : compare(item.date, filters.date);
-          return same && compare(item.createdAt, filters.createdAt) && (!filters.action || item.action === filters.action);
+          return same && compare(item.createdAt, filters.createdAt) && (!filters.action || filters.action.in.includes(item.action));
         }).map(row => project(row, select.attendanceAdjustments.select)),
       }];
     },
@@ -197,4 +197,38 @@ assert.match(report.html, /\(corregida\)/);
 assert.match(report.html, /\(manual\) \(corregida\)/);
 assert.match(report.html, /Salida anticipada justificada \(5 min\) · Permiso autorizado/);
 assert.doesNotMatch(report.html, /Motivo de prueba privado/);
+
+await save(input('2026-11-24', 'EDIT_PUNCH', {
+  ordinal: manualExit.ordinal, previousAt: manualExit.recordedAt.toISOString(), time: '17:30', nextDay: false,
+  reason: 'Permiso personal',
+}));
+const lateExitDay = (await getKioskDailyAttendance('org', '2026-11-24', db, now())).people[0];
+assert.ok(lateExitDay.attendance.flags.includes('LATE_EXIT'));
+assert.equal(lateExitDay.overtime, null);
+assert.equal((await today()).overtime, null);
+const overtimePunches = structuredClone(records);
+const overtime = input('2026-11-25', 'SET_OVERTIME', { reason: 'Permiso personal', overtimeMinutes: 45, overtimeRevision: 0 });
+await assert.rejects(save({ ...overtime, overtimeMinutes: 1441 }), { code: 'VALIDATION_ERROR' });
+await assert.rejects(save({ ...overtime, date: '2026-11-26' }), { code: 'VALIDATION_ERROR' });
+await assert.rejects(save({ ...overtime, reason: 'Etiqueta ajena' }), { code: 'CONFLICT' });
+await assert.rejects(saveKioskAttendanceAdjustment({ ...admin, organizationId: 'otra' }, employeeId, overtime, db, now), { code: 'NOT_FOUND' });
+const [overtimeCreated, overtimeRetry] = await Promise.all([save(overtime), save(overtime)]);
+assert.deepEqual(overtimeCreated, overtimeRetry);
+await assert.rejects(save({ ...overtime, requestId: randomUUID() }), { code: 'CONFLICT' });
+assert.equal((await today()).overtime.overtimeMinutes, 45);
+assert.equal((await today()).overtime.actorName, admin.fullName);
+assert.match((await prepareKioskPeriodReport('org', period, db, now())).buffer.toString(),
+  /"Minutos de tiempo extra","Etiqueta de tiempo extra"[\s\S]*"45","Permiso personal"/);
+const overtimePdf = await prepareKioskWeekReport('org', '2026-11-23', db, now());
+assert.match(overtimePdf.html, />Tiempo extra<.*overtime-column"><div>45 min<\/div><div>Permiso personal<\/div>/s);
+assert.equal(overtimePdf.people[0].days.find(day => day.dateKey === overtime.date).workedMinutes,
+  report.people[0].days.find(day => day.dateKey === overtime.date).workedMinutes);
+await save({ ...overtime, requestId: randomUUID(), overtimeMinutes: 75, overtimeRevision: 1 });
+assert.equal((await today()).overtime.overtimeMinutes, 75);
+assert.deepEqual(history.filter(item => item.action === 'SET_OVERTIME').map(item => item.overtimeMinutes), [45, 75]);
+await save({ ...overtime, requestId: randomUUID(), overtimeMinutes: 0, overtimeRevision: 2 });
+assert.equal((await today()).overtime.overtimeMinutes, 0);
+assert.doesNotMatch((await prepareKioskPeriodReport('org', period, db, now())).buffer.toString(), /"75","Permiso personal"/);
+assert.deepEqual(records, overtimePunches);
 console.log('Incidencias: autorización, reintentos, salida omitida, secuencia cronológica, hora original, justificación y PDF OK (base simulada).');
+console.log('Tiempo extra: alta, corrección, retiro, reintentos, aislamiento, CSV y PDF OK (base simulada).');
