@@ -71,8 +71,12 @@ export async function saveKioskAttendanceAdjustment(admin, employeeId, input, db
     const person = (await loadDay()).people[0];
     if (!person) throw adjustmentError('NOT_FOUND', 'No hay una jornada del colaborador para esa fecha.');
 
+    if (!employee.incidentReasons.includes(input.reason)) {
+      throw adjustmentError('CONFLICT', 'Elige un motivo vigente del catálogo.');
+    }
     const data = {
       ...requestKey, date: new Date(input.date), action: input.action, reason: input.reason,
+      note: input.note?.trim() || null, isCatalogReason: true,
       actorId: admin.id, actorName: admin.fullName, createdAt: now,
     };
     if (input.action === 'JUSTIFY') {
@@ -82,11 +86,8 @@ export async function saveKioskAttendanceAdjustment(admin, employeeId, input, db
       if (person.adjustments.some(({ action, incident }) => action === 'JUSTIFY' && incident === input.incident)) {
         throw adjustmentError('CONFLICT', 'Esta incidencia ya está justificada.');
       }
-      if (!employee.incidentReasons.includes(input.reason)) {
-        throw adjustmentError('CONFLICT', 'Elige un motivo vigente del catálogo de incidencias.');
-      }
       return tx.kioskAttendanceAdjustment.create({
-        data: { ...data, incident: input.incident, isCatalogReason: true },
+        data: { ...data, incident: input.incident },
         select: { id: true },
       });
     }

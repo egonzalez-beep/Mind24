@@ -64,7 +64,8 @@ const employeeChange = z.union([
 const adjustmentBase = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   requestId: z.string().uuid().transform((id) => id.toLowerCase()),
-  reason: z.string().trim().min(3).max(500),
+  reason: z.string().trim().min(3).max(KIOSK_INCIDENT_REASON_MAX_LENGTH),
+  note: z.string().trim().max(500).optional(),
 });
 const punchTime = {
   time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),

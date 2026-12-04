@@ -262,11 +262,11 @@ export async function getKioskDailyAttendance(organizationId, requestedDay, db =
     const adjustments = attendanceAdjustments.filter((entry) => +entry.date === +dateCheck)
       .map(({ date: adjustmentDate, ...entry }) => entry);
     const punchHistory = new Map();
-    for (const { action, reason, actorName, createdAt: adjustedAt, changes } of attendanceAdjustments) {
+    for (const { action, reason, note, actorName, createdAt: adjustedAt, changes } of attendanceAdjustments) {
       if (action === 'JUSTIFY' || !Array.isArray(changes)) continue;
       for (const { ordinal, recordedAt, previousAt } of changes) {
         if (!punchHistory.has(ordinal)) punchHistory.set(ordinal, []);
-        punchHistory.get(ordinal).push({ action, reason, actorName, createdAt: adjustedAt, recordedAt, previousAt });
+        punchHistory.get(ordinal).push({ action, reason, note, actorName, createdAt: adjustedAt, recordedAt, previousAt });
       }
     }
     const allPunches = storedPunches.map(({ id, photoStatus, photo, locationStatus, locationAccuracyMeters, ...punch }) => {

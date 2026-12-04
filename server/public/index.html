@@ -426,10 +426,14 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-photo-missing{color:#8a461f;}
 .kiosk-photo-dialog-image{display:block;max-width:100%;max-height:52dvh;object-fit:contain;margin:auto;border-radius:10px;}
 .kiosk-photo-dialog-image[hidden]{display:none;}
-.kiosk-punch-detail-times{display:flex;flex-wrap:wrap;gap:8px;margin:0;}
-.kiosk-punch-detail-times div{flex:1 1 150px;padding:8px 10px;border:1px solid var(--kiosk-line);border-radius:8px;background:#faf5fd;}
-.kiosk-punch-detail-times dt{color:var(--kiosk-muted);font-size:11px;}
-.kiosk-punch-detail-times dd{margin:2px 0 0;font-size:13px;font-weight:750;}
+.kiosk-punch-detail-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;}
+.kiosk-punch-detail-tools [hidden],#kiosk-punch-detail-location:empty{display:none;}
+.kiosk-punch-detail-tools #kiosk-punch-edit{margin-inline-start:auto;}
+.kiosk-punch-detail-original{margin:0 0 8px;color:var(--kiosk-muted);font-size:12px;}
+#kiosk-punch-detail-view .kiosk-employee-body{max-height:calc(100dvh - 125px);}
+#kiosk-photo-status{margin:8px 0;}
+#kiosk-photo-status:empty{display:none;}
+#kiosk-photo-actions{margin-top:8px;text-align:end;}
 .kiosk-punch-detail-items{margin:0;padding:0;}
 .kiosk-photo-delete{color:#922b33;}
 .kiosk-admin .kiosk-photo-option{display:flex;align-items:center;gap:8px;margin:8px 0 4px;}
@@ -448,13 +452,23 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-adjustment-times{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;}
 .kiosk-admin .kiosk-adjustment-next{display:flex;align-items:center;gap:6px;margin-top:5px;}
 .kiosk-adjustment-next input{accent-color:var(--kiosk-accent);}
-.kiosk-adjustment-reason{margin-top:12px;}
-.kiosk-admin .kiosk-adjustment-reason textarea{resize:vertical;padding:8px;min-height:63px;}
+.kiosk-admin .kiosk-adjustment-notes{display:grid;gap:7px;margin:12px 0 0;padding:10px 12px;border-radius:12px;color:#92400e;font-size:12px;font-weight:700;}
+.kiosk-adjustment-notes-label{display:flex;align-items:center;gap:6px;}
+.kiosk-adjustment-notes-label .kiosk-icon{width:14px;height:14px;}
+.kiosk-adjustment-notes-label small{margin-inline-start:auto;color:#785924;font-size:11px;font-weight:600;}
+.kiosk-admin .kiosk-adjustment-notes textarea{resize:vertical;padding:8px;min-height:58px;border-color:#ead9a8;background:#fffdf6;}
+.kiosk-adjustment-history-note{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0;padding:5px 8px;border-radius:6px;background:#fffae8;color:#694c20;}
+.kiosk-adjustment-reason-field{margin-top:12px;}
 .kiosk-reasons-config{margin-top:12px;border-top:1px solid var(--kiosk-line);padding-top:9px;}
-.kiosk-reasons-config summary{cursor:pointer;color:var(--kiosk-accent);font-size:12px;font-weight:700;}
+.kiosk-reasons-config summary{display:flex;align-items:center;gap:6px;width:fit-content;cursor:pointer;color:var(--kiosk-accent);font-size:12px;font-weight:700;list-style:none;}
+.kiosk-reasons-config summary::-webkit-details-marker{display:none;}
+.kiosk-reasons-config summary .kiosk-icon{width:14px;height:14px;}
+.kiosk-reasons-config[open] summary .kiosk-icon{transform:rotate(180deg);}
 .kiosk-reasons-list{display:grid;gap:6px;margin-top:8px;}
-.kiosk-reasons-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;}
-.kiosk-reasons-row .create-input{min-width:0;}
+.kiosk-reasons-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;}
+.kiosk-reasons-row .create-input{min-width:0;border-radius:999px;background:#f8f0ff;padding-inline:12px;}
+.kiosk-reasons-row .kiosk-ghost{min-height:34px;width:34px;padding:0;border-radius:50%;}
+.kiosk-reasons-row .kiosk-ghost .kiosk-icon{width:14px;height:14px;}
 .kiosk-reasons-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
 .kiosk-reasons-status{margin:4px 0 0;font-size:12px;color:var(--kiosk-muted);}
 .kiosk-reasons-status:empty{display:none;}
@@ -5837,24 +5851,18 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
           <form id="kiosk-adjustment-form" onsubmit="kioskSaveAdjustment(event)">
             <header class="kiosk-employee-head">
               <div><h3 id="kiosk-adjustment-title">Gestionar jornada</h3><p id="kiosk-adjustment-person"></p></div>
-              <button type="button" class="kiosk-ghost" aria-label="Cerrar" onclick="this.closest('dialog').close()">✕</button>
+              <button type="button" class="kiosk-ghost" aria-label="Cerrar" onclick="kioskCancelAdjustment()">✕</button>
             </header>
             <div class="kiosk-employee-body" onscroll="kioskTrackAdjustmentPicker()" oninput="kioskTimeEditorInput(event)" onpaste="kioskSchedulePaste(event)">
-              <div class="kiosk-adjustment-modes" role="group" aria-label="Acción de asistencia">
+              <div class="kiosk-adjustment-modes" role="group" aria-label="Acción de asistencia" id="kiosk-adjustment-modes">
                 <button type="button" class="kiosk-ghost" data-adjustment-mode="JUSTIFY" onclick="kioskSetAdjustmentMode(this.dataset.adjustmentMode)">Justificar</button>
                 <button type="button" class="kiosk-ghost" data-adjustment-mode="ADD_PUNCH" onclick="kioskSetAdjustmentMode(this.dataset.adjustmentMode)">Agregar checada</button>
-                <button type="button" class="kiosk-ghost" data-adjustment-mode="EDIT_PUNCH" onclick="kioskSetAdjustmentMode(this.dataset.adjustmentMode)">Corregir hora</button>
               </div>
               <fieldset class="kiosk-adjustment-panel" data-adjustment-panel="JUSTIFY">
                 <div class="kiosk-adjustment-field">
                   <span id="kiosk-adjustment-incident-label">Incidencia</span>
                   <select name="incident" class="create-input" aria-labelledby="kiosk-adjustment-incident-label" hidden required></select>
                   <button type="button" id="kiosk-adjustment-incident-trigger" class="create-input rec-cand-form-picker-trigger" aria-labelledby="kiosk-adjustment-incident-label kiosk-adjustment-incident-trigger" aria-controls="kiosk-adjustment-picker" aria-expanded="false" aria-haspopup="dialog" onclick="kioskOpenAdjustmentPicker(this)"><span></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
-                </div>
-                <div class="kiosk-adjustment-field">
-                  <span id="kiosk-adjustment-reason-label">Motivo de incidencia</span>
-                  <select name="incidentReason" class="create-input" aria-labelledby="kiosk-adjustment-reason-label" hidden></select>
-                  <button type="button" id="kiosk-adjustment-reason-trigger" class="create-input rec-cand-form-picker-trigger" aria-labelledby="kiosk-adjustment-reason-label kiosk-adjustment-reason-trigger" aria-controls="kiosk-adjustment-picker" aria-expanded="false" aria-haspopup="dialog" onclick="kioskOpenAdjustmentPicker(this)"><span></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
                 </div>
               </fieldset>
               <fieldset class="kiosk-adjustment-panel" data-adjustment-panel="ADD_PUNCH">
@@ -5870,43 +5878,44 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                 <div class="kiosk-adjustment-times">
                   <div>
                     <div data-adjustment-time="add">Hora</div>
-                    <label class="kiosk-adjustment-next"><input type="checkbox" name="addNextDay"> Al día siguiente</label>
+                    <label class="kiosk-adjustment-next"><input type="checkbox" name="addNextDay"><span data-adjustment-next-date></span></label>
                   </div>
                   <fieldset id="kiosk-adjustment-pair">
                     <div data-adjustment-time="exit">Hora de salida</div>
-                    <label class="kiosk-adjustment-next"><input type="checkbox" name="exitNextDay"> Al día siguiente</label>
+                    <label class="kiosk-adjustment-next"><input type="checkbox" name="exitNextDay"><span data-adjustment-next-date></span></label>
                   </fieldset>
                 </div>
               </fieldset>
               <fieldset class="kiosk-adjustment-panel" data-adjustment-panel="EDIT_PUNCH">
-                <div class="kiosk-adjustment-field">
-                  <span id="kiosk-adjustment-ordinal-label">Checada</span>
-                  <select name="ordinal" class="create-input" aria-labelledby="kiosk-adjustment-ordinal-label" onchange="kioskSyncAdjustmentEdit()" hidden required></select>
-                  <button type="button" id="kiosk-adjustment-ordinal-trigger" class="create-input rec-cand-form-picker-trigger" aria-labelledby="kiosk-adjustment-ordinal-label kiosk-adjustment-ordinal-trigger" aria-controls="kiosk-adjustment-picker" aria-expanded="false" aria-haspopup="dialog" onclick="kioskOpenAdjustmentPicker(this)"><span></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
-                </div>
                 <div data-adjustment-time="edit">Hora corregida</div>
-                <label class="kiosk-adjustment-next"><input type="checkbox" name="editNextDay"> Al día siguiente</label>
+                <label class="kiosk-adjustment-next"><input type="checkbox" name="editNextDay"><span data-adjustment-next-date></span></label>
               </fieldset>
-              <label class="kiosk-adjustment-reason" id="kiosk-adjustment-note">Motivo del ajuste
-                <textarea name="reason" class="create-input" minlength="3" maxlength="500" required></textarea>
-              </label>
+              <div class="kiosk-adjustment-field kiosk-adjustment-reason-field">
+                <span id="kiosk-adjustment-reason-label">Motivo de incidencia</span>
+                <select name="incidentReason" class="create-input" aria-labelledby="kiosk-adjustment-reason-label" hidden></select>
+                <button type="button" id="kiosk-adjustment-reason-trigger" class="create-input rec-cand-form-picker-trigger" aria-labelledby="kiosk-adjustment-reason-label kiosk-adjustment-reason-trigger" aria-controls="kiosk-adjustment-picker" aria-expanded="false" aria-haspopup="dialog" onclick="kioskOpenAdjustmentPicker(this)"><span></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
+              </div>
               <details class="kiosk-reasons-config" id="kiosk-reasons-config">
-                <summary>Gestionar motivos de incidencia</summary>
+                <summary>Gestionar etiquetas <svg class="kiosk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
                 <div id="kiosk-reasons-list" class="kiosk-reasons-list" onkeydown="if(event.key==='Enter'&&event.target.matches('input'))event.preventDefault()"></div>
                 <div class="kiosk-reasons-actions">
-                  <button type="button" class="kiosk-ghost" onclick="kioskAddIncidentReason()">Agregar motivo</button>
+                  <button type="button" class="kiosk-ghost" onclick="kioskAddIncidentReason()">Agregar etiqueta</button>
                   <button type="button" class="kiosk-ghost" onclick="kioskSaveIncidentReasons()">Guardar catálogo</button>
                 </div>
                 <p id="kiosk-reasons-status" class="kiosk-reasons-status" role="status"></p>
               </details>
-              <p id="kiosk-adjustment-error" class="kiosk-message" role="alert"></p>
               <section id="kiosk-adjustment-history" class="kiosk-adjustment-history" aria-labelledby="kiosk-adjustment-history-title" hidden>
                 <h4 id="kiosk-adjustment-history-title">Historial de ajustes</h4>
                 <ul id="kiosk-adjustment-items"></ul>
               </section>
+              <label class="kiosk-adjustment-notes rec-cand-observations-card">
+                <span class="kiosk-adjustment-notes-label"><svg class="kiosk-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6m-6 4h6m-6 4h3"/></svg>Notas <small>Opcional</small></span>
+                <textarea name="note" class="create-input" maxlength="500" rows="2" placeholder="Agrega una observación sobre este ajuste…"></textarea>
+              </label>
+              <p id="kiosk-adjustment-error" class="kiosk-message" role="alert"></p>
             </div>
             <footer class="kiosk-employee-footer">
-              <button type="button" class="kiosk-ghost" onclick="this.closest('dialog').close()">Cancelar</button>
+              <button type="button" class="kiosk-ghost" onclick="kioskCancelAdjustment()">Cancelar</button>
               <button type="submit" class="kiosk-primary" id="kiosk-adjustment-save">Guardar</button>
             </footer>
           </form>
@@ -5914,28 +5923,29 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
             <div class="rec-cand-ms-list"></div>
           </div>
         </dialog>
-        <dialog id="kiosk-photo-dialog" class="kiosk-employee-dialog" aria-labelledby="kiosk-photo-title" onclose="kioskClearPunchPhoto()">
-          <header class="kiosk-employee-head">
-            <div><h3 id="kiosk-photo-title">Detalle de checada</h3><p id="kiosk-photo-caption"></p></div>
-            <button type="button" class="kiosk-ghost" aria-label="Cerrar detalle" onclick="this.closest('dialog').close()">✕</button>
-          </header>
-          <div class="kiosk-employee-body">
-            <dl id="kiosk-punch-detail-times" class="kiosk-punch-detail-times"></dl>
-            <section class="kiosk-adjustment-history" aria-labelledby="kiosk-punch-detail-history">
-              <h4 id="kiosk-punch-detail-history">Historial de esta checada</h4>
-              <p id="kiosk-punch-detail-no-history" class="kiosk-photo-hint" hidden>Sin ajustes registrados para esta checada.</p>
-              <ul id="kiosk-punch-detail-items" class="kiosk-punch-detail-items"></ul>
-            </section>
-            <section class="kiosk-adjustment-history" aria-labelledby="kiosk-punch-detail-evidence">
-              <h4 id="kiosk-punch-detail-evidence">Evidencia</h4>
-              <div id="kiosk-punch-detail-location"></div>
+        <dialog id="kiosk-photo-dialog" class="kiosk-employee-dialog" aria-labelledby="kiosk-photo-title" onclose="kioskClosePunchDetail()" oncancel="kioskCancelPunchDetail(event)">
+          <div id="kiosk-punch-detail-view">
+            <header class="kiosk-employee-head">
+              <div><h3 id="kiosk-photo-title">Detalle de checada</h3><p id="kiosk-photo-caption"></p></div>
+              <button type="button" class="kiosk-ghost" aria-label="Cerrar detalle" onclick="this.closest('dialog').close()">✕</button>
+            </header>
+            <div class="kiosk-employee-body">
+              <p id="kiosk-punch-detail-original" class="kiosk-punch-detail-original" hidden></p>
+              <div class="kiosk-punch-detail-tools">
+                <div id="kiosk-punch-detail-location"></div>
+                <button type="button" class="kiosk-punch-evidence" id="kiosk-punch-photo-open" aria-label="Ver foto" title="Ver foto" hidden><svg class="kiosk-icon" aria-hidden="true"><use href="#kiosk-icon-camera"/></svg></button>
+                <button type="button" class="kiosk-ghost" id="kiosk-punch-edit">Editar hora</button>
+              </div>
               <p id="kiosk-photo-status" class="kiosk-photo-hint" role="status"></p>
               <img id="kiosk-photo-image" class="kiosk-photo-dialog-image" alt="Evidencia fotográfica de la checada" hidden>
-            </section>
+              <div class="hidden" id="kiosk-photo-actions"><button type="button" class="kiosk-ghost kiosk-photo-delete" id="kiosk-photo-delete">Eliminar foto</button></div>
+              <section class="kiosk-adjustment-history" aria-labelledby="kiosk-punch-detail-history">
+                <h4 id="kiosk-punch-detail-history">Ajustes</h4>
+                <p id="kiosk-punch-detail-no-history" class="kiosk-photo-hint" hidden>Sin ajustes registrados.</p>
+                <ul id="kiosk-punch-detail-items" class="kiosk-punch-detail-items"></ul>
+              </section>
+            </div>
           </div>
-          <footer class="kiosk-employee-footer hidden" id="kiosk-photo-actions">
-            <button type="button" class="kiosk-ghost kiosk-photo-delete" id="kiosk-photo-delete">Eliminar foto</button>
-          </footer>
         </dialog>
         <section class="kiosk-card" id="kiosk-staff" aria-labelledby="kiosk-staff-title" tabindex="-1">
           <div class="kiosk-staff-head">
@@ -8430,18 +8440,19 @@ function kioskClearPunchPhoto(){
   image.onerror=null;
   image.removeAttribute('src');
   image.hidden=true;
+  document.getElementById('kiosk-punch-photo-open').onclick=null;
   document.getElementById('kiosk-photo-delete').onclick=null;
   document.getElementById('kiosk-photo-actions').classList.add('hidden');
   document.getElementById('kiosk-photo-caption').textContent='';
   document.getElementById('kiosk-photo-status').textContent='';
 }
 
-function kioskPunchLocationLink(punch,person){
+function kioskPunchLocationLink(punch,person,includeAccuracy=true){
   const link=document.createElement('a');
   link.href=kioskApi+'/punches/'+encodeURIComponent(punch.locationPunchId)+'/location/map';
   link.target='_blank';
   link.rel='noopener noreferrer';
-  const accuracy=Number.isFinite(punch.locationAccuracyMeters)
+  const accuracy=includeAccuracy&&Number.isFinite(punch.locationAccuracyMeters)
     ? ' · Precisión estimada: ± '+new Intl.NumberFormat('es-MX',{maximumFractionDigits:1}).format(punch.locationAccuracyMeters)+' m'
     : '';
   link.title='Ver ubicación en Google Maps'+accuracy;
@@ -8449,23 +8460,31 @@ function kioskPunchLocationLink(punch,person){
   return link;
 }
 
-function kioskOpenPunchDetail(punch,person,timeZone){
+function kioskClosePunchDetail(){
+  if(document.getElementById('kiosk-photo-dialog').open) return;
+  kioskRestorePunchDetail();
+  kioskClearPunchPhoto();
+}
+
+function kioskCancelPunchDetail(event){
+  if(kioskAdjustmentSaving||kioskIncidentReasonsSaving){
+    event.preventDefault();
+  }else if(document.getElementById('kiosk-punch-detail-view').hidden){
+    event.preventDefault();
+    kioskCancelAdjustment();
+  }
+}
+
+function kioskOpenPunchDetail(punch,person,day,showPhoto=false){
   kioskClearPunchPhoto();
   const dialog=document.getElementById('kiosk-photo-dialog');
-  const formatter=new Intl.DateTimeFormat('es-MX',{timeZone,dateStyle:'medium',timeStyle:'short'});
+  const formatter=new Intl.DateTimeFormat('es-MX',{timeZone:day.timeZone,dateStyle:'medium',timeStyle:'short'});
   const format=(value)=>formatter.format(new Date(value));
-  document.getElementById('kiosk-photo-caption').textContent=person.fullName+' · '+kioskPunchLabels[punch.type]+(punch.isManual?' · Manual':'');
-  const rows=[['Hora registrada',punch.recordedAt]];
-  if(punch.originalRecordedAt) rows.push(['Hora original',punch.originalRecordedAt]);
-  document.getElementById('kiosk-punch-detail-times').replaceChildren(...rows.map(([label,value])=>{
-    const row=document.createElement('div');
-    const term=document.createElement('dt');
-    const description=document.createElement('dd');
-    term.textContent=label;
-    description.textContent=format(value);
-    row.append(term,description);
-    return row;
-  }));
+  document.getElementById('kiosk-photo-caption').textContent=
+    person.fullName+' · '+kioskPunchLabels[punch.type]+' · '+format(punch.recordedAt)+(punch.isManual?' · Manual':'');
+  const original=document.getElementById('kiosk-punch-detail-original');
+  original.hidden=!punch.originalRecordedAt;
+  original.textContent=punch.originalRecordedAt?'Hora original · '+format(punch.originalRecordedAt):'';
   const history=punch.history||[];
   document.getElementById('kiosk-punch-detail-no-history').hidden=history.length>0;
   document.getElementById('kiosk-punch-detail-items').replaceChildren(...history.map(entry=>
@@ -8474,22 +8493,33 @@ function kioskOpenPunchDetail(punch,person,timeZone){
   const location=document.getElementById('kiosk-punch-detail-location');
   location.replaceChildren();
   if(punch.locationStatus==='CAPTURED'&&punch.locationPunchId){
-    const link=kioskPunchLocationLink(punch,person);
-    link.className='card-action';
-    link.textContent=link.title;
+    const link=kioskPunchLocationLink(punch,person,false);
+    link.className='kiosk-punch-evidence';
+    link.append(kioskIcon('location'));
     location.append(link);
-  }else if(punch.locationStatus==='MISSING'){
-    location.textContent='Sin ubicación · Requiere revisión';
   }
+  const owned=person.attendance?.punches||[];
+  const belongsToDay=owned.some(item=>item.ordinal===punch.ordinal);
+  const carried=!belongsToDay&&person.carriedIn&&(!owned.length||punch.recordedAt<owned[0].recordedAt);
+  const edit=document.getElementById('kiosk-punch-edit');
+  edit.hidden=!belongsToDay&&!carried;
+  edit.onclick=()=>{
+    const editDay=carried?{...day,date:tcMetricsAddDaysYmd(day.date,-1)}:day;
+    const nextDay=carried||Date.parse(punch.recordedAt)>=Date.parse(day.nextDayAt);
+    kioskStartPunchEdit(person,editDay,punch,nextDay);
+  };
+  const photoButton=document.getElementById('kiosk-punch-photo-open');
+  photoButton.hidden=punch.photoStatus!=='CAPTURED'||!punch.photoPunchId;
+  photoButton.onclick=()=>kioskShowPunchPhoto(punch,dialog);
   dialog.querySelector('.kiosk-employee-body').scrollTop=0;
   dialog.showModal();
+  if(showPhoto&&!photoButton.hidden) photoButton.click();
+}
+
+function kioskShowPunchPhoto(punch,dialog){
   const status=document.getElementById('kiosk-photo-status');
-  if(punch.photoStatus!=='CAPTURED'||!punch.photoPunchId){
-    status.textContent={MISSING:'Sin foto · Requiere revisión',EXPIRED:'Foto vencida',DELETED:'Foto eliminada'}[punch.photoStatus]
-      || (location.textContent?'':'Sin foto ni ubicación registradas.');
-    return;
-  }
   const image=document.getElementById('kiosk-photo-image');
+  if(!image.hidden) return;
   const actions=document.getElementById('kiosk-photo-actions');
   const remove=document.getElementById('kiosk-photo-delete');
   const url=kioskApi+'/punches/'+encodeURIComponent(punch.photoPunchId)+'/photo';
@@ -8518,10 +8548,11 @@ function kioskOpenPunchDetail(punch,person,timeZone){
     }
   };
   remove.onclick=deletePhoto;
+  image.removeAttribute('src');
   image.src=url;
 }
 
-function kioskDayPunchList(punches,formatTime,person,timeZone){
+function kioskDayPunchList(punches,formatTime,person,day){
   const list=document.createElement('ol');
   list.className='kiosk-day-events';
   list.setAttribute('role','list');
@@ -8546,7 +8577,8 @@ function kioskDayPunchList(punches,formatTime,person,timeZone){
     detail.className='kiosk-punch-detail-trigger';
     detail.title='Ver detalle de checada';
     detail.setAttribute('aria-label','Ver detalle de '+kioskPunchLabels[punch.type]+' de '+person.fullName+' · '+time.textContent);
-    detail.onclick=()=>kioskOpenPunchDetail(punch,person,timeZone);
+    detail.dataset.punchOrdinal=punch.ordinal;
+    detail.onclick=()=>kioskOpenPunchDetail(punch,person,day);
     detail.append(time);
     text.append(label,' ',detail);
     if(punch.isManual||punch.originalRecordedAt){
@@ -8563,7 +8595,7 @@ function kioskDayPunchList(punches,formatTime,person,timeZone){
       photo.setAttribute('aria-label','Ver foto de '+kioskPunchLabels[punch.type]+' de '+person.fullName);
       photo.title='Ver foto de checada';
       photo.append(kioskIcon('camera'));
-      photo.onclick=()=>kioskOpenPunchDetail(punch,person,timeZone);
+      photo.onclick=()=>kioskOpenPunchDetail(punch,person,day,true);
       item.append(photo);
     }else if(['MISSING','EXPIRED','DELETED'].includes(punch.photoStatus)){
       const photo=document.createElement('small');
@@ -8699,8 +8731,7 @@ function kioskSetAdjustmentMode(mode){
     panel.hidden=panel.dataset.adjustmentPanel!==mode;
     panel.disabled=panel.hidden;
   }
-  document.getElementById('kiosk-adjustment-note').hidden=mode==='JUSTIFY';
-  form.elements.reason.disabled=mode==='JUSTIFY';
+  document.getElementById('kiosk-adjustment-reason-label').textContent=mode==='JUSTIFY'?'Motivo de incidencia':'Etiqueta del ajuste';
   document.getElementById('kiosk-adjustment-error').textContent='';
 }
 
@@ -8734,8 +8765,8 @@ function kioskAddIncidentReason(label=''){
   const remove=document.createElement('button');
   remove.type='button';
   remove.className='kiosk-ghost';
-  remove.textContent='×';
-  remove.setAttribute('aria-label',label?'Quitar motivo '+label:'Quitar motivo nuevo');
+  remove.innerHTML='<svg class="kiosk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+  remove.setAttribute('aria-label',label?'Quitar etiqueta '+label:'Quitar etiqueta nueva');
   remove.onclick=()=>{
     const focus=row.nextElementSibling?.querySelector('input')||row.previousElementSibling?.querySelector('input');
     row.remove();
@@ -8798,16 +8829,12 @@ function kioskSyncAdjustmentAdd(){
   editor.textContent=pair?'Hora de entrada':'Hora de la checada';
 }
 
-function kioskSyncAdjustmentEdit(){
-  const { person, day }=kioskAdjustmentState;
-  const form=document.getElementById('kiosk-adjustment-form');
-  const punch=person.attendance.punches.find(item=>item.ordinal===Number(form.elements.namedItem('ordinal').value));
-  if(!punch) return;
+function kioskSyncAdjustmentEdit(form,punch,day,nextDay){
   const [hour,minute]=new Intl.DateTimeFormat('en-GB',{
     timeZone:day.timeZone,hour:'2-digit',minute:'2-digit',hourCycle:'h23',
   }).format(new Date(punch.recordedAt)).split(':').map(Number);
   kioskSetTimeEditor(form.querySelector('[data-adjustment-time="edit"] .kiosk-schedule-time'),hour*60+minute);
-  form.elements.namedItem('editNextDay').checked=Date.parse(punch.recordedAt)>=Date.parse(day.nextDayAt);
+  form.elements.namedItem('editNextDay').checked=nextDay;
 }
 
 function kioskPrepareAdjustmentInputs(form){
@@ -8838,9 +8865,17 @@ function kioskOpenAdjustmentPicker(trigger){
     const button=document.createElement('button');
     button.type='button';
     button.className='rec-cand-ms-option';
-    button.textContent=option.label;
+    const text=document.createElement('span');
+    text.textContent=option.label;
+    button.append(text);
     button.disabled=option.disabled;
     button.setAttribute('aria-pressed',String(option.selected));
+    if(option.selected&&!option.disabled){
+      const check=document.createElement('span');
+      check.setAttribute('aria-hidden','true');
+      check.textContent='✓';
+      button.append(check);
+    }
     button.onclick=()=>{
       select.value=option.value;
       recCandFormSyncSelectPicker(select);
@@ -8914,13 +8949,17 @@ function kioskAdjustmentHistoryItem(entry,format,labels={}){
       (change.previousAt?format(change.previousAt)+' → ':'')+format(change.recordedAt);
     li.append(line);
   }
+  if(entry.note){
+    const note=document.createElement('p');
+    note.className='kiosk-adjustment-history-note';
+    note.textContent=entry.note;
+    li.append(note);
+  }
   return li;
 }
 
-function kioskOpenAdjustment(person,day){
-  if(kioskAdjustmentSaving||kioskIncidentReasonsSaving) return;
+function kioskResetAdjustmentForm(person,day,punch=null){
   const form=document.getElementById('kiosk-adjustment-form');
-  const dialog=form.closest('dialog');
   kioskPrepareAdjustmentInputs(form);
   form.reset();
   form.elements.incidentReason.value='';
@@ -8928,9 +8967,21 @@ function kioskOpenAdjustment(person,day){
   kioskResetIncidentReasons();
   kioskSyncIncidentReasonPicker(form);
   for(const input of form.querySelectorAll('[aria-invalid]')) input.removeAttribute('aria-invalid');
-  kioskAdjustmentState={person,day};
+  kioskAdjustmentState={person,day,punch};
+  document.getElementById('kiosk-adjustment-title').textContent=punch?'Corregir hora':'Gestionar jornada';
   document.getElementById('kiosk-adjustment-person').textContent=person.fullName+' · '+
+    (punch?kioskPunchLabels[punch.type]+' · ':'')+
     recAgendaDateLabel(day.date,{day:'numeric',month:'long',year:'numeric'});
+  const nextDate=recAgendaDateLabel(tcMetricsAddDaysYmd(day.date,1),{day:'numeric',month:'long',year:'numeric'});
+  for(const label of form.querySelectorAll('[data-adjustment-next-date]')) label.textContent='La checada fue el '+nextDate;
+  document.getElementById('kiosk-adjustment-modes').classList.toggle('hidden',Boolean(punch));
+  form.querySelector('.kiosk-employee-body').scrollTop=0;
+  return form;
+}
+
+function kioskOpenAdjustment(person,day){
+  if(kioskAdjustmentSaving||kioskIncidentReasonsSaving) return;
+  const form=kioskResetAdjustmentForm(person,day);
   const adjustments=person.adjustments||[];
   const punches=person.attendance.punches;
   const labels=kioskFlagLabels(person.attendance);
@@ -8941,24 +8992,50 @@ function kioskOpenAdjustment(person,day){
   const incidents=person.attendance.flags.filter(flag=>kioskJustifiableFlags.includes(flag)&&
     !adjustments.some(item=>item.action==='JUSTIFY'&&item.incident===flag));
   form.elements.namedItem('incident').replaceChildren(...incidents.map(flag=>new Option(labels[flag],flag)));
-  form.elements.namedItem('ordinal').replaceChildren(...punches.map(punch=>
-    new Option(kioskPunchLabels[punch.type]+' · '+format(punch.recordedAt),punch.ordinal)));
   form.querySelector('[data-adjustment-mode="JUSTIFY"]').disabled=!incidents.length;
-  form.querySelector('[data-adjustment-mode="EDIT_PUNCH"]').disabled=!punches.length;
   const last=punches.at(-1)?.type;
   form.elements.namedItem('movement').value=last==='MEAL_OUT'?'MEAL_IN':
     last==='CHECK_IN'||last==='MEAL_IN'?'CHECK_OUT':'PAIR';
   for(const select of form.querySelectorAll('select')) recCandFormSyncSelectPicker(select);
   kioskSyncAdjustmentAdd();
-  kioskSyncAdjustmentEdit();
-  kioskSetAdjustmentMode(incidents.length?'JUSTIFY':punches.length?'EDIT_PUNCH':'ADD_PUNCH');
+  kioskSetAdjustmentMode(incidents.length?'JUSTIFY':'ADD_PUNCH');
 
   const history=document.getElementById('kiosk-adjustment-items');
   history.replaceChildren(...adjustments.map(entry=>kioskAdjustmentHistoryItem(entry,format,labels)));
   document.getElementById('kiosk-adjustment-history').hidden=!adjustments.length;
-  form.querySelector('.kiosk-employee-body').scrollTop=0;
-  dialog.showModal();
+  form.closest('dialog').showModal();
   form.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+}
+
+function kioskStartPunchEdit(person,day,punch,nextDay){
+  if(kioskAdjustmentSaving||kioskIncidentReasonsSaving) return;
+  const form=kioskResetAdjustmentForm(person,day,punch);
+  const dialog=document.getElementById('kiosk-photo-dialog');
+  dialog.append(form,document.getElementById('kiosk-adjustment-picker'));
+  dialog.setAttribute('aria-labelledby','kiosk-adjustment-title');
+  document.getElementById('kiosk-punch-detail-view').hidden=true;
+  document.getElementById('kiosk-adjustment-history').hidden=true;
+  kioskSetAdjustmentMode('EDIT_PUNCH');
+  kioskSyncAdjustmentEdit(form,punch,day,nextDay);
+  form.querySelector('[data-adjustment-time="edit"] input').focus({preventScroll:true});
+}
+
+function kioskRestorePunchDetail(){
+  const dialog=document.getElementById('kiosk-photo-dialog');
+  const form=dialog.querySelector('#kiosk-adjustment-form');
+  if(!form) return;
+  kioskCloseAdjustmentPicker();
+  document.getElementById('kiosk-adjustment-dialog').append(form,document.getElementById('kiosk-adjustment-picker'));
+  document.getElementById('kiosk-punch-detail-view').hidden=false;
+  dialog.setAttribute('aria-labelledby','kiosk-photo-title');
+  if(dialog.open) document.getElementById('kiosk-punch-edit').focus();
+}
+
+function kioskCancelAdjustment(){
+  if(kioskAdjustmentSaving||kioskIncidentReasonsSaving) return;
+  const dialog=document.getElementById('kiosk-adjustment-form').closest('dialog');
+  if(dialog.id==='kiosk-photo-dialog') kioskRestorePunchDetail();
+  else dialog.close();
 }
 
 async function kioskSaveAdjustment(event){
@@ -8966,7 +9043,7 @@ async function kioskSaveAdjustment(event){
   if(kioskAdjustmentSaving||kioskIncidentReasonsSaving) return;
   const form=event.currentTarget;
   const state=kioskAdjustmentState;
-  const { person,day,mode }=state;
+  const { person,day,mode,punch }=state;
   const fields=new FormData(form);
   const error=document.getElementById('kiosk-adjustment-error');
   error.textContent='';
@@ -8975,16 +9052,19 @@ async function kioskSaveAdjustment(event){
     if(!value) error.textContent='Escribe una hora válida y selecciona AM o PM.';
     return value;
   };
-  const body={action:mode,date:day.date,reason:String(fields.get(mode==='JUSTIFY'?'incidentReason':'reason')??'').trim()};
+  const reason=form.elements.incidentReason.value;
+  if(!reason){
+    error.textContent=kioskIncidentReasons.length?'Selecciona una etiqueta.':'Agrega y guarda una etiqueta en el catálogo.';
+    const field=form.elements.incidentReason;
+    (kioskIncidentReasons.length?(field.hidden?field.nextElementSibling:field):form.querySelector('#kiosk-reasons-config summary')).focus();
+    return;
+  }
+  const body={action:mode,date:day.date,reason};
+  const note=String(fields.get('note')??'').trim();
+  if(note) body.note=note;
   if(mode==='JUSTIFY'){
-    if(!body.reason){
-      error.textContent=kioskIncidentReasons.length?'Selecciona un motivo de incidencia.':'Agrega y guarda un motivo en el catálogo.';
-      (kioskIncidentReasons.length?form.querySelector('#kiosk-adjustment-reason-trigger'):form.querySelector('#kiosk-reasons-config summary')).focus();
-      return;
-    }
     body.incident=fields.get('incident');
   }else if(mode==='EDIT_PUNCH'){
-    const punch=person.attendance.punches.find(item=>item.ordinal===Number(fields.get('ordinal')));
     const time=readTime('edit');
     if(!time) return;
     Object.assign(body,{ordinal:punch.ordinal,previousAt:punch.recordedAt,time,nextDay:fields.has('editNextDay')});
@@ -9006,6 +9086,7 @@ async function kioskSaveAdjustment(event){
   }
   body.requestId=state.requestId;
   const controls=form.querySelectorAll('button:enabled,input:enabled,select:enabled,textarea:enabled');
+  const viewDate=document.getElementById('kiosk-day-date').value||day.date;
   const version=kioskViewVersion;
   kioskAdjustmentSaving=true;
   for(const control of controls) control.disabled=true;
@@ -9014,10 +9095,14 @@ async function kioskSaveAdjustment(event){
       method:'POST',body:JSON.stringify(body),
     });
     if(version!==kioskViewVersion) return;
-    form.closest('dialog').close();
-    await kioskLoadDay(day.date);
+    const dialog=form.closest('dialog');
+    dialog.close();
+    if(punch) kioskRestorePunchDetail();
+    await kioskLoadDay(viewDate);
     if(version===kioskViewVersion&&document.activeElement===document.body){
-      document.querySelector('[data-adjustment-employee="'+CSS.escape(person.id)+'"]')?.focus({preventScroll:true});
+      const manage=document.querySelector('[data-adjustment-employee="'+CSS.escape(person.id)+'"]');
+      const trigger=punch&&manage?.closest('tr')?.querySelector('[data-punch-ordinal="'+punch.ordinal+'"]');
+      (trigger||manage)?.focus({preventScroll:true});
     }
   }catch(e){
     if(version===kioskViewVersion) error.textContent=e.message||'No se pudo guardar el ajuste.';
@@ -9086,7 +9171,7 @@ async function kioskLoadDay(date=''){
       events.setAttribute('role','cell');
       if(planned) kioskDrawShift(events,attendance,formatTime,liveTicks);
       if(punches.length){
-        events.append(kioskDayPunchList(punches,formatTime,person,result.timeZone));
+        events.append(kioskDayPunchList(punches,formatTime,person,result));
       }else if(!planned){
         const empty=document.createElement('span');
         empty.className='kiosk-no-events';
@@ -9102,7 +9187,7 @@ async function kioskLoadDay(date=''){
           context.className='kiosk-shift-context';
           const label=document.createElement('small');
           label.textContent='Turno del día anterior';
-          context.append(label,kioskDayPunchList(previous,formatTime,person,result.timeZone));
+          context.append(label,kioskDayPunchList(previous,formatTime,person,result));
           events.append(context);
         }
       }
@@ -9124,7 +9209,7 @@ async function kioskLoadDay(date=''){
         review.type='button';
         review.className='kiosk-ghost kiosk-adjustment-trigger';
         review.dataset.adjustmentEmployee=person.id;
-        review.textContent=attendance.flags.some(flag=>kioskJustifiableFlags.includes(flag))||person.adjustments?.length?'Revisar':'Ajustar';
+        review.textContent='Gestionar';
         review.setAttribute('aria-label','Gestionar jornada de '+person.fullName);
         review.onclick=()=>kioskOpenAdjustment(person,result);
         outcome.append(review);

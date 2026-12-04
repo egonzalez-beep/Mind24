@@ -14,7 +14,7 @@ export const KIOSK_INCIDENT_REASON_MAX_LENGTH = 60;
 export const kioskPunchOrder = [{ recordedAt: 'asc' }, { ordinal: 'asc' }];
 export const kioskLatestPunchOrder = [{ recordedAt: 'desc' }, { ordinal: 'desc' }];
 export const kioskAttendancePunchFields = { type: true, recordedAt: true, ordinal: true, originalRecordedAt: true, isManual: true };
-export const kioskAdjustmentFields = { id: true, action: true, reason: true, actorName: true, createdAt: true, incident: true, changes: true };
+export const kioskAdjustmentFields = { id: true, action: true, reason: true, note: true, actorName: true, createdAt: true, incident: true, changes: true };
 
 export function kioskComparePunches(a, b) {
   return +a.recordedAt - +b.recordedAt || a.ordinal - b.ordinal;
