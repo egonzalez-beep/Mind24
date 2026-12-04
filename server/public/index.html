@@ -412,7 +412,7 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-day-incidents{display:flex;gap:3px;flex-wrap:wrap;margin-top:3px;}
 .kiosk-day-flag{display:inline-flex;padding:2px 5px;border-radius:5px;background:#f1ecf5;color:#604873;font-size:10px;line-height:1.25;font-weight:720;}
 .kiosk-day-flag:is([data-flag="ON_TIME"],[data-flag="COMPLETED"]){background:#e5f4eb;color:#155b43;}
-.kiosk-day-flag[data-flag="LATE"],.kiosk-day-flag[data-flag="INCOMPLETE"]{background:#fff0dc;color:#794019;}
+.kiosk-day-flag:is([data-flag="LATE"],[data-flag="INCOMPLETE"],[data-flag="EARLY_EXIT"]){background:#fff0dc;color:#794019;}
 .kiosk-day-flag[data-flag="ABSENT"]{background:#fbe8ea;color:#942b3a;}
 .kiosk-day-flag[data-justified]{background:#efe5fa;color:#59238c;}
 .kiosk-adjustment-trigger{min-height:25px;padding:2px 6px;border-radius:6px;font-size:11px;}
@@ -450,6 +450,14 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-adjustment-next input{accent-color:var(--kiosk-accent);}
 .kiosk-adjustment-reason{margin-top:12px;}
 .kiosk-admin .kiosk-adjustment-reason textarea{resize:vertical;padding:8px;min-height:63px;}
+.kiosk-reasons-config{margin-top:12px;border-top:1px solid var(--kiosk-line);padding-top:9px;}
+.kiosk-reasons-config summary{cursor:pointer;color:var(--kiosk-accent);font-size:12px;font-weight:700;}
+.kiosk-reasons-list{display:grid;gap:6px;margin-top:8px;}
+.kiosk-reasons-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;}
+.kiosk-reasons-row .create-input{min-width:0;}
+.kiosk-reasons-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+.kiosk-reasons-status{margin:4px 0 0;font-size:12px;color:var(--kiosk-muted);}
+.kiosk-reasons-status:empty{display:none;}
 .kiosk-adjustment-history{margin-top:15px;border-top:1px solid var(--kiosk-line);padding-top:10px;}
 .kiosk-adjustment-history h4{margin:0 0 8px;font-size:13px;}
 .kiosk-adjustment-history li{list-style:none;padding:7px 8px;border-radius:8px;background:#faf5fd;font-size:12px;overflow-wrap:anywhere;}
@@ -5825,7 +5833,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
             </table>
           </div>
         </section>
-        <dialog id="kiosk-adjustment-dialog" class="kiosk-employee-dialog" aria-labelledby="kiosk-adjustment-title" oncancel="if(kioskAdjustmentSaving)event.preventDefault()">
+        <dialog id="kiosk-adjustment-dialog" class="kiosk-employee-dialog" aria-labelledby="kiosk-adjustment-title" oncancel="if(kioskAdjustmentSaving||kioskIncidentReasonsSaving)event.preventDefault()">
           <form id="kiosk-adjustment-form" onsubmit="kioskSaveAdjustment(event)">
             <header class="kiosk-employee-head">
               <div><h3 id="kiosk-adjustment-title">Gestionar jornada</h3><p id="kiosk-adjustment-person"></p></div>
@@ -5842,6 +5850,11 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                   <span id="kiosk-adjustment-incident-label">Incidencia</span>
                   <select name="incident" class="create-input" aria-labelledby="kiosk-adjustment-incident-label" hidden required></select>
                   <button type="button" id="kiosk-adjustment-incident-trigger" class="create-input rec-cand-form-picker-trigger" aria-labelledby="kiosk-adjustment-incident-label kiosk-adjustment-incident-trigger" aria-controls="kiosk-adjustment-picker" aria-expanded="false" aria-haspopup="dialog" onclick="kioskOpenAdjustmentPicker(this)"><span></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
+                </div>
+                <div class="kiosk-adjustment-field">
+                  <span id="kiosk-adjustment-reason-label">Motivo de incidencia</span>
+                  <select name="incidentReason" class="create-input" aria-labelledby="kiosk-adjustment-reason-label" hidden></select>
+                  <button type="button" id="kiosk-adjustment-reason-trigger" class="create-input rec-cand-form-picker-trigger" aria-labelledby="kiosk-adjustment-reason-label kiosk-adjustment-reason-trigger" aria-controls="kiosk-adjustment-picker" aria-expanded="false" aria-haspopup="dialog" onclick="kioskOpenAdjustmentPicker(this)"><span></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
                 </div>
               </fieldset>
               <fieldset class="kiosk-adjustment-panel" data-adjustment-panel="ADD_PUNCH">
@@ -5874,9 +5887,18 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                 <div data-adjustment-time="edit">Hora corregida</div>
                 <label class="kiosk-adjustment-next"><input type="checkbox" name="editNextDay"> Al día siguiente</label>
               </fieldset>
-              <label class="kiosk-adjustment-reason">Motivo
+              <label class="kiosk-adjustment-reason" id="kiosk-adjustment-note">Motivo del ajuste
                 <textarea name="reason" class="create-input" minlength="3" maxlength="500" required></textarea>
               </label>
+              <details class="kiosk-reasons-config" id="kiosk-reasons-config">
+                <summary>Gestionar motivos de incidencia</summary>
+                <div id="kiosk-reasons-list" class="kiosk-reasons-list" onkeydown="if(event.key==='Enter'&&event.target.matches('input'))event.preventDefault()"></div>
+                <div class="kiosk-reasons-actions">
+                  <button type="button" class="kiosk-ghost" onclick="kioskAddIncidentReason()">Agregar motivo</button>
+                  <button type="button" class="kiosk-ghost" onclick="kioskSaveIncidentReasons()">Guardar catálogo</button>
+                </div>
+                <p id="kiosk-reasons-status" class="kiosk-reasons-status" role="status"></p>
+              </details>
               <p id="kiosk-adjustment-error" class="kiosk-message" role="alert"></p>
               <section id="kiosk-adjustment-history" class="kiosk-adjustment-history" aria-labelledby="kiosk-adjustment-history-title" hidden>
                 <h4 id="kiosk-adjustment-history-title">Historial de ajustes</h4>
@@ -7886,6 +7908,8 @@ let kioskDayToday='';
 let kioskDayTimelineTimer=0;
 let kioskAdjustmentState=null;
 let kioskAdjustmentSaving=false;
+let kioskIncidentReasons=[];
+let kioskIncidentReasonsSaving=false;
 let kioskCalendarMonth='';
 let kioskExportRequest=null;
 let kioskPayrollWeekEnd=null;
@@ -8226,6 +8250,7 @@ function kioskOnShow(){
   document.getElementById('kiosk-day').removeAttribute('aria-busy');
   kioskDayToday='';
   kioskPayrollWeekEnd=null;
+  kioskIncidentReasons=[];
   kioskSyncDayControls();
   kioskRefresh();
 }
@@ -8263,6 +8288,7 @@ function kioskRender(clock){
   document.getElementById('kiosk-admin-content').classList.toggle('hidden',!clock);
   if(!clock) return;
   kioskPayrollWeekEnd=clock.payrollWeekEnd??null;
+  kioskIncidentReasons=clock.incidentReasons??[];
   const url=new URL('/reloj-checador',location.origin);
   url.hash=clock.publicKey;
   document.getElementById('kiosk-link').value=url.href;
@@ -8620,15 +8646,18 @@ function kioskDrawShift(cell,attendance,formatTime,liveTicks){
   cell.append(shift);
 }
 
-const kioskJustifiableFlags=['ABSENT','LATE','INCOMPLETE','LATE_EXIT'];
+const kioskJustifiableFlags=['ABSENT','LATE','INCOMPLETE','EARLY_EXIT','LATE_EXIT'];
 
 function kioskFlagLabels(attendance){
   const lateMinutes=attendance.lateMinutes;
   const lateLabel=lateMinutes===0?'Retardo menor a 1 min'
     :Number.isInteger(lateMinutes)?'Retardo de '+lateMinutes+' min':'Retardo';
+  const earlyMinutes=attendance.earlyExitMinutes;
+  const earlyLabel=earlyMinutes===0?'Salida anticipada · Menos de 1 min'
+    :Number.isInteger(earlyMinutes)?'Salida anticipada · '+earlyMinutes+' min':'Salida anticipada';
   return {
     ON_TIME:'A tiempo',LATE:lateLabel,COMPLETED:'Jornada cumplida',ABSENT:'Falta',
-    INCOMPLETE:'Checada incompleta',LATE_EXIT:'Salida posterior al horario',
+    INCOMPLETE:'Checada incompleta',EARLY_EXIT:earlyLabel,LATE_EXIT:'Salida posterior al horario',
     UNSCHEDULED:attendance.scheduleStartsOn?'':'Sin horario para este día',
     REST:'Descanso',BEFORE_ENROLLMENT:'Alta posterior al inicio',UNAVAILABLE:'Horario por revisar',
   };
@@ -8637,7 +8666,7 @@ function kioskFlagLabels(attendance){
 function kioskDayFlags(cell,attendance,adjustments=[]){
   if(!attendance) return;
   const labels=kioskFlagLabels(attendance);
-  const justified=new Set(adjustments.filter(item=>item.action==='JUSTIFY').map(item=>item.incident));
+  const justified=new Map(adjustments.filter(item=>item.action==='JUSTIFY').map(item=>[item.incident,item.reason]));
   const flags=attendance.kind==='PLANNED'?attendance.flags:[attendance.kind];
   if(!flags.length||!flags.some(flag=>labels[flag])) return;
   const group=document.createElement('div');
@@ -8648,7 +8677,12 @@ function kioskDayFlags(cell,attendance,adjustments=[]){
     label.className='kiosk-day-flag';
     label.dataset.flag=flag;
     label.textContent=labels[flag]+(justified.has(flag)?' · Con justificación':'');
-    if(justified.has(flag)) label.dataset.justified='';
+    if(justified.has(flag)){
+      label.dataset.justified='';
+      label.title=justified.get(flag);
+    }else if(kioskJustifiableFlags.includes(flag)){
+      label.title='Pendiente de revisión';
+    }
     group.append(label);
   }
   cell.append(group);
@@ -8665,7 +8699,93 @@ function kioskSetAdjustmentMode(mode){
     panel.hidden=panel.dataset.adjustmentPanel!==mode;
     panel.disabled=panel.hidden;
   }
+  document.getElementById('kiosk-adjustment-note').hidden=mode==='JUSTIFY';
+  form.elements.reason.disabled=mode==='JUSTIFY';
   document.getElementById('kiosk-adjustment-error').textContent='';
+}
+
+function kioskSyncIncidentReasonPicker(form){
+  const select=form.elements.incidentReason;
+  const selected=select.value;
+  const placeholder=new Option(kioskIncidentReasons.length?'Selecciona un motivo':'Agrega un motivo al catálogo','',true,true);
+  placeholder.disabled=true;
+  select.replaceChildren(placeholder,...kioskIncidentReasons.map(reason=>new Option(reason,reason)));
+  select.value=kioskIncidentReasons.includes(selected)?selected:'';
+  select.disabled=!kioskIncidentReasons.length;
+  recCandFormSyncSelectPicker(select);
+}
+
+function kioskAddIncidentReason(label=''){
+  const list=document.getElementById('kiosk-reasons-list');
+  const status=document.getElementById('kiosk-reasons-status');
+  if(list.children.length>=20){
+    status.textContent='Puedes guardar hasta 20 motivos.';
+    return;
+  }
+  const row=document.createElement('div');
+  row.className='kiosk-reasons-row';
+  const input=document.createElement('input');
+  input.type='text';
+  input.className='create-input';
+  input.maxLength=60;
+  input.placeholder='Nombre del motivo';
+  input.setAttribute('aria-label','Nombre del motivo');
+  input.value=label;
+  const remove=document.createElement('button');
+  remove.type='button';
+  remove.className='kiosk-ghost';
+  remove.textContent='×';
+  remove.setAttribute('aria-label',label?'Quitar motivo '+label:'Quitar motivo nuevo');
+  remove.onclick=()=>{
+    const focus=row.nextElementSibling?.querySelector('input')||row.previousElementSibling?.querySelector('input');
+    row.remove();
+    (focus||document.querySelector('.kiosk-reasons-actions button')).focus();
+    status.textContent='';
+  };
+  row.append(input,remove);
+  list.append(row);
+  if(!label) input.focus();
+}
+
+function kioskResetIncidentReasons(){
+  document.getElementById('kiosk-reasons-list').replaceChildren();
+  document.getElementById('kiosk-reasons-status').textContent='';
+  kioskIncidentReasons.forEach(reason=>kioskAddIncidentReason(reason));
+}
+
+async function kioskSaveIncidentReasons(){
+  if(kioskAdjustmentSaving||kioskIncidentReasonsSaving) return;
+  const form=document.getElementById('kiosk-adjustment-form');
+  const fields=[...document.querySelectorAll('#kiosk-reasons-list input')];
+  const reasons=fields.map(input=>input.value.trim().replace(/\s+/g,' '));
+  const status=document.getElementById('kiosk-reasons-status');
+  const invalid=reasons.findIndex(reason=>reason.length<3);
+  if(invalid>=0){
+    status.textContent='Escribe al menos tres caracteres o elimina el motivo vacío.';
+    fields[invalid].focus();
+    return;
+  }
+  const view=kioskViewVersion;
+  const controls=form.querySelectorAll('button:enabled,input:enabled,select:enabled,textarea:enabled');
+  kioskCloseAdjustmentPicker();
+  kioskIncidentReasonsSaving=true;
+  for(const control of controls) control.disabled=true;
+  status.textContent='Guardando catálogo…';
+  try{
+    const result=await apiJson(kioskApi+'/incident-reasons',{
+      method:'PATCH',body:JSON.stringify({previous:kioskIncidentReasons,reasons}),
+    });
+    if(view!==kioskViewVersion) return;
+    kioskIncidentReasons=result.incidentReasons;
+    kioskResetIncidentReasons();
+    status.textContent='Catálogo guardado.';
+  }catch(error){
+    if(view===kioskViewVersion) status.textContent=error.message||'No se pudo guardar el catálogo.';
+  }finally{
+    kioskIncidentReasonsSaving=false;
+    for(const control of controls) control.disabled=false;
+    if(view===kioskViewVersion) kioskSyncIncidentReasonPicker(form);
+  }
 }
 
 function kioskSyncAdjustmentAdd(){
@@ -8798,11 +8918,15 @@ function kioskAdjustmentHistoryItem(entry,format,labels={}){
 }
 
 function kioskOpenAdjustment(person,day){
-  if(kioskAdjustmentSaving) return;
+  if(kioskAdjustmentSaving||kioskIncidentReasonsSaving) return;
   const form=document.getElementById('kiosk-adjustment-form');
   const dialog=form.closest('dialog');
   kioskPrepareAdjustmentInputs(form);
   form.reset();
+  form.elements.incidentReason.value='';
+  document.getElementById('kiosk-reasons-config').open=false;
+  kioskResetIncidentReasons();
+  kioskSyncIncidentReasonPicker(form);
   for(const input of form.querySelectorAll('[aria-invalid]')) input.removeAttribute('aria-invalid');
   kioskAdjustmentState={person,day};
   document.getElementById('kiosk-adjustment-person').textContent=person.fullName+' · '+
@@ -8839,7 +8963,7 @@ function kioskOpenAdjustment(person,day){
 
 async function kioskSaveAdjustment(event){
   event.preventDefault();
-  if(kioskAdjustmentSaving) return;
+  if(kioskAdjustmentSaving||kioskIncidentReasonsSaving) return;
   const form=event.currentTarget;
   const state=kioskAdjustmentState;
   const { person,day,mode }=state;
@@ -8851,8 +8975,13 @@ async function kioskSaveAdjustment(event){
     if(!value) error.textContent='Escribe una hora válida y selecciona AM o PM.';
     return value;
   };
-  const body={action:mode,date:day.date,reason:String(fields.get('reason')).trim()};
+  const body={action:mode,date:day.date,reason:String(fields.get(mode==='JUSTIFY'?'incidentReason':'reason')??'').trim()};
   if(mode==='JUSTIFY'){
+    if(!body.reason){
+      error.textContent=kioskIncidentReasons.length?'Selecciona un motivo de incidencia.':'Agrega y guarda un motivo en el catálogo.';
+      (kioskIncidentReasons.length?form.querySelector('#kiosk-adjustment-reason-trigger'):form.querySelector('#kiosk-reasons-config summary')).focus();
+      return;
+    }
     body.incident=fields.get('incident');
   }else if(mode==='EDIT_PUNCH'){
     const punch=person.attendance.punches.find(item=>item.ordinal===Number(fields.get('ordinal')));

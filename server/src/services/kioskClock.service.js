@@ -5,7 +5,8 @@ import { resolveOrganizationIanaTimezone } from './organizationTimezone.service.
 import { kioskPunchPhotoData, requiresKioskPunchPhoto } from './kioskPunchPhoto.service.js';
 import { addDaysToDateKey, localDateKey, utcRangeForLocalDateInclusive } from './remoteWorkSessionHistory.service.js';
 import {
-  KIOSK_NEXT_PUNCH, kioskAdjustmentFields, kioskAttendanceForDay, kioskAttendancePunchFields,
+  KIOSK_INCIDENT_REASONS_LIMIT, KIOSK_INCIDENT_REASON_MAX_LENGTH, KIOSK_NEXT_PUNCH,
+  kioskAdjustmentFields, kioskAttendanceForDay, kioskAttendancePunchFields,
   kioskLatestPunchOrder, kioskMinuteLookup, kioskPunchOrder,
 } from '../utils/kioskAttendance.util.js';
 import {
@@ -139,6 +140,7 @@ export async function getKioskClock(organizationId, db = prisma, now = new Date(
       publicKey: true,
       timeZone: true,
       payrollWeekEnd: true,
+      incidentReasons: true,
       employees: {
         orderBy: [{ fullName: 'asc' }, { code: 'asc' }],
         select: {
@@ -173,6 +175,24 @@ export async function updateKioskPayrollCalendar(organizationId, payrollWeekEnd,
   const { count } = await db.kioskClock.updateMany({ where: { organizationId }, data: { payrollWeekEnd } });
   if (!count) throw kioskError('NOT_FOUND', 'Activa primero el reloj checador.');
   return { payrollWeekEnd };
+}
+
+export async function updateKioskIncidentReasons(organizationId, previous, reasons, db = prisma) {
+  const incidentReasons = reasons.map((reason) => reason.normalize('NFC').trim().replace(/\s+/g, ' '));
+  if (incidentReasons.length > KIOSK_INCIDENT_REASONS_LIMIT ||
+      incidentReasons.some((reason) => reason.length < 3 || reason.length > KIOSK_INCIDENT_REASON_MAX_LENGTH)) {
+    throw kioskError('VALIDATION_ERROR', 'Usa hasta 20 motivos, de 3 a 60 caracteres cada uno.');
+  }
+  const unique = new Set(incidentReasons.map((reason) => reason.toLocaleLowerCase('es-MX')));
+  if (unique.size !== incidentReasons.length) {
+    throw kioskError('VALIDATION_ERROR', 'Cada motivo debe tener un nombre distinto.');
+  }
+  const { count } = await db.kioskClock.updateMany({
+    where: { organizationId, incidentReasons: { equals: previous } },
+    data: { incidentReasons },
+  });
+  if (!count) throw kioskError('CONFLICT', 'El catálogo cambió. Actualiza el Reloj checador antes de volver a guardar.');
+  return { incidentReasons };
 }
 
 export async function getKioskDailyAttendance(organizationId, requestedDay, db = prisma, now = new Date(), employeeId = null) {

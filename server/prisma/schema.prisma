@@ -101,6 +101,7 @@ model KioskClock {
   publicKey      String       @unique @db.VarChar(32)
   timeZone       String       @db.VarChar(64)
   payrollWeekEnd Int?
+  incidentReasons String[]    @default(["Permiso autorizado", "Incapacidad", "Olvido de checada", "Comisión de trabajo"])
   createdAt      DateTime     @default(now())
 
   employees KioskEmployee[]
@@ -198,6 +199,7 @@ model KioskAttendanceAdjustment {
   requestId   String               @db.Uuid
   action      KioskAttendanceAction
   reason      String               @db.VarChar(500)
+  isCatalogReason Boolean          @default(false)
   actorId     String
   actorName   String
   createdAt   DateTime             @default(now()) @db.Timestamptz(6)

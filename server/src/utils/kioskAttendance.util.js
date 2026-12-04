@@ -8,7 +8,9 @@ export const KIOSK_NEXT_PUNCH = {
   MEAL_IN: ['CHECK_OUT'],
   CHECK_OUT: ['CHECK_IN'],
 };
-export const KIOSK_INCIDENTS = ['ABSENT', 'LATE', 'INCOMPLETE', 'LATE_EXIT'];
+export const KIOSK_INCIDENTS = ['ABSENT', 'LATE', 'INCOMPLETE', 'EARLY_EXIT', 'LATE_EXIT'];
+export const KIOSK_INCIDENT_REASONS_LIMIT = 20;
+export const KIOSK_INCIDENT_REASON_MAX_LENGTH = 60;
 export const kioskPunchOrder = [{ recordedAt: 'asc' }, { ordinal: 'asc' }];
 export const kioskLatestPunchOrder = [{ recordedAt: 'desc' }, { ordinal: 'desc' }];
 export const kioskAttendancePunchFields = { type: true, recordedAt: true, ordinal: true, originalRecordedAt: true, isManual: true };
@@ -66,6 +68,7 @@ export function kioskAttendanceForDay(employee, { date, nextStart, now, atMinute
 
   const flags = [];
   let lateMinutes;
+  let earlyExitMinutes;
   if (shift.kind === 'PLANNED') {
     const first = punches[0];
     const last = punches.at(-1);
@@ -77,6 +80,10 @@ export function kioskAttendanceForDay(employee, { date, nextStart, now, atMinute
       if (last.type === 'CHECK_OUT') {
         if (onTime && last.recordedAt >= shift.endAt) flags.push('COMPLETED');
         if (last.recordedAt > shift.endAt) flags.push('LATE_EXIT');
+        if (last.recordedAt < shift.endAt && now >= shift.endAt) {
+          flags.push('EARLY_EXIT');
+          earlyExitMinutes = Math.floor((shift.endAt - last.recordedAt) / 60_000);
+        }
       } else if (now >= shift.endAt) {
         flags.push('INCOMPLETE');
       }
@@ -88,6 +95,7 @@ export function kioskAttendanceForDay(employee, { date, nextStart, now, atMinute
     ...shift,
     ...(upcoming && { scheduleStartsOn: upcoming.effectiveOn.toISOString().slice(0, 10) }),
     ...(lateMinutes !== undefined && { lateMinutes }),
+    ...(earlyExitMinutes !== undefined && { earlyExitMinutes }),
     flags,
     punches,
   };

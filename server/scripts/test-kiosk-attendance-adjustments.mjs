@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { createHmac, randomUUID } from 'node:crypto';
-import { getKioskDailyAttendance, identifyKioskEmployee, recordKioskPunch } from '../src/services/kioskClock.service.js';
+import { getKioskDailyAttendance, identifyKioskEmployee, recordKioskPunch, updateKioskIncidentReasons } from '../src/services/kioskClock.service.js';
 import { saveKioskAttendanceAdjustment } from '../src/services/kioskAttendanceAdjustment.service.js';
-import { prepareKioskWeekReport } from '../src/services/kioskClockReport.service.js';
+import { prepareKioskPeriodReport, prepareKioskWeekReport } from '../src/services/kioskClockReport.service.js';
 import { kioskComparePunches } from '../src/utils/kioskAttendance.util.js';
 
 process.env.SESSION_SECRET = 'fixture';
@@ -11,6 +11,7 @@ const punchKey = '000123';
 const employeeId = 'person';
 const admin = { id: 'admin', fullName: 'Administradora Prueba', organizationId: 'org' };
 const kioskClock = { id: 'clock', organizationId: 'org', publicKey, timeZone: 'America/Mexico_City', organization: { name: 'Empresa' } };
+kioskClock.incidentReasons = ['Permiso autorizado', 'Incapacidad'];
 const employee = {
   id: employeeId, clockId: kioskClock.id, fullName: 'Colaborador de prueba', code: '001',
   isActive: true, createdAt: new Date('2026-11-01T12:00:00Z'),
@@ -30,7 +31,15 @@ const compare = (value, bounds = {}) =>
 const project = (row, select) => row && Object.fromEntries(Object.keys(select).map(key => [key, row[key]]));
 let transaction = Promise.resolve();
 const db = {
-  kioskClock: { findUnique: async ({ where }) => where.organizationId === 'org' ? kioskClock : null },
+  kioskClock: {
+    findUnique: async ({ where }) => where.organizationId === 'org' ? kioskClock : null,
+    async updateMany({ where, data }) {
+      if (where.organizationId !== kioskClock.organizationId ||
+          JSON.stringify(where.incidentReasons.equals) !== JSON.stringify(kioskClock.incidentReasons)) return { count: 0 };
+      Object.assign(kioskClock, data);
+      return { count: 1 };
+    },
+  },
   kioskEmployee: {
     findFirst: async ({ where }) => employee.punchKeyDigest === where.punchKeyDigest && where.clock.publicKey === publicKey ? employee : null,
     findMany: async ({ where, select }) => {
@@ -72,7 +81,11 @@ const db = {
   },
   async $queryRaw(strings, first, second) {
     const sql = strings.join('');
-    if (sql.includes('FOR UPDATE OF employee')) return first === employeeId && second === 'org' ? [{ createdAt: employee.createdAt, timeZone: kioskClock.timeZone }] : [];
+    if (sql.includes('FOR UPDATE OF employee')) {
+      return first === employeeId && second === 'org'
+        ? [{ createdAt: employee.createdAt, timeZone: kioskClock.timeZone, incidentReasons: kioskClock.incidentReasons }]
+        : [];
+    }
     if (sql.includes('FOR UPDATE')) return [employee];
     const previous = byTime(records.filter(row => row.recordedAt < first)).at(-1);
     return previous && previous.type !== 'CHECK_OUT' ? [{ id: employeeId, type: previous.type }] : [];
@@ -111,8 +124,10 @@ assert.equal(records[1].isManual, true);
 assert.deepEqual((await identifyKioskEmployee(credentials, db)).actions, ['CHECK_IN']);
 const swipe = { ...credentials, revision: 2, type: 'CHECK_IN', requestId: randomUUID() };
 const original = await recordKioskPunch(swipe, db, () => new Date('2026-11-25T14:15:00Z'));
-const justification = input('2026-11-25', 'JUSTIFY', { incident: 'LATE' });
-await save(justification);
+const justification = input('2026-11-25', 'JUSTIFY', { incident: 'LATE', reason: 'Incapacidad' });
+await assert.rejects(save({ ...justification, reason: 'Categoría ajena' }), { code: 'CONFLICT' });
+const savedJustification = await save(justification);
+assert.deepEqual(await save(justification), savedJustification);
 await assert.rejects(save({ ...justification, requestId: randomUUID() }), { code: 'CONFLICT' });
 assert.deepEqual((await today()).attendance.flags, ['LATE']);
 assert.match((await prepareKioskWeekReport('org', '2026-11-23', db, now())).html, /Retardo justificado/);
@@ -150,9 +165,29 @@ const manualDay = (await getKioskDailyAttendance('org', '2026-11-24', db, now())
 assert.deepEqual(manualDay.attendance.punches.find(({ ordinal }) => ordinal === manualExit.ordinal)
   .history.map(({ action }) => action).sort(), ['ADD_PUNCH', 'EDIT_PUNCH']);
 assert.equal(manualDay.adjustments.length, 2);
+assert.equal(manualDay.attendance.earlyExitMinutes, 5);
+const period = { mode: 'range', from: '2026-11-24', to: '2026-11-25', format: 'csv' };
+const pending = await prepareKioskPeriodReport('org', period, db, now());
+assert.match(pending.buffer.toString(), /"Incidencias pendientes","Incidencias justificadas"/);
+assert.match(pending.buffer.toString(), /"Salida anticipada \(5 min\)",""/);
+
+const previous = kioskClock.incidentReasons;
+await assert.rejects(updateKioskIncidentReasons('org', previous, ['Permiso', ' permiso '], db), { code: 'VALIDATION_ERROR' });
+await assert.rejects(updateKioskIncidentReasons('other-org', previous, ['Permiso'], db), { code: 'CONFLICT' });
+const catalog = await updateKioskIncidentReasons('org', previous, [' Permiso   autorizado '], db);
+assert.deepEqual(catalog.incidentReasons, ['Permiso autorizado']);
+await assert.rejects(updateKioskIncidentReasons('org', previous, ['Sobrescribir'], db), { code: 'CONFLICT' });
+await assert.rejects(save(input('2026-11-24', 'JUSTIFY', { incident: 'EARLY_EXIT', reason: 'Incapacidad' })), { code: 'CONFLICT' });
+await save(input('2026-11-24', 'JUSTIFY', { incident: 'EARLY_EXIT', reason: 'Permiso autorizado' }));
+await updateKioskIncidentReasons('org', catalog.incidentReasons, ['Permiso personal'], db);
+const justified = await prepareKioskPeriodReport('org', period, db, now());
+assert.match(justified.buffer.toString(), /"","Salida anticipada justificada \(5 min\) · Permiso autorizado"/);
+assert.match(justified.buffer.toString(), /Retardo justificado · Incapacidad \(historial\)/);
+assert.doesNotMatch(justified.buffer.toString(), /Motivo de prueba privado|Permiso personal/);
 const report = await prepareKioskWeekReport('org', '2026-11-23', db, now());
 assert.match(report.html, /\(manual\)/);
 assert.match(report.html, /\(corregida\)/);
 assert.match(report.html, /\(manual\) \(corregida\)/);
+assert.match(report.html, /Salida anticipada justificada \(5 min\) · Permiso autorizado/);
 assert.doesNotMatch(report.html, /Motivo de prueba privado/);
 console.log('Incidencias: autorización, reintentos, salida omitida, secuencia cronológica, hora original, justificación y PDF OK (base simulada).');

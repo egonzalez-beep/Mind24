@@ -14,12 +14,15 @@ import {
   recordKioskPunch,
   updateKioskEmployee,
   updateKioskEmployeeSchedule,
+  updateKioskIncidentReasons,
   updateKioskPayrollCalendar,
 } from '../services/kioskClock.service.js';
 import { exportKioskPeriodReport, exportKioskWeekPdf } from '../services/kioskClockReport.service.js';
 import { deleteKioskPunchPhoto, getKioskPunchPhoto, KIOSK_PUNCH_PHOTO_MAX_BYTES } from '../services/kioskPunchPhoto.service.js';
 import { saveKioskAttendanceAdjustment } from '../services/kioskAttendanceAdjustment.service.js';
-import { KIOSK_INCIDENTS, KIOSK_PUNCH_TYPES } from '../utils/kioskAttendance.util.js';
+import {
+  KIOSK_INCIDENT_REASONS_LIMIT, KIOSK_INCIDENT_REASON_MAX_LENGTH, KIOSK_INCIDENTS, KIOSK_PUNCH_TYPES,
+} from '../utils/kioskAttendance.util.js';
 
 const employeeCode = z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,31}$/).transform((code) => code.toUpperCase());
 const shiftHours = z.object({
@@ -204,6 +207,16 @@ kioskClockOrgRoutes.patch('/payroll-calendar', async (req, res, next) => {
     const { payrollWeekEnd } = z.object({ payrollWeekEnd: z.number().int().min(1).max(7).nullable() })
       .strict().parse(req.body);
     res.json(await updateKioskPayrollCalendar(req.kioskOrganizationId, payrollWeekEnd));
+  } catch (error) {
+    next(error);
+  }
+});
+
+kioskClockOrgRoutes.patch('/incident-reasons', async (req, res, next) => {
+  try {
+    const labels = z.array(z.string().min(3).max(KIOSK_INCIDENT_REASON_MAX_LENGTH)).max(KIOSK_INCIDENT_REASONS_LIMIT);
+    const { previous, reasons } = z.object({ previous: labels, reasons: labels }).strict().parse(req.body);
+    res.json(await updateKioskIncidentReasons(req.kioskOrganizationId, previous, reasons));
   } catch (error) {
     next(error);
   }

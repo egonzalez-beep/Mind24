@@ -1,7 +1,7 @@
 import { prisma } from '../db/client.js';
 import { addDaysToDateKey, localDateKey, localMidnightUtc } from './remoteWorkSessionHistory.service.js';
 import {
-  kioskAttendanceForDay, kioskAttendancePunchFields, kioskComparePunches, kioskMinuteLookup, kioskPunchOrder,
+  KIOSK_INCIDENTS, kioskAttendanceForDay, kioskAttendancePunchFields, kioskComparePunches, kioskMinuteLookup, kioskPunchOrder,
 } from '../utils/kioskAttendance.util.js';
 import { formatDurationEs, formatPunctualityWeekLabel, formatTimeEs, resolvePunctualityWeek } from '../utils/workforcePunctuality.util.js';
 import { formatWeekdaySelection } from '../utils/workforceWorkSchedule.util.js';
@@ -17,6 +17,7 @@ const statusLabels = {
   ABSENT: 'Falta',
   INCOMPLETE: 'Checada incompleta',
   COMPLETED: 'Jornada cumplida',
+  EARLY_EXIT: 'Salida anticipada',
   LATE_EXIT: 'Salida posterior al horario',
   UNSCHEDULED: 'Sin horario para este día',
   REST: 'Descanso',
@@ -27,6 +28,7 @@ const justifiedLabels = {
   ABSENT: 'Falta justificada',
   LATE: 'Retardo justificado',
   INCOMPLETE: 'Checada incompleta justificada',
+  EARLY_EXIT: 'Salida anticipada justificada',
   LATE_EXIT: 'Salida posterior justificada',
 };
 const punchLabels = {
@@ -62,6 +64,14 @@ function measuredTime(punches, attendance) {
   return { workedMs, coveredMs };
 }
 
+function reportIncidentLabel(flag, attendance, justification) {
+  const label = justification ? justifiedLabels[flag] : statusLabels[flag];
+  const minutes = flag === 'EARLY_EXIT' && attendance.earlyExitMinutes !== undefined
+    ? ' (' + (attendance.earlyExitMinutes === 0 ? '<1' : attendance.earlyExitMinutes) + ' min)' : '';
+  const reason = justification?.isCatalogReason ? ' · ' + justification.reason : '';
+  return label + minutes + reason;
+}
+
 function dayStatus(attendance, owned, now, justified) {
   const last = owned.at(-1);
   if (attendance.kind !== 'PLANNED') {
@@ -72,10 +82,12 @@ function dayStatus(attendance, owned, now, justified) {
   }
   const flags = attendance.flags.filter((flag) => flag !== 'ON_TIME' || !attendance.flags.includes('COMPLETED'));
   const status = flags.includes('INCOMPLETE') ? 'INCOMPLETE' : flags[0] || 'PENDING';
-  const labels = flags.map((flag) => justified.has(flag) ? justifiedLabels[flag] : statusLabels[flag]);
+  const labels = flags.map((flag) => reportIncidentLabel(flag, attendance, justified.get(flag)));
   if (!last && !flags.length) labels.push('Pendiente');
   if (last && last.type !== 'CHECK_OUT' && now < attendance.endAt) labels.push('En curso');
-  if (last?.type === 'CHECK_OUT' && !flags.includes('COMPLETED') && !flags.includes('LATE_EXIT')) labels.push('Salida registrada');
+  if (last?.type === 'CHECK_OUT' && !flags.some((flag) => ['COMPLETED', 'EARLY_EXIT', 'LATE_EXIT'].includes(flag))) {
+    labels.push('Salida registrada');
+  }
   return { status, label: labels.join(' · ') };
 }
 
@@ -129,6 +141,10 @@ function buildReportDay(window, attendance, otherPunches, justified, context) {
     workedMinutes: workedMs == null ? null : Math.floor(workedMs / 60_000),
     isOpen: Boolean(isOpen),
     lateMinutes: attendance.lateMinutes,
+    pendingIncidents: attendance.flags.filter((flag) => KIOSK_INCIDENTS.includes(flag) && !justified.has(flag))
+      .map((flag) => reportIncidentLabel(flag, attendance)),
+    justifiedIncidents: [...justified].map(([flag, entry]) =>
+      reportIncidentLabel(flag, attendance, entry) + (attendance.flags.includes(flag) ? '' : ' (historial)')),
     ...(includePhotos && { photos }),
     onTime: attendance.flags.includes('ON_TIME'),
     late: attendance.flags.includes('LATE'),
@@ -157,14 +173,14 @@ function reportPerson(employee, windows, context) {
   const justifications = new Map();
   for (const adjustment of employee.attendanceAdjustments ?? []) {
     const date = adjustment.date.toISOString().slice(0, 10);
-    if (!justifications.has(date)) justifications.set(date, new Set());
-    justifications.get(date).add(adjustment.incident);
+    if (!justifications.has(date)) justifications.set(date, new Map());
+    justifications.get(date).set(adjustment.incident, adjustment);
   }
   const days = windows.slice(1).flatMap((window, i) => {
     const attendance = records[i + 1];
     const otherPunches = employee.punches.filter((punch) =>
       !claimed.has(punch.ordinal) && punch.recordedAt >= window.start && punch.recordedAt < window.end);
-    const justified = justifications.get(window.dateKey) ?? new Set();
+    const justified = justifications.get(window.dateKey) ?? new Map();
     if (!attendance.punches.length && !otherPunches.length && !justified.size &&
       (!employee.isActive || employee.createdAt >= window.end)) return [];
     return [buildReportDay(window, attendance, otherPunches, justified, context)];
@@ -261,7 +277,8 @@ async function reportModel(organizationId, period, db, now, includePhotos) {
       },
       attendanceAdjustments: {
         where: { action: 'JUSTIFY', date: { gte: new Date(from), lte: new Date(lastDate) }, createdAt: { lte: now } },
-        select: { date: true, incident: true },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: { date: true, incident: true, reason: true, isCatalogReason: true },
       },
     },
   });
@@ -311,6 +328,7 @@ export async function prepareKioskPeriodReport(organizationId, period, db = pris
   const rows = [[
     'Número de empleado', 'Colaborador', 'Fecha de jornada', 'Zona horaria', 'Turno previsto',
     'Entradas', 'Salidas', 'Comida', 'Minutos trabajados', 'Tiempo parcial', 'Minutos de retardo', 'Estado',
+    'Incidencias pendientes', 'Incidencias justificadas',
   ]];
   for (const person of model.people) {
     for (const day of person.days) {
@@ -318,6 +336,7 @@ export async function prepareKioskPeriodReport(organizationId, period, db = pris
         person.code, person.fullName, day.dateKey, person.timeZone, day.expected,
         day.cells.entry === '—' ? '' : day.cells.entry, day.cells.exit === '—' ? '' : day.cells.exit,
         day.cells.meal, day.workedMinutes, day.isOpen ? 'Sí' : '', day.lateMinutes, day.cells.status,
+        day.pendingIncidents, day.justifiedIncidents,
       ]);
     }
   }

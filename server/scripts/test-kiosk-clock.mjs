@@ -403,13 +403,15 @@ attendancePunches('late-night-entry', [
 const findDay = (result, id) => result.people.find((entry) => entry.id === id);
 const dayBeforeEnd = await getKioskDailyAttendance('org-a', '2026-11-24', dailyDb, new Date('2026-11-24T22:59:59Z'));
 assert.deepEqual(findDay(dayBeforeEnd, 'absent').attendance.flags, []);
+assert.deepEqual(findDay(dayBeforeEnd, 'early-exit').attendance.flags, ['ON_TIME']);
 assert.deepEqual(findDay(dayBeforeEnd, 'late').attendance.flags, ['LATE']);
 assert.equal(findDay(dayBeforeEnd, 'late').attendance.lateMinutes, 0);
 const overnightStillOpen = await getKioskDailyAttendance('org-a', '2026-11-24', dailyDb, new Date('2026-11-25T06:30:00Z'));
 assert.deepEqual(findDay(overnightStillOpen, 'night').attendance.flags, ['ON_TIME']);
 const done = await getKioskDailyAttendance('org-a', '2026-11-24', dailyDb, new Date('2026-11-26T16:00:00Z'));
 assert.deepEqual(findDay(done, 'on-time').attendance.flags, ['ON_TIME', 'COMPLETED']);
-assert.deepEqual(findDay(done, 'early-exit').attendance.flags, ['ON_TIME']);
+assert.deepEqual(findDay(done, 'early-exit').attendance.flags, ['ON_TIME', 'EARLY_EXIT']);
+assert.equal(findDay(done, 'early-exit').attendance.earlyExitMinutes, 10);
 assert.deepEqual(findDay(done, 'late').attendance.flags, ['LATE', 'INCOMPLETE']);
 assert.deepEqual(findDay(done, 'absent').attendance.flags, ['ABSENT']);
 assert.equal(findDay(done, 'no-schedule').attendance.kind, 'UNSCHEDULED');
@@ -482,7 +484,7 @@ const reportDb = {
       const { photo, photoStatus, ...punchFields } = select.punches.select;
       assert.deepEqual(Object.keys(punchFields), ['type', 'recordedAt', 'ordinal', 'originalRecordedAt', 'isManual']);
       assert.deepEqual(photo, photoStatus ? { select: { jpeg: true } } : undefined);
-      assert.deepEqual(Object.keys(select.attendanceAdjustments.select), ['date', 'incident']);
+      assert.deepEqual(Object.keys(select.attendanceAdjustments.select), ['date', 'incident', 'reason', 'isCatalogReason']);
       assert.equal(select.punchKeyDigest, undefined);
       return reportEmployees.map((employee) => ({
         ...employee,

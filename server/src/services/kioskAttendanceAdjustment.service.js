@@ -53,7 +53,7 @@ async function checkPunchSequence(tx, employeeId, changes, original) {
 export async function saveKioskAttendanceAdjustment(admin, employeeId, input, db = prisma, clock = () => new Date()) {
   return db.$transaction(async (tx) => {
     const [employee] = await tx.$queryRaw`
-      SELECT employee."createdAt", k."timeZone"
+      SELECT employee."createdAt", k."timeZone", k."incidentReasons"
       FROM "KioskEmployee" employee
       JOIN "KioskClock" k ON k."id" = employee."clockId"
       WHERE employee."id" = ${employeeId} AND k."organizationId" = ${admin.organizationId}
@@ -82,7 +82,13 @@ export async function saveKioskAttendanceAdjustment(admin, employeeId, input, db
       if (person.adjustments.some(({ action, incident }) => action === 'JUSTIFY' && incident === input.incident)) {
         throw adjustmentError('CONFLICT', 'Esta incidencia ya está justificada.');
       }
-      return tx.kioskAttendanceAdjustment.create({ data: { ...data, incident: input.incident }, select: { id: true } });
+      if (!employee.incidentReasons.includes(input.reason)) {
+        throw adjustmentError('CONFLICT', 'Elige un motivo vigente del catálogo de incidencias.');
+      }
+      return tx.kioskAttendanceAdjustment.create({
+        data: { ...data, incident: input.incident, isCatalogReason: true },
+        select: { id: true },
+      });
     }
 
     let original;
