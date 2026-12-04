@@ -138,6 +138,8 @@ function buildReportDay(window, attendance, otherPunches, justified, overtime, c
   }) : null;
   return {
     dateKey, weekday, status, expected, coverage,
+    inProgress: planned && now < attendance.endAt,
+    hasUnlinkedPunches: otherPunches.length > 0,
     workedMinutes: workedMs == null ? null : Math.floor(workedMs / 60_000),
     overtimeMinutes: overtime?.overtimeMinutes || null,
     overtimeReason: overtime?.overtimeMinutes ? overtime.reason : null,
@@ -255,7 +257,7 @@ function resolveReportPeriod(period, clock, now) {
   return { from: weekStart, to: weekEnd < today ? weekEnd : today, week: true };
 }
 
-async function reportModel(organizationId, period, db, now, includePhotos) {
+export async function kioskAttendanceReportModel(organizationId, period, db, now, includePhotos = false, useClosed = true) {
   const clock = await db.kioskClock.findUnique({
     where: { organizationId },
     select: { id: true, timeZone: true, payrollWeekEnd: true, organization: { select: { name: true } } },
@@ -265,6 +267,11 @@ async function reportModel(organizationId, period, db, now, includePhotos) {
   }
   const { timeZone } = clock;
   const { from, to, week } = resolveReportPeriod(period, clock, now);
+  const closed = useClosed && await db.kioskAttendancePeriod.findFirst({
+    where: { clockId: clock.id, from: new Date(from), to: new Date(to), closedAt: { not: null } },
+    select: { snapshot: true },
+  });
+  if (closed && !includePhotos) return closed.snapshot;
   const dayCount = (+new Date(to) - +new Date(from)) / 86_400_000 + 1;
   const boundaries = Array.from({ length: dayCount + 3 }, (_, index) => {
     const dateKey = addDaysToDateKey(from, index - 1);
@@ -300,7 +307,7 @@ async function reportModel(organizationId, period, db, now, includePhotos) {
   const people = employees.map((employee) => reportPerson(employee, windows, context)).filter(Boolean);
   const dateFormat = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeZone: 'UTC' });
   const rangeLabel = from === to ? dateFormat.format(new Date(from)) : dateFormat.formatRange(new Date(from), new Date(to));
-  return {
+  const model = {
     from, to, rangeLabel,
     organizationName: clock.organization.name,
     weekLabel: week ? formatPunctualityWeekLabel(from, timeZone) : rangeLabel,
@@ -311,10 +318,17 @@ async function reportModel(organizationId, period, db, now, includePhotos) {
     showOvertimeColumn: true,
     people,
   };
+  if (!closed) return model;
+  const evidence = new Map(people.map(({ code, days }) => [code, new Map(days.map(day => [day.dateKey, day.photos]))]));
+  return { ...closed.snapshot, people: closed.snapshot.people.map(person => ({
+    ...person,
+    includePhotos: true,
+    days: person.days.map(day => ({ ...day, photos: evidence.get(person.code)?.get(day.dateKey) ?? [] })),
+  })) };
 }
 
 export async function prepareKioskWeekReport(organizationId, week, db = prisma, now = new Date(), { includePhotos = false } = {}) {
-  const model = await reportModel(organizationId, { mode: 'week', date: week }, db, now, includePhotos);
+  const model = await kioskAttendanceReportModel(organizationId, { mode: 'week', date: week }, db, now, includePhotos);
   return { ...model, html: buildWeeklyPunctualityReportDocument(model), filename: `mind24-checadas-${model.from}.pdf` };
 }
 
@@ -326,7 +340,7 @@ function csvCell(value) {
 
 export async function prepareKioskPeriodReport(organizationId, period, db = prisma, now = new Date()) {
   const { format, includePhotos = false } = period;
-  const model = await reportModel(organizationId, period, db, now, format === 'pdf' && includePhotos);
+  const model = await kioskAttendanceReportModel(organizationId, period, db, now, format === 'pdf' && includePhotos);
   const filename = `mind24-checadas-${model.from}-${model.to}.${format}`;
   if (format === 'pdf') {
     const html = buildWeeklyPunctualityReportDocument({

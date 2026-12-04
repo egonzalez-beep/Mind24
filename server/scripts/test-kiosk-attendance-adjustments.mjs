@@ -3,6 +3,7 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { getKioskDailyAttendance, identifyKioskEmployee, recordKioskPunch, updateKioskIncidentReasons } from '../src/services/kioskClock.service.js';
 import { saveKioskAttendanceAdjustment } from '../src/services/kioskAttendanceAdjustment.service.js';
 import { prepareKioskPeriodReport, prepareKioskWeekReport } from '../src/services/kioskClockReport.service.js';
+import { changeKioskAttendancePeriod, reviewKioskAttendancePeriod } from '../src/services/kioskAttendancePeriod.service.js';
 import { kioskComparePunches } from '../src/utils/kioskAttendance.util.js';
 
 process.env.SESSION_SECRET = 'fixture';
@@ -24,13 +25,32 @@ const records = [{
   employeeId, ordinal: 1, type: 'CHECK_IN', recordedAt: new Date('2026-11-24T14:00:00Z'), requestId: randomUUID(),
 }];
 const history = [];
+const periods = [];
 const byTime = (items) => [...items].sort(kioskComparePunches);
 const compare = (value, bounds = {}) =>
   (bounds.gte == null || value >= bounds.gte) && (bounds.gt == null || value > bounds.gt) &&
   (bounds.lt == null || value < bounds.lt) && (bounds.lte == null || value <= bounds.lte);
 const project = (row, select) => row && Object.fromEntries(Object.keys(select).map(key => [key, row[key]]));
+const exactPeriod = (where) => {
+  const { clockId, from, to } = where.clockId_from_to;
+  return periods.find(row => row.clockId === clockId && +row.from === +from && +row.to === +to);
+};
 let transaction = Promise.resolve();
 const db = {
+  kioskAttendancePeriod: {
+    findUnique: async ({ where }) => exactPeriod(where),
+    findFirst: async ({ where }) => periods.find(row => row.clockId === where.clockId && row.closedAt &&
+      (where.from instanceof Date ? +row.from === +where.from : compare(row.from, where.from)) &&
+      (where.to instanceof Date ? +row.to === +where.to : compare(row.to, where.to))),
+    async upsert({ where, create, update }) {
+      const existing = exactPeriod(where);
+      if (existing) return Object.assign(existing, update);
+      const row = { id: String(periods.length + 1), ...create };
+      periods.push(row);
+      return row;
+    },
+    async update({ where, data }) { return Object.assign(exactPeriod(where), data); },
+  },
   kioskClock: {
     findUnique: async ({ where }) => where.organizationId === 'org' ? kioskClock : null,
     async updateMany({ where, data }) {
@@ -83,9 +103,10 @@ const db = {
     const sql = strings.join('');
     if (sql.includes('FOR UPDATE OF employee')) {
       return first === employeeId && second === 'org'
-        ? [{ createdAt: employee.createdAt, timeZone: kioskClock.timeZone, incidentReasons: kioskClock.incidentReasons }]
+        ? [{ createdAt: employee.createdAt, clockId: kioskClock.id, timeZone: kioskClock.timeZone, incidentReasons: kioskClock.incidentReasons }]
         : [];
     }
+    if (sql.includes('FROM "KioskClock" WHERE')) return first === 'org' ? [kioskClock] : [];
     if (sql.includes('FOR UPDATE')) return [employee];
     const previous = byTime(records.filter(row => row.recordedAt < first)).at(-1);
     return previous && previous.type !== 'CHECK_OUT' ? [{ id: employeeId, type: previous.type }] : [];
@@ -230,5 +251,45 @@ await save({ ...overtime, requestId: randomUUID(), overtimeMinutes: 0, overtimeR
 assert.equal((await today()).overtime.overtimeMinutes, 0);
 assert.doesNotMatch((await prepareKioskPeriodReport('org', period, db, now())).buffer.toString(), /"75","Permiso personal"/);
 assert.deepEqual(records, overtimePunches);
+
+const closeRange = { from: '2026-11-24', to: '2026-11-24' };
+const closeInput = { ...closeRange, action: 'close', acceptIncidents: true };
+const changePeriod = (data) => changeKioskAttendancePeriod(admin, data, db, now);
+const closePreview = await reviewKioskAttendancePeriod('org', closeRange, db, now());
+assert.ok(closePreview.ended);
+assert.equal(closePreview.open, false);
+assert.match(closePreview.issues[0].labels.join(' '), /Salida posterior/);
+await assert.rejects(changePeriod({ ...closeInput, acceptIncidents: false }), { code: 'CONFLICT' });
+await assert.rejects(changePeriod({ ...closeInput, to: '2026-11-25' }), { code: 'CONFLICT' });
+await assert.rejects(changeKioskAttendancePeriod({ ...admin, organizationId: 'otra' }, closeInput, db, now), { code: 'NOT_FOUND' });
+await assert.rejects(changeKioskAttendancePeriod(admin, { ...closeInput, from: '2026-11-25', to: '2026-11-25' },
+  db, () => new Date('2026-11-26T22:00:00Z')), /jornadas abiertas/);
+const attempts = await Promise.allSettled([changePeriod(closeInput), changePeriod(closeInput)]);
+assert.equal(attempts.filter(result => result.status === 'fulfilled').length, 1);
+assert.equal(attempts.find(result => result.status === 'rejected').reason.code, 'CONFLICT');
+const closed = attempts.find(result => result.status === 'fulfilled').value;
+assert.equal(closed.history[0].actorName, admin.fullName);
+await assert.rejects(changePeriod({ ...closeInput, from: '2026-11-23' }), /ya está cerrado/);
+assert.equal((await reviewKioskAttendancePeriod('org', { ...closeRange, from: '2026-11-23' }, db, now())).overlap.from, closeRange.from);
+const frozenPeriod = { ...closeRange, mode: 'range', format: 'csv' };
+const frozen = await prepareKioskPeriodReport('org', frozenPeriod, db, now());
+const previousName = employee.fullName;
+employee.fullName = 'Nuevo nombre visible';
+assert.deepEqual((await prepareKioskPeriodReport('org', frozenPeriod, db, now())).buffer, frozen.buffer);
+const frozenPdf = await prepareKioskPeriodReport('org', { ...frozenPeriod, format: 'pdf', includePhotos: true }, db, now());
+assert.match(frozenPdf.html, /Corte cerrado\./);
+assert.doesNotMatch(frozenPdf.html, /Nuevo nombre visible/);
+const closedAdjustment = input(closeRange.from, 'SET_OVERTIME', {
+  reason: 'Permiso personal', overtimeMinutes: 30, overtimeRevision: 0,
+});
+await assert.rejects(save(closedAdjustment), /Reabre el periodo/);
+await assert.rejects(changePeriod({ ...closeRange, action: 'reopen', closedAt: '2026-01-01T00:00:00.000Z', reason: 'Corrección' }), /Actualiza/);
+const reopened = await changePeriod({ ...closeRange, action: 'reopen', closedAt: closed.closedAt.toISOString(), reason: 'Corrección' });
+assert.equal(reopened.closedAt, null);
+assert.equal(reopened.history[0].reason, 'Corrección');
+await save(closedAdjustment);
+assert.match((await prepareKioskPeriodReport('org', frozenPeriod, db, now())).buffer.toString(), /Nuevo nombre visible/);
+employee.fullName = previousName;
 console.log('Incidencias: autorización, reintentos, salida omitida, secuencia cronológica, hora original, justificación y PDF OK (base simulada).');
 console.log('Tiempo extra: alta, corrección, retiro, reintentos, aislamiento, CSV y PDF OK (base simulada).');
+console.log('Periodos: revisión, cierre, solapamiento, exportación fija, bloqueo y reapertura OK (base simulada).');

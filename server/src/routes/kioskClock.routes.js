@@ -20,6 +20,7 @@ import {
 import { exportKioskPeriodReport, exportKioskWeekPdf } from '../services/kioskClockReport.service.js';
 import { deleteKioskPunchPhoto, getKioskPunchPhoto, KIOSK_PUNCH_PHOTO_MAX_BYTES } from '../services/kioskPunchPhoto.service.js';
 import { saveKioskAttendanceAdjustment } from '../services/kioskAttendanceAdjustment.service.js';
+import { changeKioskAttendancePeriod, getClosedKioskAttendancePeriod, reviewKioskAttendancePeriod } from '../services/kioskAttendancePeriod.service.js';
 import {
   KIOSK_INCIDENT_REASONS_LIMIT, KIOSK_INCIDENT_REASON_MAX_LENGTH, KIOSK_INCIDENTS, KIOSK_OVERTIME_MAX_MINUTES, KIOSK_PUNCH_TYPES,
 } from '../utils/kioskAttendance.util.js';
@@ -76,6 +77,14 @@ const exportOptions = z.object({
   includePhotos: z.enum(['0', '1']).optional(),
 });
 const civilDate = z.string().length(10);
+const attendancePeriodRange = z.object({
+  from: z.string().date(),
+  to: z.string().date(),
+}).strict();
+const attendancePeriodChange = z.discriminatedUnion('action', [
+  attendancePeriodRange.extend({ action: z.literal('close'), acceptIncidents: z.boolean() }),
+  attendancePeriodRange.extend({ action: z.literal('reopen'), closedAt: z.string().datetime(), reason: z.string().trim().min(3).max(500) }),
+]);
 const exportPeriod = z.discriminatedUnion('mode', [
   exportOptions.extend({ mode: z.literal('week'), date: civilDate }).strict(),
   exportOptions.extend({ mode: z.literal('payroll'), date: civilDate }).strict(),
@@ -130,7 +139,11 @@ kioskClockOrgRoutes.get('/', async (req, res, next) => {
 kioskClockOrgRoutes.get('/daily', async (req, res, next) => {
   try {
     const { date } = z.object({ date: z.string().length(10).optional() }).parse(req.query);
-    res.json(await getKioskDailyAttendance(req.kioskOrganizationId, date));
+    const attendance = await getKioskDailyAttendance(req.kioskOrganizationId, date);
+    const closedPeriod = attendance.date < attendance.today
+      ? await getClosedKioskAttendancePeriod(req.kioskOrganizationId, attendance.date)
+      : null;
+    res.json({ ...attendance, closedPeriod });
   } catch (error) {
     next(error);
   }
@@ -203,6 +216,22 @@ kioskClockOrgRoutes.get('/attendance/export', async (req, res, next) => {
       includePhotos: period.includePhotos === '1',
     });
     res.attachment(filename).type(period.format === 'csv' ? 'text/csv; charset=utf-8' : 'pdf').send(buffer);
+  } catch (error) {
+    next(error);
+  }
+});
+
+kioskClockOrgRoutes.get('/attendance/period', async (req, res, next) => {
+  try {
+    res.json(await reviewKioskAttendancePeriod(req.kioskOrganizationId, attendancePeriodRange.parse(req.query)));
+  } catch (error) {
+    next(error);
+  }
+});
+
+kioskClockOrgRoutes.post('/attendance/period', async (req, res, next) => {
+  try {
+    res.json(await changeKioskAttendancePeriod(req.kioskAdmin, attendancePeriodChange.parse(req.body)));
   } catch (error) {
     next(error);
   }

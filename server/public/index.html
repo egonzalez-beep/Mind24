@@ -328,6 +328,7 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-key{padding:10px;margin:10px 0 0;background:var(--kiosk-lavender);border:1px solid var(--kiosk-line);border-radius:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;}
 .kiosk-key output{font:700 19px ui-monospace,monospace;letter-spacing:.09em;color:var(--kiosk-accent);}
 .kiosk-day-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin-bottom:10px;}
+.kiosk-day-title-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .kiosk-day-tools{align-items:flex-end;}
 .kiosk-export-btn,.kiosk-export-photos{display:inline-grid;place-items:center;width:38px;min-height:36px;padding:0;border:1px solid var(--kiosk-line);border-radius:9px;color:var(--kiosk-accent);}
 .kiosk-export-photos{color:#964014;background:#fff7ed;}
@@ -351,6 +352,18 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-export-config .kiosk-export-fields{margin-top:8px;align-items:end;}
 .kiosk-export-config-status{margin:5px 0 0;color:var(--kiosk-muted);}
 .kiosk-export-dialog [role="alert"]:empty,.kiosk-export-config-status:empty{display:none;}
+.kiosk-period-review{border-top:1px solid var(--kiosk-line);padding-top:8px;}
+.kiosk-period-review summary{cursor:pointer;color:var(--kiosk-accent);font-size:13px;font-weight:750;}
+.kiosk-period-review .kiosk-adjustment-fold-content{display:grid;gap:8px;}
+.kiosk-period-review :is(p,ul){margin:0;}
+.kiosk-period-review p{font-size:12px;color:var(--kiosk-muted);}
+.kiosk-period-review ul{list-style:none;padding:0;font-size:12px;}
+.kiosk-period-issues{max-height:min(28dvh,230px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--purple-border) transparent;}
+.kiosk-period-issues li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;padding:6px 0;border-bottom:1px solid var(--kiosk-line);}
+.kiosk-period-issues li span{display:block;color:var(--kiosk-muted);}
+.kiosk-period-review .kiosk-period-accept{display:flex;align-items:flex-start;gap:6px;}
+.kiosk-period-review textarea{resize:vertical;}
+.kiosk-period-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;}
 @media(max-width:400px){.kiosk-export-dialog .kiosk-export-fields{grid-template-columns:minmax(0,1fr);}}
 .kiosk-day-control{display:grid;gap:4px;}
 .kiosk-day-control-label{font-size:11px;font-weight:700;color:var(--kiosk-muted);}
@@ -5794,7 +5807,10 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
       <div id="kiosk-admin-content" class="kiosk-stack hidden">
         <section class="hidden" id="kiosk-day" aria-labelledby="kiosk-day-title" tabindex="-1">
           <div class="kiosk-day-head">
-            <h2 id="kiosk-day-title">Asistencia diaria</h2>
+            <div class="kiosk-day-title-group">
+              <h2 id="kiosk-day-title">Asistencia diaria</h2>
+              <button type="button" id="kiosk-day-closed" class="kiosk-ghost" aria-haspopup="dialog" hidden>Periodo cerrado</button>
+            </div>
             <div class="kiosk-day-tools">
               <button type="button" id="kiosk-share-trigger" class="kiosk-ghost kiosk-export-btn" aria-label="Liga de checadas" title="Liga de checadas" aria-controls="kiosk-share" aria-expanded="false" aria-haspopup="dialog" popovertarget="kiosk-share" onclick="event.preventDefault();kioskToggleShare(this)">
                 <svg class="kiosk-icon" aria-hidden="true"><use href="#kiosk-icon-link"/></svg>
@@ -5858,6 +5874,21 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                   </div>
                 </div>
                 <p class="kiosk-export-period" id="kiosk-export-period" aria-live="polite"></p>
+                <details class="kiosk-period-review" id="kiosk-period-review" ontoggle="kioskSyncPeriodReview()">
+                  <summary>Revisar y cerrar periodo</summary>
+                  <div class="kiosk-adjustment-fold-content">
+                    <p id="kiosk-period-status" role="status"></p>
+                    <ul id="kiosk-period-issues" class="kiosk-period-issues" aria-label="Jornadas por revisar"></ul>
+                    <label id="kiosk-period-accept-label" class="kiosk-period-accept hidden"><input id="kiosk-period-accept" type="checkbox" onchange="kioskRenderPeriodReview()"> Conservar las incidencias tal como están registradas.</label>
+                    <label id="kiosk-period-reason-label" class="hidden">Motivo de reapertura<textarea id="kiosk-period-reason" class="create-input" rows="2" maxlength="500"></textarea></label>
+                    <ul id="kiosk-period-history" aria-label="Historial de cierres"></ul>
+                    <p id="kiosk-period-error" role="alert"></p>
+                    <div class="kiosk-period-actions">
+                      <button type="button" class="kiosk-primary" id="kiosk-period-change" onclick="kioskSavePeriodReview()" hidden></button>
+                      <button type="button" class="kiosk-ghost" id="kiosk-period-select" onclick="kioskSelectClosedPeriod()" hidden>Ver el periodo cerrado</button>
+                    </div>
+                  </div>
+                </details>
                 <details class="kiosk-export-config" id="kiosk-export-config">
                   <summary>Configurar corte de nómina</summary>
                   <div class="kiosk-export-fields">
@@ -7991,6 +8022,9 @@ let kioskCalendarMonth='';
 let kioskExportRequest=null;
 let kioskPayrollWeekEnd=null;
 let kioskPayrollSaving=false;
+let kioskPeriodReview=null;
+let kioskPeriodSaving=false;
+let kioskReviewReturnRange=null;
 
 function kioskSyncDayControls(){
   const date=document.getElementById('kiosk-day-date').value;
@@ -8130,9 +8164,18 @@ function kioskOpenExport(){
   form.elements.to.max=kioskDayToday;
   form.elements.from.dataset.pickerToday=kioskDayToday;
   form.elements.to.dataset.pickerToday=kioskDayToday;
+  const reviewRange=kioskReviewReturnRange;
+  kioskReviewReturnRange=null;
+  if(reviewRange){
+    form.elements.period.value='range';
+    form.elements.from.value=reviewRange.from;
+    form.elements.to.value=reviewRange.to;
+  }
   form.elements.closeDay.value=kioskPayrollWeekEnd??'';
   document.getElementById('kiosk-export-photos').setAttribute('aria-pressed','false');
   document.getElementById('kiosk-export-config').open=false;
+  document.getElementById('kiosk-period-review').open=Boolean(reviewRange);
+  kioskPeriodReview=null;
   document.getElementById('kiosk-export-error').textContent='';
   document.getElementById('kiosk-export-config-status').textContent='';
   kioskSyncExport();
@@ -8144,6 +8187,7 @@ function kioskCloseExport(dialog){
     dialog.querySelector('.rec-cand-form-picker:popover-open')?.hidePopover();
   }
   kioskExportRequest?.abort();
+  kioskPeriodReview=null;
 }
 
 function kioskToggleExportPhotos(button){
@@ -8157,7 +8201,7 @@ function kioskSyncExport(){
   const form=document.querySelector('#kiosk-export-dialog form');
   const range=form.elements.period.value==='range';
   document.getElementById('kiosk-export-dates').classList.toggle('hidden',!range);
-  const busy=Boolean(kioskExportRequest)||kioskPayrollSaving;
+  const busy=Boolean(kioskExportRequest)||kioskPayrollSaving||kioskPeriodSaving;
   form.elements.from.disabled=!range||busy;
   form.elements.to.disabled=!range||busy;
   form.elements.period.disabled=busy;
@@ -8192,6 +8236,141 @@ function kioskSyncExport(){
   const download=document.getElementById('kiosk-export-download');
   download.disabled=busy||!valid;
   download.textContent=kioskExportRequest?'Descargando…':pdf?'Descargar PDF':'Descargar CSV';
+  kioskSyncPeriodReview();
+}
+
+function kioskSyncPeriodReview(){
+  const details=document.getElementById('kiosk-period-review');
+  if(!details.open||kioskPeriodSaving) return;
+  const form=details.closest('form');
+  const period=kioskExportPeriod(form);
+  const valid=period?.from&&period.to&&period.from<=period.to&&period.to<=kioskDayToday;
+  const key=valid?period.from+'/'+period.to:'';
+  if(kioskPeriodReview?.key===key) return;
+  const state={key,from:period?.from,to:period?.to,busy:Boolean(key)};
+  kioskPeriodReview=state;
+  document.getElementById('kiosk-period-accept').checked=false;
+  document.getElementById('kiosk-period-reason').value='';
+  kioskRenderPeriodReview();
+  if(key) kioskLoadPeriodReview(state);
+}
+
+async function kioskLoadPeriodReview(state){
+  try{
+    state.result=await apiJson(kioskApi+'/attendance/period?'+new URLSearchParams({from:state.from,to:state.to}));
+  }catch(error){
+    state.error=error.message||'No se pudo consultar el periodo.';
+  }finally{
+    state.busy=false;
+    if(state===kioskPeriodReview) kioskRenderPeriodReview();
+  }
+}
+
+function kioskRenderPeriodReview(){
+  const state=kioskPeriodReview;
+  const result=state?.result;
+  const closed=result?.period?.closedAt;
+  const status=document.getElementById('kiosk-period-status');
+  status.textContent=state?.busy?'Consultando jornadas…':!state?.key?'Selecciona un periodo válido.'
+    :closed?'Cerrado. La descarga de este rango corresponde al corte guardado.'
+    :result?.overlap?'Este rango incluye otro periodo cerrado.':!result?''
+    :result.open?'Hay jornadas abiertas. Complétalas antes de cerrar.'
+    :!result.ended?'El periodo aún está en curso.'
+    :result.issues.length===1?'1 jornada con incidencias.':result.issues.length?result.issues.length+' jornadas con incidencias.':'Sin incidencias pendientes.';
+  const issues=document.getElementById('kiosk-period-issues');
+  issues.replaceChildren(...(result?.issues??[]).map(issue=>{
+    const row=document.createElement('li');
+    const info=document.createElement('div');
+    const name=document.createElement('strong');
+    name.textContent=issue.name+' · '+issue.code;
+    const labels=document.createElement('span');
+    labels.textContent=issue.labels.join(' · ');
+    info.append(name,labels);
+    const date=document.createElement('button');
+    date.type='button';
+    date.className='kiosk-ghost';
+    date.textContent=recAgendaDateLabel(issue.date,{day:'numeric',month:'short'});
+    date.setAttribute('aria-label','Abrir asistencia de '+issue.name+' el '+issue.date);
+    date.disabled=kioskPeriodSaving;
+    date.onclick=()=>{
+      kioskReviewReturnRange={from:state.from,to:state.to};
+      document.getElementById('kiosk-export-dialog').close();
+      kioskLoadDay(issue.date);
+    };
+    row.append(info,date);
+    return row;
+  }));
+  document.getElementById('kiosk-period-history').replaceChildren(...(result?.period?.history??[]).map(entry=>{
+    const row=document.createElement('li');
+    const time=new Intl.DateTimeFormat('es-MX',{dateStyle:'short',timeStyle:'short',timeZone:result.timeZone}).format(new Date(entry.at));
+    row.textContent=(entry.action==='close'?'Cerrado':'Reabierto')+' · '+entry.actorName+' · '+time+(entry.reason?' · '+entry.reason:'');
+    return row;
+  }));
+  const ready=result?.ended&&!result.open&&!result.overlap;
+  const accept=Boolean(!closed&&ready&&result.issues.length);
+  const checkbox=document.getElementById('kiosk-period-accept');
+  checkbox.disabled=kioskPeriodSaving;
+  document.getElementById('kiosk-period-accept-label').classList.toggle('hidden',!accept);
+  document.getElementById('kiosk-period-reason-label').classList.toggle('hidden',!closed);
+  document.getElementById('kiosk-period-reason').disabled=kioskPeriodSaving;
+  const button=document.getElementById('kiosk-period-change');
+  button.hidden=!closed&&!ready;
+  button.disabled=kioskPeriodSaving||Boolean(accept&&!checkbox.checked);
+  button.textContent=kioskPeriodSaving?'Guardando…':closed?'Reabrir periodo':'Cerrar periodo';
+  const select=document.getElementById('kiosk-period-select');
+  select.hidden=!result?.overlap;
+  select.disabled=kioskPeriodSaving;
+  document.getElementById('kiosk-period-error').textContent=state?.error??'';
+}
+
+function kioskSelectClosedPeriod(){
+  const overlap=kioskPeriodReview?.result?.overlap;
+  if(!overlap) return;
+  const form=document.querySelector('#kiosk-export-dialog form');
+  form.elements.period.value='range';
+  form.elements.from.value=overlap.from;
+  form.elements.to.value=overlap.to;
+  kioskSyncExport();
+}
+
+async function kioskSavePeriodReview(){
+  const state=kioskPeriodReview;
+  const button=document.getElementById('kiosk-period-change');
+  if(!state?.result||button.hidden||button.disabled||kioskPeriodSaving) return;
+  const closedAt=state.result.period?.closedAt;
+  const input=document.getElementById('kiosk-period-reason');
+  const reason=input.value.trim();
+  if(closedAt&&reason.length<3){
+    state.error='Escribe el motivo para reabrir el periodo.';
+    kioskRenderPeriodReview();
+    input.focus();
+    return;
+  }
+  const body={from:state.from,to:state.to,...(closedAt?{action:'reopen',closedAt,reason}
+    :{action:'close',acceptIncidents:document.getElementById('kiosk-period-accept').checked})};
+  kioskPeriodSaving=true;
+  state.error='';
+  kioskSyncExport();
+  kioskRenderPeriodReview();
+  try{
+    await apiJson(kioskApi+'/attendance/period',{method:'POST',body:JSON.stringify(body)});
+    if(state===kioskPeriodReview) {
+      state.busy=true;
+      document.getElementById('kiosk-period-accept').checked=false;
+      input.value='';
+      await kioskLoadPeriodReview(state);
+      const date=document.getElementById('kiosk-day-date').value;
+      if(state===kioskPeriodReview&&state.from<=date&&date<=state.to) kioskLoadDay(date);
+    }
+  }catch(error){
+    state.error=error.message||'No se pudo guardar el periodo.';
+  }finally{
+    kioskPeriodSaving=false;
+    if(document.getElementById('kiosk-export-dialog').open) {
+      kioskSyncExport();
+      if(state===kioskPeriodReview) kioskRenderPeriodReview();
+    }
+  }
 }
 
 async function kioskSavePayrollCalendar(){
@@ -8573,7 +8752,7 @@ function kioskOpenPunchDetail(punch,person,day,showPhoto=false){
   const belongsToDay=owned.some(item=>item.ordinal===punch.ordinal);
   const carried=!belongsToDay&&person.carriedIn&&(!owned.length||punch.recordedAt<owned[0].recordedAt);
   const edit=document.getElementById('kiosk-punch-edit');
-  edit.hidden=!belongsToDay&&!carried;
+  edit.hidden=Boolean(day.closedPeriod)||!belongsToDay&&!carried;
   edit.onclick=()=>{
     if(edit.getAttribute('aria-expanded')==='true'){
       kioskCancelAdjustment();
@@ -9279,6 +9458,13 @@ async function kioskLoadDay(date=''){
     const result=await apiJson(kioskApi+'/daily'+(date?'?date='+encodeURIComponent(date):''));
     if(request!==kioskDayVersion)return;
     kioskDayToday=result.today;
+    const closedBadge=document.getElementById('kiosk-day-closed');
+    closedBadge.hidden=!result.closedPeriod;
+    closedBadge.onclick=result.closedPeriod?()=>{
+      const {from,to}=result.closedPeriod;
+      kioskReviewReturnRange={from,to};
+      kioskOpenExport();
+    }:null;
     field.value=result.date;
     const historical=result.date!==result.today;
     const statuses={
@@ -9351,7 +9537,7 @@ async function kioskLoadDay(date=''){
       const outcome=document.createElement('div');
       outcome.className='kiosk-day-outcome';
       outcome.append(badge);
-      if(attendance){
+      if(attendance&&!result.closedPeriod){
         const review=document.createElement('button');
         review.type='button';
         review.className='kiosk-ghost kiosk-adjustment-trigger';

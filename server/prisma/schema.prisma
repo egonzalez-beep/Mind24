@@ -105,6 +105,20 @@ model KioskClock {
   createdAt      DateTime     @default(now())
 
   employees KioskEmployee[]
+  attendancePeriods KioskAttendancePeriod[]
+}
+
+model KioskAttendancePeriod {
+  id        String @id @default(cuid())
+  clockId   String
+  clock     KioskClock @relation(fields: [clockId], references: [id], onDelete: Cascade)
+  from      DateTime @db.Date
+  to        DateTime @db.Date
+  closedAt  DateTime? @db.Timestamptz(6)
+  snapshot  Json
+  history   Json
+
+  @@unique([clockId, from, to])
 }
 
 model KioskEmployee {

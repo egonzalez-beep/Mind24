@@ -464,6 +464,7 @@ reportEvidence.photo = { jpeg: Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]) };
 reportEmployees[0].punches[0].photoStatus = 'CAPTURED';
 reportEmployees[0].punches[1].photoStatus = 'DELETED';
 const reportDb = {
+  kioskAttendancePeriod: { findFirst: async () => null },
   kioskClock: {
     async updateMany({ where, data }) {
       const clock = clocks.find(({ organizationId }) => organizationId === where.organizationId);

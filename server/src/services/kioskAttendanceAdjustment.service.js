@@ -53,11 +53,11 @@ async function checkPunchSequence(tx, employeeId, changes, original) {
 export async function saveKioskAttendanceAdjustment(admin, employeeId, input, db = prisma, clock = () => new Date()) {
   return db.$transaction(async (tx) => {
     const [employee] = await tx.$queryRaw`
-      SELECT employee."createdAt", k."timeZone", k."incidentReasons"
+      SELECT employee."createdAt", k."id" AS "clockId", k."timeZone", k."incidentReasons"
       FROM "KioskEmployee" employee
       JOIN "KioskClock" k ON k."id" = employee."clockId"
       WHERE employee."id" = ${employeeId} AND k."organizationId" = ${admin.organizationId}
-      FOR UPDATE OF employee
+      FOR UPDATE OF employee FOR SHARE OF k
     `;
     if (!employee) throw adjustmentError('NOT_FOUND', 'No se encontró al colaborador.');
     const requestKey = { employeeId, requestId: input.requestId };
@@ -70,12 +70,18 @@ export async function saveKioskAttendanceAdjustment(admin, employeeId, input, db
     const loadDay = () => getKioskDailyAttendance(admin.organizationId, input.date, tx, now, employeeId);
     const person = (await loadDay()).people[0];
     if (!person) throw adjustmentError('NOT_FOUND', 'No hay una jornada del colaborador para esa fecha.');
+    const date = new Date(input.date);
+    const closed = await tx.kioskAttendancePeriod.findFirst({
+      where: { clockId: employee.clockId, from: { lte: date }, to: { gte: date }, closedAt: { not: null } },
+      select: { id: true },
+    });
+    if (closed) throw adjustmentError('CONFLICT', 'Reabre el periodo antes de ajustar esta jornada.');
 
     if (!employee.incidentReasons.includes(input.reason)) {
       throw adjustmentError('CONFLICT', 'Elige un motivo vigente del catálogo.');
     }
     const data = {
-      ...requestKey, date: new Date(input.date), action: input.action, reason: input.reason,
+      ...requestKey, date, action: input.action, reason: input.reason,
       note: input.note?.trim() || null, isCatalogReason: true,
       actorId: admin.id, actorName: admin.fullName, createdAt: now,
     };
