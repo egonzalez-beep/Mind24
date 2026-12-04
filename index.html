@@ -299,6 +299,11 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-share-art{width:clamp(94px,11vw,150px);height:auto;flex:none;}
 .kiosk-share-choices,.kiosk-person-actions,.kiosk-day-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .kiosk-share-choices{margin-top:12px;}
+.rec-cand-form-picker.kiosk-share-popover:popover-open{display:block;padding:14px;}
+.kiosk-share-popover h3{margin:0;font-size:16px;color:var(--kiosk-ink);}
+.kiosk-share-popover p{margin:4px 0 0;color:var(--kiosk-muted);font-size:12px;}
+.kiosk-share-popover .kiosk-share-choices{margin-top:8px;}
+.kiosk-share-popover #kiosk-copy-status:not(:empty){display:block;margin-top:8px;}
 .kiosk-address{margin-top:10px;font-size:12px;color:var(--kiosk-accent);}
 .kiosk-address summary{width:fit-content;cursor:pointer;margin-bottom:6px;font-weight:700;}
 .kiosk-admin .create-input{min-width:0;min-height:38px;width:100%;background:#fcf9ff;border-color:#e2d5ed;color:var(--kiosk-ink);}
@@ -426,7 +431,9 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-photo-missing{color:#8a461f;}
 .kiosk-photo-dialog-image{display:block;max-width:100%;max-height:52dvh;object-fit:contain;margin:auto;border-radius:10px;}
 .kiosk-photo-dialog-image[hidden]{display:none;}
-#kiosk-photo-dialog:has(#kiosk-punch-detail-view:not([hidden])){width:min(740px,calc(100% - 24px));}
+#kiosk-photo-dialog,#kiosk-adjustment-dialog{--kiosk-adjustment-top:clamp(12px,12dvh,96px);inset-block:var(--kiosk-adjustment-top) auto;margin-block:0;max-height:calc(100dvh - var(--kiosk-adjustment-top) - 12px);}
+#kiosk-photo-dialog{width:min(740px,calc(100% - 24px));}
+#kiosk-adjustment-dialog form,#kiosk-punch-detail-view{max-height:calc(100dvh - var(--kiosk-adjustment-top) - 14px);}
 .kiosk-employee-head.kiosk-punch-detail-head{justify-content:flex-start;flex-wrap:wrap;gap:6px 12px;}
 .kiosk-employee-head.kiosk-punch-detail-head h3{font-size:16px;color:var(--kiosk-ink);}
 .kiosk-punch-detail-head #kiosk-photo-caption,.kiosk-punch-detail-tools{margin:0;min-width:0;color:var(--kiosk-muted);font-size:13px;font-weight:400;}
@@ -435,7 +442,18 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-punch-detail-tools .kiosk-punch-evidence{min-height:32px;}
 .kiosk-punch-detail-tools [hidden],#kiosk-punch-detail-location:empty{display:none;}
 .kiosk-punch-detail-original{margin:0 0 8px;color:var(--kiosk-muted);font-size:12px;}
-#kiosk-punch-detail-view:not([hidden]){display:flex;flex-direction:column;max-height:calc(100dvh - 26px);}
+#kiosk-punch-detail-view{display:flex;flex-direction:column;}
+.kiosk-adjustment-fold{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows 210ms ease,opacity 160ms ease;}
+.kiosk-adjustment-fold.is-open{grid-template-rows:1fr;opacity:1;}
+.kiosk-adjustment-fold-content{min-height:0;overflow:hidden;}
+#kiosk-punch-edit-panel .kiosk-adjustment-fold{transition:none;}
+#kiosk-punch-edit-panel form{max-height:none;border:1px solid var(--kiosk-line);border-radius:12px;background:#fff;margin:0 0 12px;}
+#kiosk-punch-edit-panel .kiosk-employee-head{background:transparent;border-bottom:0;padding-bottom:6px;}
+#kiosk-punch-edit-panel .kiosk-employee-head button,#kiosk-punch-edit-panel #kiosk-adjustment-person{display:none;}
+#kiosk-punch-edit-panel .kiosk-employee-head h3{font-size:15px;}
+#kiosk-punch-edit-panel .kiosk-employee-body{overflow:visible;padding-top:6px;}
+#kiosk-punch-edit[aria-expanded="true"]{background:#ede2f8;border-color:#c7a2e1;}
+@media(prefers-reduced-motion:reduce){.kiosk-adjustment-fold{transition:none;}}
 #kiosk-photo-status{margin:8px 0;}
 #kiosk-photo-status:empty{display:none;}
 #kiosk-photo-actions{margin-top:8px;text-align:end;}
@@ -5766,6 +5784,9 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
           <div class="kiosk-day-head">
             <h2 id="kiosk-day-title">Asistencia diaria</h2>
             <div class="kiosk-day-tools">
+              <button type="button" id="kiosk-share-trigger" class="kiosk-ghost kiosk-export-btn" aria-label="Liga de checadas" title="Liga de checadas" aria-controls="kiosk-share" aria-expanded="false" aria-haspopup="dialog" popovertarget="kiosk-share" onclick="event.preventDefault();kioskToggleShare(this)">
+                <svg class="kiosk-icon" aria-hidden="true"><use href="#kiosk-icon-link"/></svg>
+              </button>
               <div class="kiosk-day-control">
                 <span class="kiosk-day-control-label" id="kiosk-day-date-label">Fecha</span>
                 <input type="hidden" id="kiosk-day-date">
@@ -5875,14 +5896,17 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                 <button type="button" class="kiosk-ghost" data-adjustment-mode="JUSTIFY" onclick="kioskSetAdjustmentMode(this.dataset.adjustmentMode)">Justificar</button>
                 <button type="button" class="kiosk-ghost" data-adjustment-mode="ADD_PUNCH" onclick="kioskSetAdjustmentMode(this.dataset.adjustmentMode)">Agregar checada</button>
               </div>
-              <fieldset class="kiosk-adjustment-panel" data-adjustment-panel="JUSTIFY">
+              <div class="kiosk-adjustment-fold" inert><div class="kiosk-adjustment-fold-content">
+              <fieldset class="kiosk-adjustment-panel" data-adjustment-panel="JUSTIFY" disabled>
                 <div class="kiosk-adjustment-field">
                   <span id="kiosk-adjustment-incident-label">Incidencia</span>
                   <select name="incident" class="create-input" aria-labelledby="kiosk-adjustment-incident-label" hidden required></select>
                   <button type="button" id="kiosk-adjustment-incident-trigger" class="create-input rec-cand-form-picker-trigger" aria-labelledby="kiosk-adjustment-incident-label kiosk-adjustment-incident-trigger" aria-controls="kiosk-adjustment-picker" aria-expanded="false" aria-haspopup="dialog" popovertarget="kiosk-adjustment-picker" onclick="event.preventDefault();kioskOpenAdjustmentPicker(this)"><span></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
                 </div>
               </fieldset>
-              <fieldset class="kiosk-adjustment-panel" data-adjustment-panel="ADD_PUNCH">
+              </div></div>
+              <div class="kiosk-adjustment-fold" inert><div class="kiosk-adjustment-fold-content">
+              <fieldset class="kiosk-adjustment-panel" data-adjustment-panel="ADD_PUNCH" disabled>
                 <div class="kiosk-adjustment-field">
                   <span id="kiosk-adjustment-movement-label">Movimiento</span>
                   <select name="movement" class="create-input" aria-labelledby="kiosk-adjustment-movement-label" onchange="kioskSyncAdjustmentAdd()" hidden required>
@@ -5903,10 +5927,13 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                   </fieldset>
                 </div>
               </fieldset>
-              <fieldset class="kiosk-adjustment-panel" data-adjustment-panel="EDIT_PUNCH">
+              </div></div>
+              <div class="kiosk-adjustment-fold" inert><div class="kiosk-adjustment-fold-content">
+              <fieldset class="kiosk-adjustment-panel" data-adjustment-panel="EDIT_PUNCH" disabled>
                 <div data-adjustment-time="edit">Hora corregida</div>
                 <p class="kiosk-adjustment-date" data-adjustment-date="edit"></p>
               </fieldset>
+              </div></div>
               <div class="kiosk-adjustment-field kiosk-adjustment-reason-field">
                 <span id="kiosk-adjustment-reason-label">Motivo de incidencia</span>
                 <select name="incidentReason" class="create-input" aria-labelledby="kiosk-adjustment-reason-label" hidden></select>
@@ -5949,10 +5976,11 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                 <time id="kiosk-punch-detail-time"></time>
                 <div id="kiosk-punch-detail-location"></div>
                 <button type="button" class="kiosk-punch-evidence" id="kiosk-punch-photo-open" aria-label="Ver foto" title="Ver foto" hidden><svg class="kiosk-icon" aria-hidden="true"><use href="#kiosk-icon-camera"/></svg></button>
-                <button type="button" class="kiosk-punch-evidence" id="kiosk-punch-edit" aria-label="Editar hora" title="Editar hora"><svg class="kiosk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11-1 5Z"/></svg></button>
+                <button type="button" class="kiosk-punch-evidence" id="kiosk-punch-edit" aria-label="Editar hora" title="Editar hora" aria-controls="kiosk-punch-edit-panel" aria-expanded="false"><svg class="kiosk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11-1 5Z"/></svg></button>
               </div>
             </header>
-            <div class="kiosk-employee-body">
+            <div class="kiosk-employee-body" id="kiosk-punch-detail-body" onscroll="kioskTrackAdjustmentPicker()">
+              <div class="kiosk-adjustment-fold" id="kiosk-punch-edit-panel" inert><div class="kiosk-adjustment-fold-content" id="kiosk-punch-edit-content"></div></div>
               <p id="kiosk-punch-detail-original" class="kiosk-punch-detail-original" hidden></p>
               <p id="kiosk-photo-status" class="kiosk-photo-hint" role="status"></p>
               <img id="kiosk-photo-image" class="kiosk-photo-dialog-image" alt="Evidencia fotográfica de la checada" hidden>
@@ -6060,9 +6088,9 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
             </div>
           </div>
         </template>
-        <section class="kiosk-card kiosk-share" id="kiosk-share" aria-labelledby="kiosk-share-title" tabindex="-1">
+        <div class="rec-cand-ms-menu rec-cand-form-picker kiosk-share kiosk-share-popover" id="kiosk-share" popover="auto" role="dialog" aria-labelledby="kiosk-share-title" onbeforetoggle="kioskShareState(event)">
           <div class="kiosk-share-intro">
-            <div><h2 id="kiosk-share-title">Liga de checadas</h2><p>Abre la liga desde la tablet donde checa tu equipo.</p></div>
+            <div><h3 id="kiosk-share-title">Liga de checadas</h3><p>Abre la liga desde la tablet donde checa tu equipo.</p></div>
             <svg class="kiosk-share-art" viewBox="0 0 170 110" aria-hidden="true" focusable="false">
               <path d="M25 91C11 72 36 29 73 20c32-8 70 2 79 30 6 22-10 44-36 50-24 5-76 6-91-9Z" fill="#fbe6de"/>
               <g transform="translate(41 15) rotate(-8 46 44)">
@@ -6078,14 +6106,14 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
             </svg>
           </div>
           <div class="kiosk-share-choices">
-            <button type="button" class="kiosk-primary" onclick="kioskCopyLink()"><svg class="kiosk-icon" aria-hidden="true"><use href="#kiosk-icon-link"/></svg>Copiar liga</button>
+            <button type="button" class="kiosk-primary" id="kiosk-share-copy" onclick="kioskCopyLink()"><svg class="kiosk-icon" aria-hidden="true"><use href="#kiosk-icon-link"/></svg>Copiar liga</button>
             <a class="kiosk-open" id="kiosk-open" target="_blank" rel="noopener noreferrer">Abrir checador<svg class="kiosk-icon" aria-hidden="true"><use href="#kiosk-icon-external"/></svg></a>
           </div>
           <details class="kiosk-address"><summary>Ver dirección</summary>
             <input id="kiosk-link" class="create-input" type="text" aria-label="Liga de checadas" readonly>
           </details>
           <span id="kiosk-copy-status" class="kiosk-person-meta" role="status"></span>
-        </section>
+        </div>
       </div>
     </div>
   </main>
@@ -8263,6 +8291,7 @@ function kioskOnLeave(){
   kioskDayVersion++;
   clearInterval(kioskDayTimelineTimer);
   kioskCloseCalendar(false);
+  document.getElementById('kiosk-share').hidePopover?.();
   kioskExportRequest?.abort();
   kioskExportRequest=null;
   document.getElementById('kiosk-employee-dialog').close();
@@ -8328,11 +8357,9 @@ function kioskRender(clock){
   const rows=document.getElementById('kiosk-people');
   rows.replaceChildren();
   document.getElementById('kiosk-empty').classList.toggle('hidden',clock.employees.length>0);
-  document.getElementById('kiosk-day').classList.toggle('hidden',clock.employees.length===0);
-  if(clock.employees.length){
-    const selected=document.getElementById('kiosk-day-date').value;
-    kioskLoadDay(selected===kioskDayToday?'':selected);
-  }
+  document.getElementById('kiosk-day').classList.remove('hidden');
+  const selected=document.getElementById('kiosk-day-date').value;
+  kioskLoadDay(selected===kioskDayToday?'':selected);
   for(const person of clock.employees){
     const row=document.createElement('li');
     row.className='kiosk-person';
@@ -8490,7 +8517,7 @@ function kioskClosePunchDetail(){
 function kioskCancelPunchDetail(event){
   if(kioskAdjustmentSaving||kioskIncidentReasonsSaving){
     event.preventDefault();
-  }else if(document.getElementById('kiosk-punch-detail-view').hidden){
+  }else if(document.getElementById('kiosk-punch-edit').getAttribute('aria-expanded')==='true'){
     event.preventDefault();
     kioskCancelAdjustment();
   }
@@ -8530,6 +8557,10 @@ function kioskOpenPunchDetail(punch,person,day,showPhoto=false){
   const edit=document.getElementById('kiosk-punch-edit');
   edit.hidden=!belongsToDay&&!carried;
   edit.onclick=()=>{
+    if(edit.getAttribute('aria-expanded')==='true'){
+      kioskCancelAdjustment();
+      return;
+    }
     const editDay=carried?{...day,date:tcMetricsAddDaysYmd(day.date,-1)}:day;
     const nextDay=carried||Date.parse(punch.recordedAt)>=Date.parse(day.nextDayAt);
     kioskStartPunchEdit(person,editDay,punch,nextDay);
@@ -8754,8 +8785,11 @@ function kioskSetAdjustmentMode(mode){
     tab.setAttribute('aria-pressed',String(tab.dataset.adjustmentMode===mode));
   }
   for(const panel of form.querySelectorAll('[data-adjustment-panel]')){
-    panel.hidden=panel.dataset.adjustmentPanel!==mode;
-    panel.disabled=panel.hidden;
+    const active=panel.dataset.adjustmentPanel===mode;
+    const fold=panel.closest('.kiosk-adjustment-fold');
+    fold.classList.toggle('is-open',active);
+    fold.inert=!active;
+    panel.disabled=!active;
   }
   document.getElementById('kiosk-adjustment-reason-label').textContent=mode==='JUSTIFY'?'Motivo de incidencia':'Etiqueta del ajuste';
   document.getElementById('kiosk-adjustment-error').textContent='';
@@ -8979,7 +9013,7 @@ function kioskTrackAdjustmentPicker(){
   if(!trigger) return;
   const picker=document.getElementById('kiosk-adjustment-picker');
   const field=trigger.getBoundingClientRect();
-  const body=trigger.closest('.kiosk-employee-body').getBoundingClientRect();
+  const body=(trigger.closest('#kiosk-punch-detail-body')||trigger.closest('.kiosk-employee-body')).getBoundingClientRect();
   if(field.bottom<=body.top||field.top>=body.bottom) kioskCloseAdjustmentPicker();
   else m24PositionAnchoredPicker(picker,trigger);
 }
@@ -9048,6 +9082,7 @@ function kioskResetAdjustmentForm(person,day,punch=null){
 
 function kioskOpenAdjustment(person,day){
   if(kioskAdjustmentSaving||kioskIncidentReasonsSaving) return;
+  kioskRestorePunchDetail();
   const form=kioskResetAdjustmentForm(person,day);
   const adjustments=person.adjustments||[];
   const punches=person.attendance.punches;
@@ -9078,14 +9113,23 @@ function kioskStartPunchEdit(person,day,punch,nextDay){
   if(kioskAdjustmentSaving||kioskIncidentReasonsSaving) return;
   const form=kioskResetAdjustmentForm(person,day,punch);
   const dialog=document.getElementById('kiosk-photo-dialog');
-  dialog.append(form,document.getElementById('kiosk-adjustment-picker'));
-  dialog.setAttribute('aria-labelledby','kiosk-adjustment-title');
-  document.getElementById('kiosk-punch-detail-view').hidden=true;
+  document.getElementById('kiosk-punch-edit-content').append(form);
+  dialog.append(document.getElementById('kiosk-adjustment-picker'));
   document.getElementById('kiosk-adjustment-history').hidden=true;
   kioskSetAdjustmentMode('EDIT_PUNCH');
   kioskAdjustmentState.editNextDay=nextDay;
   kioskSyncAdjustmentEdit(form,punch,day,nextDay);
+  kioskSetPunchEditExpanded(true);
+  const body=document.getElementById('kiosk-punch-detail-body');
+  if(body.scrollTop) body.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
   document.getElementById('kiosk-adjustment-title').focus({preventScroll:true});
+}
+
+function kioskSetPunchEditExpanded(expanded){
+  const panel=document.getElementById('kiosk-punch-edit-panel');
+  panel.classList.toggle('is-open',expanded);
+  panel.inert=!expanded;
+  document.getElementById('kiosk-punch-edit').setAttribute('aria-expanded',String(expanded));
 }
 
 function kioskRestorePunchDetail(){
@@ -9093,17 +9137,18 @@ function kioskRestorePunchDetail(){
   const form=dialog.querySelector('#kiosk-adjustment-form');
   if(!form) return;
   kioskCloseAdjustmentPicker();
+  kioskSetPunchEditExpanded(false);
   document.getElementById('kiosk-adjustment-dialog').append(form,document.getElementById('kiosk-adjustment-picker'));
-  document.getElementById('kiosk-punch-detail-view').hidden=false;
-  dialog.setAttribute('aria-labelledby','kiosk-photo-title');
-  if(dialog.open) document.getElementById('kiosk-punch-edit').focus();
 }
 
 function kioskCancelAdjustment(){
   if(kioskAdjustmentSaving||kioskIncidentReasonsSaving) return;
   const dialog=document.getElementById('kiosk-adjustment-form').closest('dialog');
-  if(dialog.id==='kiosk-photo-dialog') kioskRestorePunchDetail();
-  else dialog.close();
+  if(dialog.id==='kiosk-photo-dialog'){
+    kioskCloseAdjustmentPicker();
+    kioskSetPunchEditExpanded(false);
+    document.getElementById('kiosk-punch-edit').focus({preventScroll:true});
+  }else dialog.close();
 }
 
 async function kioskSaveAdjustment(event){
@@ -9508,6 +9553,45 @@ function kioskSaveEmployee(event){
       requiresPunchLocation:fields.has('requiresPunchLocation'),
     },fullName,form);
   }
+}
+
+function kioskTrackShare(){
+  const picker=document.getElementById('kiosk-share');
+  if(!picker.matches(':popover-open')) return;
+  const trigger=document.getElementById('kiosk-share-trigger');
+  const anchor=trigger.getBoundingClientRect();
+  const view=trigger.closest('main').getBoundingClientRect();
+  if(anchor.bottom<=view.top||anchor.top>=view.bottom) picker.hidePopover();
+  else m24PositionAnchoredPicker(picker,trigger);
+}
+
+function kioskShareState(event){
+  const trigger=document.getElementById('kiosk-share-trigger');
+  const main=trigger.closest('main');
+  const open=event.newState==='open';
+  trigger.setAttribute('aria-expanded',String(open));
+  if(open){
+    window.addEventListener('resize',kioskTrackShare);
+    main.addEventListener('scroll',kioskTrackShare,{passive:true});
+  }else{
+    window.removeEventListener('resize',kioskTrackShare);
+    main.removeEventListener('scroll',kioskTrackShare);
+  }
+}
+
+function kioskToggleShare(trigger){
+  const picker=document.getElementById('kiosk-share');
+  if(typeof picker.showPopover!=='function'||!document.getElementById('kiosk-link').value) return;
+  if(picker.matches(':popover-open')){
+    picker.hidePopover();
+    trigger.focus();
+    return;
+  }
+  kioskCloseCalendar(false);
+  document.getElementById('kiosk-copy-status').textContent='';
+  m24PositionAnchoredPicker(picker,trigger);
+  picker.showPopover({source:trigger});
+  document.getElementById('kiosk-share-copy').focus({preventScroll:true});
 }
 
 async function kioskCopyLink(){

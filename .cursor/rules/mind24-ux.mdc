@@ -1,0 +1,15 @@
+---
+description: Criterios de UX, alcance y validación de Mind24
+alwaysApply: true
+---
+
+# Experiencia de producto de Mind24
+
+- Reutiliza los controles de Mind24 en las nuevas pantallas. Los desplegables, selectores de fecha, calendarios y editores de hora deben mostrar los componentes del producto. Si un campo nativo sirve como soporte interno o alternativa de compatibilidad, conserva su etiqueta, estado y validación.
+- Mantén el contexto al editar. Si una acción forma parte del detalle abierto, despliega sus campos dentro de ese mismo panel y conserva el encabezado, el ancho y la posición. Usa transiciones breves al expandir, contraer o alternar secciones, con una variante sin movimiento cuando el usuario así lo prefiera.
+- Al abrir un editor móvil, deja que la persona elija cuándo enfocar un campo de texto o de hora. Un desplegable debe poder cerrarse desde su propio botón, al seleccionar y con Escape. Sincroniza el estado perceptible, el atributo `aria-expanded` y el foco.
+- Usa los iconos SVG y los estados visuales existentes. Los botones sin texto necesitan un nombre accesible. Agrupa las acciones con el dato que modifican y muestra los controles que correspondan al estado de la vista. Las acciones deben seguir siendo fáciles de alcanzar en pantallas estrechas.
+- Cuida el alcance autorizado. Revisa primero qué existe y qué se puede reutilizar. Si una duda cambia permisos, reglas de negocio, datos, el flujo del usuario o el alcance, aclárala antes de implementar. Resuelve los detalles reversibles de presentación con los patrones del producto.
+- Antes de dar por listo un cambio visual, prueba el recorrido relevante en Chrome o Edge en escritorio y móvil. Como referencia usa 1280, 390 y 320 px cuando se modifica una interfaz adaptable. Comprueba que cabe el contenido y que abrir, cerrar, cancelar y guardar dejan la vista y el foco donde corresponde.
+- Cuando cambies el HTML principal, ejecuta `node server/scripts/sync-index-html.mjs`. Comprueba que las dos copias sean idénticas, que pase `git diff --check` y que pasen las pruebas pertinentes. Reporta los bloqueos de integración y distingue las pruebas simuladas de las verificaciones reales.
+- Agrupa ajustes relacionados antes de publicar. Haz el commit y el push dentro del alcance autorizado y verifica el despliegue cuando tengas acceso.
