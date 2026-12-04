@@ -348,12 +348,11 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-export-actions .kiosk-primary{border-radius:10px 0 0 10px;}
 .kiosk-export-actions .kiosk-export-photos{width:42px;border-radius:0 10px 10px 0;border-inline-start:0;}
 .kiosk-export-config{border-top:1px solid var(--kiosk-line);padding-top:10px;font-size:12px;}
-.kiosk-export-config summary{color:var(--kiosk-accent);cursor:pointer;font-weight:700;}
 .kiosk-export-config .kiosk-export-fields{margin-top:8px;align-items:end;}
 .kiosk-export-config-status{margin:5px 0 0;color:var(--kiosk-muted);}
 .kiosk-export-dialog [role="alert"]:empty,.kiosk-export-config-status:empty{display:none;}
 .kiosk-period-review{border-top:1px solid var(--kiosk-line);padding-top:8px;}
-.kiosk-period-review summary{cursor:pointer;color:var(--kiosk-accent);font-size:13px;font-weight:750;}
+.kiosk-period-review summary{font-size:13px;}
 .kiosk-period-review .kiosk-adjustment-fold-content{display:grid;gap:8px;}
 .kiosk-period-review :is(p,ul){margin:0;}
 .kiosk-period-review p{font-size:12px;color:var(--kiosk-muted);}
@@ -514,19 +513,22 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-adjustment-history-note{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0;padding:5px 8px;border-radius:6px;background:#fffae8;color:#694c20;}
 .kiosk-adjustment-reason-field{margin-top:12px;}
 .kiosk-reasons-config{margin-top:12px;border-top:1px solid var(--kiosk-line);padding-top:9px;}
-.kiosk-reasons-config summary{display:flex;align-items:center;gap:6px;width:fit-content;cursor:pointer;color:var(--kiosk-accent);font-size:12px;font-weight:700;list-style:none;}
-.kiosk-reasons-config summary::-webkit-details-marker{display:none;}
-.kiosk-reasons-config summary .kiosk-icon{width:14px;height:14px;transition:transform 150ms ease;}
-.kiosk-reasons-config[open] summary .kiosk-icon{transform:rotate(180deg);}
+.kiosk-reasons-config summary{font-size:12px;}
+.kiosk-fold summary{display:flex;align-items:center;gap:6px;width:fit-content;cursor:pointer;color:var(--kiosk-accent);font-weight:700;list-style:none;}
+.kiosk-fold summary::-webkit-details-marker{display:none;}
+.kiosk-fold summary .kiosk-icon{width:14px;height:14px;transition:transform 150ms ease;}
+.kiosk-fold[open] summary .kiosk-icon{transform:rotate(180deg);}
+.kiosk-export-dialog select+.rec-cand-form-picker-trigger svg{transition:transform 150ms ease;}
+.kiosk-export-dialog select+.rec-cand-form-picker-trigger[aria-expanded="true"] svg{transform:rotate(180deg);}
 @media(prefers-reduced-motion:no-preference){
   @supports(interpolate-size:allow-keywords){
-    .kiosk-reasons-config{interpolate-size:allow-keywords;}
-    .kiosk-reasons-config::details-content{block-size:0;overflow:clip;transition:block-size 220ms ease-in-out,content-visibility 220ms allow-discrete;}
-    .kiosk-reasons-config[open]::details-content{block-size:auto;}
+    .kiosk-fold{interpolate-size:allow-keywords;}
+    .kiosk-fold::details-content{block-size:0;overflow:clip;transition:block-size 220ms ease-in-out,content-visibility 220ms allow-discrete;}
+    .kiosk-fold[open]::details-content{block-size:auto;}
   }
 }
 @media(prefers-reduced-motion:reduce){
-  .kiosk-adjustment-field .rec-cand-form-picker-trigger svg,.kiosk-reasons-config summary .kiosk-icon{transition:none;}
+  .kiosk-adjustment-field .rec-cand-form-picker-trigger svg,.kiosk-fold summary .kiosk-icon,.kiosk-export-dialog select+.rec-cand-form-picker-trigger svg{transition:none;}
 }
 .kiosk-reasons-list{display:grid;gap:6px;margin-top:8px;}
 .kiosk-reasons-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;}
@@ -5874,8 +5876,8 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                   </div>
                 </div>
                 <p class="kiosk-export-period" id="kiosk-export-period" aria-live="polite"></p>
-                <details class="kiosk-period-review" id="kiosk-period-review" ontoggle="kioskSyncPeriodReview()">
-                  <summary>Revisar y cerrar periodo</summary>
+                <details class="kiosk-period-review kiosk-fold" id="kiosk-period-review" ontoggle="kioskSyncPeriodReview()">
+                  <summary>Incidencias pendientes <svg class="kiosk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
                   <div class="kiosk-adjustment-fold-content">
                     <p id="kiosk-period-status" role="status"></p>
                     <ul id="kiosk-period-issues" class="kiosk-period-issues" aria-label="Jornadas por revisar"></ul>
@@ -5889,8 +5891,8 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                     </div>
                   </div>
                 </details>
-                <details class="kiosk-export-config" id="kiosk-export-config">
-                  <summary>Configurar corte de nómina</summary>
+                <details class="kiosk-export-config kiosk-fold" id="kiosk-export-config">
+                  <summary>Configurar corte de nómina <svg class="kiosk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
                   <div class="kiosk-export-fields">
                     <div class="kiosk-export-field">
                       <label for="kiosk-export-close-day">Día de cierre semanal</label>
@@ -5991,7 +5993,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                 <select name="incidentReason" class="create-input" aria-labelledby="kiosk-adjustment-reason-label" hidden></select>
                 <button type="button" id="kiosk-adjustment-reason-trigger" class="create-input rec-cand-form-picker-trigger" aria-labelledby="kiosk-adjustment-reason-label kiosk-adjustment-reason-trigger" aria-controls="kiosk-adjustment-picker" aria-expanded="false" aria-haspopup="dialog" popovertarget="kiosk-adjustment-picker" onclick="event.preventDefault();kioskOpenAdjustmentPicker(this)"><span></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
               </div>
-              <details class="kiosk-reasons-config" id="kiosk-reasons-config">
+              <details class="kiosk-reasons-config kiosk-fold" id="kiosk-reasons-config">
                 <summary>Gestionar etiquetas <svg class="kiosk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
                 <div id="kiosk-reasons-list" class="kiosk-reasons-list" onkeydown="if(event.key==='Enter'&&event.target.matches('input'))event.preventDefault()"></div>
                 <div class="kiosk-reasons-actions">
@@ -8174,6 +8176,7 @@ function kioskOpenExport(){
   form.elements.closeDay.value=kioskPayrollWeekEnd??'';
   document.getElementById('kiosk-export-photos').setAttribute('aria-pressed','false');
   document.getElementById('kiosk-export-config').open=false;
+  document.getElementById('kiosk-export-period').textContent='';
   document.getElementById('kiosk-period-review').open=Boolean(reviewRange);
   kioskPeriodReview=null;
   document.getElementById('kiosk-export-error').textContent='';
@@ -8223,8 +8226,8 @@ function kioskSyncExport(){
   const caption=document.getElementById('kiosk-export-period');
   const valid=period?.from&&period.to&&period.from<=period.to&&period.to<=kioskDayToday;
   if(!period){
+    if(caption.textContent!=='Configura el día de cierre semanal.') document.getElementById('kiosk-export-config').open=true;
     caption.textContent='Configura el día de cierre semanal.';
-    document.getElementById('kiosk-export-config').open=true;
   }else if(valid){
     const format=new Intl.DateTimeFormat('es-MX',{dateStyle:'long',timeZone:'UTC'});
     const from=new Date(period.from+'T12:00:00Z');
@@ -8256,6 +8259,7 @@ function kioskSyncPeriodReview(){
 }
 
 async function kioskLoadPeriodReview(state){
+  state.error='';
   try{
     state.result=await apiJson(kioskApi+'/attendance/period?'+new URLSearchParams({from:state.from,to:state.to}));
   }catch(error){
@@ -8290,14 +8294,12 @@ function kioskRenderPeriodReview(){
     date.type='button';
     date.className='kiosk-ghost';
     date.textContent=recAgendaDateLabel(issue.date,{day:'numeric',month:'short'});
-    date.setAttribute('aria-label','Abrir asistencia de '+issue.name+' el '+issue.date);
+    date.setAttribute('aria-label','Gestionar jornada de '+issue.name+' el '+issue.date);
+    date.setAttribute('aria-haspopup','dialog');
     date.disabled=kioskPeriodSaving;
-    date.onclick=()=>{
-      kioskReviewReturnRange={from:state.from,to:state.to};
-      document.getElementById('kiosk-export-dialog').close();
-      kioskLoadDay(issue.date);
-    };
-    row.append(info,date);
+    date.onclick=()=>kioskOpenPeriodAdjustment(state,issue,date);
+    row.append(info);
+    if(!closed) row.append(date);
     return row;
   }));
   document.getElementById('kiosk-period-history').replaceChildren(...(result?.period?.history??[]).map(entry=>{
@@ -8321,6 +8323,31 @@ function kioskRenderPeriodReview(){
   select.hidden=!result?.overlap;
   select.disabled=kioskPeriodSaving;
   document.getElementById('kiosk-period-error').textContent=state?.error??'';
+}
+
+async function kioskOpenPeriodAdjustment(state,issue,trigger){
+  if(state!==kioskPeriodReview||state.loadingIssue||kioskAdjustmentSaving||kioskPeriodSaving) return;
+  const error=document.getElementById('kiosk-period-error');
+  state.loadingIssue=true;
+  state.error='';
+  error.textContent='';
+  trigger.setAttribute('aria-busy','true');
+  try{
+    const day=await apiJson(kioskApi+'/daily?'+new URLSearchParams({date:issue.date}));
+    if(state!==kioskPeriodReview||!trigger.isConnected||!document.getElementById('kiosk-period-review').open) return;
+    const person=day.people.find(person=>person.code===issue.code);
+    if(day.closedPeriod||!person?.attendance) throw new Error(day.closedPeriod
+      ?'Reabre el periodo antes de gestionar esta jornada.':'La jornada ya no está disponible.');
+    kioskOpenAdjustment(person,day,{periodReview:state,issueIndex:state.result.issues.indexOf(issue),addPunchFirst:issue.open});
+  }catch(err){
+    if(state===kioskPeriodReview){
+      state.error=err.message||'No se pudo abrir la jornada.';
+      error.textContent=state.error;
+    }
+  }finally{
+    state.loadingIssue=false;
+    trigger.removeAttribute('aria-busy');
+  }
 }
 
 function kioskSelectClosedPeriod(){
@@ -9287,10 +9314,12 @@ function kioskResetAdjustmentForm(person,day,punch=null){
   return form;
 }
 
-function kioskOpenAdjustment(person,day){
+function kioskOpenAdjustment(person,day,{periodReview=null,issueIndex=0,addPunchFirst=false}={}){
   if(kioskAdjustmentSaving||kioskIncidentReasonsSaving) return;
   kioskRestorePunchDetail();
   const form=kioskResetAdjustmentForm(person,day);
+  kioskAdjustmentState.periodReview=periodReview;
+  kioskAdjustmentState.issueIndex=issueIndex;
   const adjustments=person.adjustments||[];
   const punches=person.attendance.punches;
   const labels=kioskFlagLabels(person.attendance);
@@ -9307,7 +9336,7 @@ function kioskOpenAdjustment(person,day){
     last==='CHECK_IN'||last==='MEAL_IN'?'CHECK_OUT':'PAIR';
   for(const select of form.querySelectorAll('select')) recCandFormSyncSelectPicker(select);
   kioskSyncAdjustmentAdd();
-  kioskSetAdjustmentMode(incidents.length?'JUSTIFY':'ADD_PUNCH');
+  kioskSetAdjustmentMode(!addPunchFirst&&incidents.length?'JUSTIFY':'ADD_PUNCH');
 
   const history=document.getElementById('kiosk-adjustment-items');
   history.replaceChildren(...adjustments.map(entry=>kioskAdjustmentHistoryItem(entry,format,labels)));
@@ -9424,6 +9453,20 @@ async function kioskSaveAdjustment(event){
     const dialog=form.closest('dialog');
     dialog.close();
     if(punch) kioskRestorePunchDetail();
+    if(state.periodReview&&state.periodReview===kioskPeriodReview){
+      const issueList=document.getElementById('kiosk-period-issues');
+      const scroll=issueList.scrollTop;
+      document.getElementById('kiosk-period-accept').checked=false;
+      await kioskLoadPeriodReview(state.periodReview);
+      if(state.periodReview===kioskPeriodReview){
+        issueList.scrollTop=scroll;
+        const issues=issueList.querySelectorAll('button');
+        const next=issues[Math.min(state.issueIndex,issues.length-1)];
+        (next||document.querySelector('#kiosk-period-review summary')).focus({preventScroll:true});
+      }
+      if(version===kioskViewVersion&&viewDate===day.date) kioskLoadDay(viewDate);
+      return;
+    }
     await kioskLoadDay(viewDate);
     if(version===kioskViewVersion&&document.activeElement===document.body){
       const manage=document.querySelector('[data-adjustment-employee="'+CSS.escape(person.id)+'"]');
@@ -22373,7 +22416,7 @@ function recCandFormRenderSelectOptions(){
 function recCandFormOpenSelectPicker(select,trigger){
   const picker=document.getElementById('rec-cand-form-select-picker');
   const same=picker.matches(':popover-open')&&recCandFormPickerSelect===select;
-  recCandFormClosePickers(false);
+  recCandFormClosePickers(same);
   if(same) return;
   recCandFormPickerSelect=select;
   trigger.closest('.rec-cand-form-modal,.tc-emp-edit-dialog,#tc-add-card,.rec-cand-detail-modal,#rec-iv-overlay,.kiosk-export-dialog').append(picker);
@@ -22441,10 +22484,11 @@ function recCandBindSelectPicker(select){
     trigger.setAttribute('aria-labelledby',label.id+' '+trigger.id);
   }
   trigger.setAttribute('aria-controls',picker.id);
+  trigger.setAttribute('popovertarget',picker.id);
   trigger.setAttribute('aria-expanded','false');
   trigger.setAttribute('aria-haspopup','dialog');
   trigger.innerHTML='<span></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>';
-  trigger.addEventListener('click',function(){ recCandFormOpenSelectPicker(select,trigger); });
+  trigger.addEventListener('click',function(event){ event.preventDefault(); recCandFormOpenSelectPicker(select,trigger); });
   select.after(trigger);
   select.addEventListener('change',function(){ recCandFormSyncSelectPicker(select); });
   recCandFormSyncSelectPicker(select);
@@ -22453,7 +22497,7 @@ function recCandOpenDatePicker(dateTrigger){
   const datePicker=document.getElementById('rec-cand-form-date-picker');
   const dateInput=dateTrigger.previousElementSibling;
   const same=datePicker.matches(':popover-open')&&recCandFormPickerDate===dateInput;
-  recCandFormClosePickers(false);
+  recCandFormClosePickers(same);
   if(same) return;
   recCandFormPickerDate=dateInput;
   dateTrigger.closest('.rec-cand-form-modal,#rec-iv-overlay,#modal-rec-hire-confirm .rec-iv-dialog,#modal-rec-employment-exit .rec-iv-dialog,.kiosk-export-dialog').append(datePicker);
@@ -22507,7 +22551,8 @@ function recCandFormBindPickers(){
 
   const datePicker=document.getElementById('rec-cand-form-date-picker');
   document.querySelectorAll('[data-rec-form-date]').forEach(function(dateTrigger){
-    dateTrigger.addEventListener('click',function(){ recCandOpenDatePicker(dateTrigger); });
+    dateTrigger.setAttribute('popovertarget',datePicker.id);
+    dateTrigger.addEventListener('click',function(event){ event.preventDefault(); recCandOpenDatePicker(dateTrigger); });
   });
   datePicker.addEventListener('beforetoggle',function(event){
     if(event.newState!=='closed'||!recCandFormPickerDate) return;
