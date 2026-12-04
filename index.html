@@ -295,17 +295,24 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-card h2,.kiosk-day-head h2{margin:0;color:var(--kiosk-ink);font-size:clamp(19px,1.75vw,25px);font-weight:800;letter-spacing:-.035em;line-height:1.18;}
 .kiosk-card p{margin:8px 0 13px;color:var(--kiosk-muted);font-size:13px;line-height:1.5;}
 .kiosk-share{background:linear-gradient(145deg,#fff 38%,#fbf4ff);}
-.kiosk-share-intro{display:flex;align-items:center;justify-content:space-between;gap:12px;}
-.kiosk-share-art{width:clamp(94px,11vw,150px);height:auto;flex:none;}
+.kiosk-share-art{grid-area:art;width:100%;height:auto;}
 .kiosk-share-choices,.kiosk-person-actions,.kiosk-day-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
-.kiosk-share-choices{margin-top:12px;}
-.rec-cand-form-picker.kiosk-share-popover:popover-open{display:block;padding:14px;}
+.rec-cand-form-picker.kiosk-share-popover:popover-open{display:grid;grid-template-columns:minmax(0,1fr) clamp(78px,23%,126px);grid-template-areas:"intro art" "actions art" "address address" "status status";align-items:center;gap:8px 14px;padding:14px 16px;border-color:var(--kiosk-line);scrollbar-width:thin;scrollbar-color:var(--purple-border) transparent;}
+.kiosk-share-intro{grid-area:intro;min-width:0;}
 .kiosk-share-popover h3{margin:0;font-size:16px;color:var(--kiosk-ink);}
 .kiosk-share-popover p{margin:4px 0 0;color:var(--kiosk-muted);font-size:12px;}
-.kiosk-share-popover .kiosk-share-choices{margin-top:8px;}
-.kiosk-share-popover #kiosk-copy-status:not(:empty){display:block;margin-top:8px;}
-.kiosk-address{margin-top:10px;font-size:12px;color:var(--kiosk-accent);}
-.kiosk-address summary{width:fit-content;cursor:pointer;margin-bottom:6px;font-weight:700;}
+.kiosk-share-popover .kiosk-share-choices{grid-area:actions;}
+.kiosk-share-popover #kiosk-copy-status{grid-area:status;}
+.kiosk-share-popover #kiosk-copy-status:empty{display:none;}
+.kiosk-address{grid-area:address;min-width:0;font-size:12px;color:var(--kiosk-accent);}
+.kiosk-address summary{width:fit-content;cursor:pointer;font-weight:700;}
+.kiosk-address[open] summary{margin-bottom:6px;}
+.kiosk-address input{min-width:0;width:100%;}
+@media(max-width:430px){
+  .rec-cand-form-picker.kiosk-share-popover:popover-open{grid-template-areas:"intro art" "actions actions" "address address" "status status";gap:8px 10px;padding:12px;}
+  .kiosk-share-popover .kiosk-share-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
+  .kiosk-share-choices :is(.kiosk-primary,.kiosk-open){padding-inline:6px;white-space:nowrap;}
+}
 .kiosk-admin .create-input{min-width:0;min-height:38px;width:100%;background:#fcf9ff;border-color:#e2d5ed;color:var(--kiosk-ink);}
 .kiosk-admin label{display:grid;gap:5px;font-size:12px;font-weight:700;color:var(--kiosk-ink);}
 .kiosk-staff-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
@@ -448,10 +455,18 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-adjustment-fold-content{min-height:0;overflow:hidden;}
 #kiosk-punch-edit-panel .kiosk-adjustment-fold{transition:none;}
 #kiosk-punch-edit-panel form{max-height:none;border:1px solid var(--kiosk-line);border-radius:12px;background:#fff;margin:0 0 12px;}
-#kiosk-punch-edit-panel .kiosk-employee-head{background:transparent;border-bottom:0;padding-bottom:6px;}
-#kiosk-punch-edit-panel .kiosk-employee-head button,#kiosk-punch-edit-panel #kiosk-adjustment-person{display:none;}
-#kiosk-punch-edit-panel .kiosk-employee-head h3{font-size:15px;}
-#kiosk-punch-edit-panel .kiosk-employee-body{overflow:visible;padding-top:6px;}
+#kiosk-punch-edit-panel .kiosk-employee-head,#kiosk-punch-edit-panel .kiosk-employee-footer [data-adjustment-cancel]{display:none;}
+#kiosk-punch-edit-panel .kiosk-employee-body{overflow:visible;padding-block:10px 8px;}
+#kiosk-punch-edit-panel .kiosk-employee-footer{padding-block:8px;}
+#kiosk-punch-edit-panel .kiosk-schedule-time-title:empty{display:none;}
+#kiosk-punch-edit-panel .tc-emp-edit-time{flex-direction:row;align-items:center;}
+#kiosk-punch-edit-panel .tc-emp-edit-time .form-input{width:0;flex:1 1 0;}
+#kiosk-punch-edit-panel .tc-emp-edit-period{align-self:auto;}
+#kiosk-punch-edit-panel.is-open~.kiosk-adjustment-history:has(#kiosk-punch-detail-items:empty){display:none;}
+@media(max-width:430px){
+  #kiosk-photo-dialog{--kiosk-adjustment-top:clamp(12px,5dvh,32px);}
+  .kiosk-employee-head.kiosk-punch-detail-head{padding-block:10px;gap:4px 8px;}
+}
 #kiosk-punch-edit[aria-expanded="true"]{background:#ede2f8;border-color:#c7a2e1;}
 @media(prefers-reduced-motion:reduce){.kiosk-adjustment-fold{transition:none;}}
 #kiosk-photo-status{margin:8px 0;}
@@ -592,7 +607,6 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 }
 @media(max-width:570px){
   .kiosk-avatar{width:33px;height:33px;}
-  .kiosk-share-art{width:88px;}
 }
 .tc-dir-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;}
 .tc-dir-count{font-size:12px;font-weight:600;color:var(--slate-500);}
@@ -5930,8 +5944,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
               </div></div>
               <div class="kiosk-adjustment-fold" inert><div class="kiosk-adjustment-fold-content">
               <fieldset class="kiosk-adjustment-panel" data-adjustment-panel="EDIT_PUNCH" disabled>
-                <div data-adjustment-time="edit">Hora corregida</div>
-                <p class="kiosk-adjustment-date" data-adjustment-date="edit"></p>
+                <div data-adjustment-time="edit"></div>
               </fieldset>
               </div></div>
               <div class="kiosk-adjustment-field kiosk-adjustment-reason-field">
@@ -5959,7 +5972,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
               <p id="kiosk-adjustment-error" class="kiosk-message" role="alert"></p>
             </div>
             <footer class="kiosk-employee-footer">
-              <button type="button" class="kiosk-ghost" onclick="kioskCancelAdjustment()">Cancelar</button>
+              <button type="button" class="kiosk-ghost" data-adjustment-cancel onclick="kioskCancelAdjustment()">Cancelar</button>
               <button type="submit" class="kiosk-primary" id="kiosk-adjustment-save">Guardar</button>
             </footer>
           </form>
@@ -5967,7 +5980,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
             <div class="rec-cand-ms-list"></div>
           </div>
         </dialog>
-        <dialog id="kiosk-photo-dialog" class="kiosk-employee-dialog" aria-labelledby="kiosk-photo-title" onclose="kioskClosePunchDetail()" oncancel="kioskCancelPunchDetail(event)">
+        <dialog id="kiosk-photo-dialog" class="kiosk-employee-dialog" closedby="any" aria-labelledby="kiosk-photo-title" onclose="kioskClosePunchDetail()" oncancel="kioskCancelPunchDetail(event)">
           <div id="kiosk-punch-detail-view">
             <header class="kiosk-employee-head kiosk-punch-detail-head">
               <h3 id="kiosk-photo-title">Detalle de checada</h3>
@@ -5991,9 +6004,6 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                 <ul id="kiosk-punch-detail-items" class="kiosk-punch-detail-items"></ul>
               </section>
             </div>
-            <footer class="kiosk-employee-footer">
-              <button type="button" class="kiosk-ghost" onclick="this.closest('dialog').close()">Cerrar</button>
-            </footer>
           </div>
         </dialog>
         <section class="kiosk-card" id="kiosk-staff" aria-labelledby="kiosk-staff-title" tabindex="-1">
@@ -6090,8 +6100,9 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
         </template>
         <div class="rec-cand-ms-menu rec-cand-form-picker kiosk-share kiosk-share-popover" id="kiosk-share" popover="auto" role="dialog" aria-labelledby="kiosk-share-title" onbeforetoggle="kioskShareState(event)">
           <div class="kiosk-share-intro">
-            <div><h3 id="kiosk-share-title">Liga de checadas</h3><p>Abre la liga desde la tablet donde checa tu equipo.</p></div>
-            <svg class="kiosk-share-art" viewBox="0 0 170 110" aria-hidden="true" focusable="false">
+            <h3 id="kiosk-share-title">Liga de checadas</h3><p>Abre la liga en la tablet del equipo.</p>
+          </div>
+          <svg class="kiosk-share-art" viewBox="0 0 170 110" aria-hidden="true" focusable="false">
               <path d="M25 91C11 72 36 29 73 20c32-8 70 2 79 30 6 22-10 44-36 50-24 5-76 6-91-9Z" fill="#fbe6de"/>
               <g transform="translate(41 15) rotate(-8 46 44)">
                 <rect x="5" y="4" width="91" height="82" rx="12" fill="#ae7cda"/>
@@ -6103,8 +6114,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
               </g>
               <path d="m32 29-11-7m18-1-5-12m10 7 1-9" fill="none" stroke="#d78262" stroke-width="2.8" stroke-linecap="round"/>
               <circle cx="147" cy="81" r="4" fill="#b585d7"/>
-            </svg>
-          </div>
+          </svg>
           <div class="kiosk-share-choices">
             <button type="button" class="kiosk-primary" id="kiosk-share-copy" onclick="kioskCopyLink()"><svg class="kiosk-icon" aria-hidden="true"><use href="#kiosk-icon-link"/></svg>Copiar liga</button>
             <a class="kiosk-open" id="kiosk-open" target="_blank" rel="noopener noreferrer">Abrir checador<svg class="kiosk-icon" aria-hidden="true"><use href="#kiosk-icon-external"/></svg></a>
@@ -8934,11 +8944,6 @@ function kioskSyncAdjustmentDates(){
   }
 }
 
-function kioskSyncAdjustmentEdit(form,punch,day,nextDay){
-  kioskSetTimeEditor(form.querySelector('[data-adjustment-time="edit"] .kiosk-schedule-time'),kioskAdjustmentMinute(punch.recordedAt,day.timeZone));
-  form.querySelector('[data-adjustment-date="edit"]').textContent=kioskAdjustmentDateLabel(day,nextDay);
-}
-
 function kioskPrepareAdjustmentInputs(form){
   for(const host of form.querySelectorAll('[data-adjustment-time]')){
     if(!host.querySelector('.kiosk-schedule-time')){
@@ -9070,7 +9075,6 @@ function kioskResetAdjustmentForm(person,day,punch=null){
   kioskSyncIncidentReasonPicker(form);
   for(const input of form.querySelectorAll('[aria-invalid]')) input.removeAttribute('aria-invalid');
   kioskAdjustmentState={person,day,punch};
-  document.getElementById('kiosk-adjustment-title').textContent=punch?'Corregir hora':'Gestionar jornada';
   document.getElementById('kiosk-adjustment-person').textContent=person.fullName+' · '+
     (punch?kioskPunchLabels[punch.type]+' · ':'')+
     recAgendaDateLabel(day.date,{day:'numeric',month:'long',year:'numeric'});
@@ -9118,11 +9122,10 @@ function kioskStartPunchEdit(person,day,punch,nextDay){
   document.getElementById('kiosk-adjustment-history').hidden=true;
   kioskSetAdjustmentMode('EDIT_PUNCH');
   kioskAdjustmentState.editNextDay=nextDay;
-  kioskSyncAdjustmentEdit(form,punch,day,nextDay);
+  kioskSetTimeEditor(form.querySelector('[data-adjustment-time="edit"] .kiosk-schedule-time'),kioskAdjustmentMinute(punch.recordedAt,day.timeZone));
   kioskSetPunchEditExpanded(true);
   const body=document.getElementById('kiosk-punch-detail-body');
   if(body.scrollTop) body.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
-  document.getElementById('kiosk-adjustment-title').focus({preventScroll:true});
 }
 
 function kioskSetPunchEditExpanded(expanded){
@@ -9562,7 +9565,7 @@ function kioskTrackShare(){
   const anchor=trigger.getBoundingClientRect();
   const view=trigger.closest('main').getBoundingClientRect();
   if(anchor.bottom<=view.top||anchor.top>=view.bottom) picker.hidePopover();
-  else m24PositionAnchoredPicker(picker,trigger);
+  else m24PositionAnchoredPicker(picker,trigger,500);
 }
 
 function kioskShareState(event){
@@ -9589,7 +9592,7 @@ function kioskToggleShare(trigger){
   }
   kioskCloseCalendar(false);
   document.getElementById('kiosk-copy-status').textContent='';
-  m24PositionAnchoredPicker(picker,trigger);
+  m24PositionAnchoredPicker(picker,trigger,500);
   picker.showPopover({source:trigger});
   document.getElementById('kiosk-share-copy').focus({preventScroll:true});
 }
@@ -22091,11 +22094,11 @@ function recCandFormSyncSelectPicker(select){
   trigger.classList.toggle('is-placeholder',!option||!option.value);
   trigger.disabled=select.disabled||!select.options.length;
 }
-function m24PositionAnchoredPicker(picker,trigger){
+function m24PositionAnchoredPicker(picker,trigger,preferredWidth=0){
   const rect=trigger.getBoundingClientRect();
   const viewportWidth=document.documentElement.clientWidth;
   const viewportHeight=document.documentElement.clientHeight;
-  const width=Math.min(Math.max(rect.width,248),380,viewportWidth-24);
+  const width=Math.min(preferredWidth||Math.min(Math.max(rect.width,248),380),viewportWidth-24);
   const left=Math.max(12,Math.min(rect.left,viewportWidth-width-12));
   const spaceBelow=viewportHeight-rect.bottom-16;
   const spaceAbove=rect.top-16;
