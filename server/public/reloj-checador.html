@@ -20,8 +20,78 @@
     body { margin: 0; }
     [hidden] { display: none !important; }
     .camera-preview { display: grid; gap: 8px; margin: 12px 0; }
-    .camera-preview video { display: block; width: min(100%, 240px); max-height: 180px; aspect-ratio: 4 / 3; object-fit: contain; margin-inline: auto; border-radius: 12px; background: #291341; transform: scaleX(-1); }
     .camera-preview p { margin: 0; font-size: .86rem; }
+    .camera-frame {
+      position: relative;
+      display: grid;
+      place-items: center;
+      isolation: isolate;
+      overflow: hidden;
+      width: min(100%, 240px);
+      aspect-ratio: 4 / 3;
+      margin-inline: auto;
+      border: 1px solid #9770c5;
+      border-radius: 14px;
+      background: radial-gradient(ellipse at 50% 90%, #513077, #291341 72%);
+      color: #f3e8ff;
+    }
+    .camera-frame video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      transform: scaleX(-1);
+    }
+    .camera-guide {
+      position: absolute;
+      inset: 16% 24%;
+      display: none;
+      pointer-events: none;
+    }
+    [data-state="ready"] .camera-guide { display: block; }
+    .camera-guide svg {
+      width: 100%;
+      height: 100%;
+      fill: none;
+      stroke: #f3e8ff;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      filter: drop-shadow(0 1px 3px #291341);
+    }
+    .camera-confirmation {
+      display: none;
+      place-items: center;
+      width: 56px;
+      height: 56px;
+      border: 1px solid #af8cda;
+      border-radius: 50%;
+      background: #542a85;
+    }
+    [data-state="captured"] .camera-confirmation { display: grid; }
+    @media (prefers-reduced-motion: no-preference) {
+      [data-state="ready"] .camera-guide::after {
+        position: absolute;
+        inset-inline: 8%;
+        height: 2px;
+        border-radius: 999px;
+        background: #eadbff;
+        box-shadow: 0 0 8px #b898f3;
+        content: "";
+        animation: camera-guide-pass 1.8s ease-in-out 1 both;
+      }
+      [data-state="captured"] .camera-confirmation { animation: camera-confirm 240ms ease-out both; }
+      @keyframes camera-guide-pass {
+        0% { top: 12%; opacity: 0; }
+        20%, 80% { opacity: .8; }
+        100% { top: 88%; opacity: 0; }
+      }
+      @keyframes camera-confirm {
+        from { opacity: .55; transform: scale(.86); }
+        to { opacity: 1; transform: scale(1); }
+      }
+    }
     h1, h2, p { margin: 0; }
     button, input { font: inherit; }
     button { cursor: pointer; }
@@ -216,6 +286,7 @@
     .success-detail { flex: 1 1 116px; }
     .success-detail strong, #success-action { display: block; }
     #success-action { margin-top: 2px; color: var(--muted); font-size: 14px; }
+    #success-photo { display: block; margin-top: 4px; color: var(--deep); font-size: 12px; font-weight: 700; }
     #success-time { margin-left: auto; font-size: 25px; font-weight: 800; font-variant-numeric: tabular-nums; }
     #error {
       margin-top: 14px;
@@ -253,7 +324,7 @@
       .panel-inner { padding-block: 25px; }
     }
   </style>
-  <script defer src="/reloj-checador/kiosk.js?v=location-review"></script>
+  <script defer src="/reloj-checador/kiosk.js?v=camera-feedback"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" hidden aria-hidden="true">
@@ -361,7 +432,7 @@
         </div>
         <div id="success" role="status" tabindex="-1" hidden>
           <span class="success-mark"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-check"/></svg></span>
-          <div class="success-detail"><strong>Checada registrada</strong><span id="success-action"></span></div>
+          <div class="success-detail"><strong>Checada registrada</strong><span id="success-action"></span><span id="success-photo" hidden>Foto capturada</span></div>
           <time id="success-time"></time>
         </div>
         <form id="identify" class="view" autocomplete="off" hidden>
@@ -380,7 +451,13 @@
             <p class="hint">Elige qué quieres registrar.</p>
           </div>
           <div class="camera-preview" id="camera-panel" hidden>
-            <video id="camera-video" muted playsinline autoplay aria-label="Vista previa de la cámara" hidden></video>
+            <div class="camera-frame" id="camera-frame" hidden>
+              <video id="camera-video" muted playsinline autoplay aria-label="Vista previa de la cámara" hidden></video>
+              <span class="camera-guide" aria-hidden="true">
+                <svg viewBox="0 0 100 100"><path d="M4 24V10a6 6 0 0 1 6-6h14m52 0h14a6 6 0 0 1 6 6v14m0 52v14a6 6 0 0 1-6 6H76m-52 0H10a6 6 0 0 1-6-6V76"/></svg>
+              </span>
+              <span class="camera-confirmation" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-check"/></svg></span>
+            </div>
             <p class="hint" id="camera-status" role="status"></p>
             <button class="button secondary" id="camera-retry" type="button" hidden>Reintentar cámara</button>
             <button class="button secondary" id="camera-fallback" type="button" hidden>Registrar sin foto</button>

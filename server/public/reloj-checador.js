@@ -24,9 +24,11 @@ const cancelButton = document.getElementById('cancel');
 const employeeName = document.getElementById('employee-name');
 const success = document.getElementById('success');
 const successAction = document.getElementById('success-action');
+const successPhoto = document.getElementById('success-photo');
 const successTime = document.getElementById('success-time');
 const errorBox = document.getElementById('error');
 const cameraPanel = document.getElementById('camera-panel');
+const cameraFrame = document.getElementById('camera-frame');
 const cameraVideo = document.getElementById('camera-video');
 const cameraStatus = document.getElementById('camera-status');
 const cameraRetry = document.getElementById('camera-retry');
@@ -73,6 +75,8 @@ function stopCamera() {
     stream.getTracks().forEach((track) => track.stop());
   }
   cameraVideo.hidden = true;
+  cameraFrame.hidden = true;
+  delete cameraFrame.dataset.state;
 }
 
 function cameraUnavailable() {
@@ -98,9 +102,11 @@ async function startCamera() {
     }
     cameraVideo.muted = true;
     cameraVideo.hidden = false;
+    cameraFrame.hidden = false;
     cameraVideo.onplaying = () => {
       if (attempt !== cameraAttempt) return;
-      cameraStatus.textContent = 'Mira a la cámara al registrar tu entrada o salida.';
+      cameraFrame.dataset.state = 'ready';
+      cameraStatus.textContent = 'Colócate dentro del marco y elige la checada.';
       cameraFallback.hidden = true;
       photoFallback = null;
     };
@@ -245,7 +251,14 @@ async function record(type, button, label, { withoutPhoto = false, withoutLocati
     }
     activePunch = { type, requestId: crypto.randomUUID(), ...evidence };
     stopCamera();
-    cameraPanel.hidden = true;
+    if (evidence.photo) {
+      cameraFrame.dataset.state = 'captured';
+      cameraFrame.hidden = false;
+      cameraPanel.hidden = false;
+      cameraRetry.hidden = true;
+      cameraFallback.hidden = true;
+      cameraStatus.textContent = 'Foto capturada.';
+    } else cameraPanel.hidden = true;
   }
   if (activePunch.type !== type) return;
   pending = true;
@@ -284,6 +297,7 @@ async function record(type, button, label, { withoutPhoto = false, withoutLocati
       punch.locationPendingReview && 'ubicación',
     ].filter(Boolean);
     successAction.textContent = labels[punch.type] + (missing.length ? ' · Sin '+missing.join(' ni ')+', requiere revisión' : '');
+    successPhoto.hidden = !activePunch.photo || Boolean(punch.photoPendingReview);
     successTime.textContent = time;
     successTime.dateTime = punch.recordedAt;
     success.hidden = false;
