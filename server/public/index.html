@@ -426,10 +426,12 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-photo-missing{color:#8a461f;}
 .kiosk-photo-dialog-image{display:block;max-width:100%;max-height:52dvh;object-fit:contain;margin:auto;border-radius:10px;}
 .kiosk-photo-dialog-image[hidden]{display:none;}
-.kiosk-punch-detail-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:4px 8px;}
-.kiosk-punch-detail-head>p,.kiosk-punch-detail-tools{grid-column:1/-1;}
-.kiosk-punch-detail-tools{display:flex;align-items:center;gap:5px;margin-top:3px;}
-.kiosk-punch-detail-tools time{margin-inline-end:5px;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;}
+#kiosk-photo-dialog:has(#kiosk-punch-detail-view:not([hidden])){width:min(740px,calc(100% - 24px));}
+.kiosk-employee-head.kiosk-punch-detail-head{justify-content:flex-start;flex-wrap:wrap;gap:6px 12px;}
+.kiosk-employee-head.kiosk-punch-detail-head h3{font-size:16px;color:var(--kiosk-ink);}
+.kiosk-punch-detail-head #kiosk-photo-caption,.kiosk-punch-detail-tools{margin:0;min-width:0;color:var(--kiosk-muted);font-size:13px;font-weight:400;}
+.kiosk-punch-detail-tools{display:flex;align-items:center;gap:5px;flex:none;}
+.kiosk-punch-detail-tools time{margin-inline-end:4px;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .kiosk-punch-detail-tools .kiosk-punch-evidence{min-height:32px;}
 .kiosk-punch-detail-tools [hidden],#kiosk-punch-detail-location:empty{display:none;}
 .kiosk-punch-detail-original{margin:0 0 8px;color:var(--kiosk-muted);font-size:12px;}
@@ -5942,7 +5944,6 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
           <div id="kiosk-punch-detail-view">
             <header class="kiosk-employee-head kiosk-punch-detail-head">
               <h3 id="kiosk-photo-title">Detalle de checada</h3>
-              <button type="button" class="kiosk-ghost" aria-label="Cerrar detalle" onclick="this.closest('dialog').close()">✕</button>
               <p id="kiosk-photo-caption"></p>
               <div class="kiosk-punch-detail-tools">
                 <time id="kiosk-punch-detail-time"></time>
@@ -5962,6 +5963,9 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                 <ul id="kiosk-punch-detail-items" class="kiosk-punch-detail-items"></ul>
               </section>
             </div>
+            <footer class="kiosk-employee-footer">
+              <button type="button" class="kiosk-ghost" onclick="this.closest('dialog').close()">Cerrar</button>
+            </footer>
           </div>
         </dialog>
         <section class="kiosk-card" id="kiosk-staff" aria-labelledby="kiosk-staff-title" tabindex="-1">
@@ -8498,12 +8502,12 @@ function kioskOpenPunchDetail(punch,person,day,showPhoto=false){
   const formatter=new Intl.DateTimeFormat('es-MX',{timeZone:day.timeZone,dateStyle:'medium',timeStyle:'short'});
   const format=(value)=>formatter.format(new Date(value));
   const recordedAt=new Date(punch.recordedAt);
-  const dateLabel=new Intl.DateTimeFormat('es-MX',{timeZone:day.timeZone,dateStyle:'medium'}).format(recordedAt);
   const time=document.getElementById('kiosk-punch-detail-time');
   time.dateTime=punch.recordedAt;
+  time.title=formatter.format(recordedAt);
   time.textContent=new Intl.DateTimeFormat('es-MX',{timeZone:day.timeZone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(recordedAt);
   document.getElementById('kiosk-photo-caption').textContent=
-    person.fullName+' · '+kioskPunchLabels[punch.type]+' · '+dateLabel+(punch.isManual?' · Manual':'');
+    person.fullName+' · '+kioskPunchLabels[punch.type]+(punch.isManual?' · Manual':'');
   const original=document.getElementById('kiosk-punch-detail-original');
   original.hidden=!punch.originalRecordedAt;
   original.textContent=punch.originalRecordedAt?'Hora original · '+format(punch.originalRecordedAt):'';
