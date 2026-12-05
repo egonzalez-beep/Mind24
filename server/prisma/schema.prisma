@@ -142,6 +142,7 @@ model KioskEmployee {
   isActive  Boolean   @default(true)
   requiresPunchPhoto Boolean @default(false)
   requiresPunchLocation Boolean @default(false)
+  restDates DateTime[] @default([]) @db.Date
   createdAt DateTime  @default(now())
 
   punches KioskPunch[]

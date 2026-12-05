@@ -1,0 +1,1 @@
+ALTER TABLE "KioskEmployee" ADD COLUMN "restDates" DATE[] NOT NULL DEFAULT ARRAY[]::DATE[];

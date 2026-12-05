@@ -16,6 +16,13 @@ import {
 
 const punchFields = { type: true, recordedAt: true, ordinal: true };
 const employeeFields = { id: true, code: true, fullName: true, isActive: true, requiresPunchPhoto: true, requiresPunchLocation: true };
+const nameParticles = new Set(['de', 'del', 'la', 'las', 'los', 'y']);
+
+function normalizeKioskEmployeeName(value) {
+  return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('es-MX').split(' ').map((part, index) =>
+    index && nameParticles.has(part) ? part : part.replace(/(^|[-'’])(\p{L})/gu, (_, join, letter) =>
+      join + letter.toLocaleUpperCase('es-MX'))).join(' ');
+}
 const publicOrganization = { blocked: false, empresaPortalEnabled: true };
 
 function kioskError(code, message) {
@@ -135,6 +142,11 @@ function kioskScheduleDto({ effectiveOn, weekdayMask, startMinute, endMinute, to
   };
 }
 
+function sameKioskSchedule(a, b) {
+  return Boolean(a && b && ['weekdayMask', 'startMinute', 'endMinute', 'toleranceMinutes', 'weekendHours', 'shiftId', 'shiftName']
+    .every(key => isDeepStrictEqual(a[key] ?? null, b[key] ?? null)));
+}
+
 export async function listKioskShifts(organizationId, db = prisma) {
   return db.kioskShift.findMany({
     where: { clock: { organizationId } }, orderBy: { name: 'asc' },
@@ -166,15 +178,25 @@ function scheduledHours(schedule, date) {
   return schedule.weekendHours?.[weekday] ?? schedule;
 }
 
-function checkShiftBoundary(previous, next, date) {
-  const prior = scheduledHours(previous, addDaysToDateKey(date, -1));
+function checkShiftBoundary(previous, next, date, restDays = new Set()) {
+  const priorDate = addDaysToDateKey(date, -1);
+  if (restDays.has(date) || restDays.has(priorDate)) return;
+  const prior = scheduledHours(previous, priorDate);
   const current = scheduledHours(next, date);
   if (current && prior && prior.endMinute < prior.startMinute && current.startMinute < prior.endMinute) {
     throw kioskError('CONFLICT', `Los turnos se empalman el ${date}. Mueve el cambio o programa un descanso.`);
   }
 }
 
-async function buildKioskShiftPlan(db, clockId, plan, firstDate, previous, scheduled = []) {
+function kioskFutureRestDates(values, firstDate) {
+  const rests = [...new Set(values)].sort();
+  if (rests.some(date => date < firstDate || Number.isNaN(+new Date(date)) || new Date(date).toISOString().slice(0, 10) !== date)) {
+    throw kioskError('VALIDATION_ERROR', 'Los descansos deben estar dentro de las fechas editables del horario.');
+  }
+  return rests;
+}
+
+async function buildKioskShiftPlan(db, clockId, plan, firstDate, previous, scheduled = [], rests = []) {
   const changes = [...plan.changes].sort((a, b) => a.date.localeCompare(b.date));
   let lastDate = firstDate;
   for (const change of changes) {
@@ -186,6 +208,7 @@ async function buildKioskShiftPlan(db, clockId, plan, firstDate, previous, sched
   const ids = [...new Set(assignments.map(({ shiftId }) => shiftId).filter(Boolean))];
   const shifts = await db.kioskShift.findMany({ where: { clockId, id: { in: ids } } });
   const byId = new Map(shifts.map(shift => [shift.id, shift]));
+  const restDays = new Set(rests);
   return assignments.map(({ date, shiftId }) => {
     const shift = byId.get(shiftId);
     if (shiftId && !shift) throw kioskError('NOT_FOUND', 'El turno seleccionado ya no está disponible.');
@@ -197,7 +220,7 @@ async function buildKioskShiftPlan(db, clockId, plan, firstDate, previous, sched
       : shift
       ? { ...shift.schedule, shiftId: shift.id, shiftName: shift.name }
       : { weekdayMask: 0, startMinute: 0, endMinute: 0, toleranceMinutes: 0, weekendHours: {} };
-    checkShiftBoundary(previous, schedule, date);
+    checkShiftBoundary(previous, schedule, date, restDays);
     previous = schedule;
     return { ...schedule, effectiveOn: new Date(date) };
   });
@@ -216,6 +239,7 @@ export async function getKioskClock(organizationId, db = prisma, now = new Date(
         select: {
           ...employeeFields,
           createdAt: true,
+          restDates: true,
           punches: { select: punchFields, orderBy: kioskLatestPunchOrder, take: 1 },
           schedules: { orderBy: { effectiveOn: 'desc' } },
         },
@@ -227,14 +251,18 @@ export async function getKioskClock(organizationId, db = prisma, now = new Date(
   return {
     ...clock,
     today,
-    employees: clock.employees.map(({ punches, schedules, ...employee }) => {
-      const versions = schedules.map(kioskScheduleDto);
+    employees: clock.employees.map(({ punches, schedules, restDates, ...employee }) => {
+      const versions = schedules.filter((schedule, index) => !sameKioskSchedule(schedule, schedules[index + 1])).map(kioskScheduleDto);
+      const current = versions.find((version) => version.effectiveOn <= today) ?? null;
+      const upcoming = versions.filter((version) => version.effectiveOn > today).reverse();
       return {
         ...employee,
         lastPunch: punches[0] ?? null,
-        workSchedule: versions.find((version) => version.effectiveOn <= today) ?? null,
-        upcomingWorkSchedule: versions.findLast((version) => version.effectiveOn > today) ?? null,
-        upcomingWorkSchedules: versions.filter((version) => version.effectiveOn > today).reverse(),
+        workSchedule: current,
+        upcomingWorkSchedule: upcoming[0] ?? null,
+        upcomingWorkSchedules: upcoming,
+        previousWorkSchedules: current ? versions.filter(version => version.effectiveOn < current.effectiveOn) : [],
+        restDates: (restDates ?? []).map(date => date.toISOString().slice(0, 10)).filter(date => date >= today),
       };
     }),
   };
@@ -291,6 +319,7 @@ export async function getKioskDailyAttendance(organizationId, requestedDay, db =
       select: {
         ...employeeFields,
         createdAt: true,
+        restDates: true,
         schedules: {
           where: { effectiveOn: { lte: new Date(nextDate) } },
           orderBy: { effectiveOn: 'desc' },
@@ -330,7 +359,7 @@ export async function getKioskDailyAttendance(organizationId, requestedDay, db =
   const priorByEmployee = new Map(previous.map(({ id, type }) => [id, type]));
   const atMinute = kioskMinuteLookup(clock.timeZone);
   const people = employees.flatMap((employee) => {
-    const { punches: storedPunches, schedules, createdAt, attendanceAdjustments = [], ...person } = employee;
+    const { punches: storedPunches, schedules, createdAt, restDates, attendanceAdjustments = [], ...person } = employee;
     const adjustments = attendanceAdjustments.filter((entry) => +entry.date === +dateCheck)
       .map(({ date: adjustmentDate, ...entry }) => entry);
     const overtime = adjustments.reduce((latest, entry) =>
@@ -391,12 +420,14 @@ export async function createKioskEmployee(organizationId, {
     return await issuePunchKey(clock.publicKey, async (digest) => {
       const createdAt = now();
       const firstDate = localDateKey(createdAt, clock.timeZone);
+      const rests = kioskFutureRestDates(shiftPlan?.restDates ?? [], firstDate);
       const schedules = shiftPlan
-        ? await buildKioskShiftPlan(db, clock.id, shiftPlan, firstDate)
+        ? await buildKioskShiftPlan(db, clock.id, shiftPlan, firstDate, undefined, [], rests)
         : { ...schedule, effectiveOn: new Date(firstDate) };
       const employee = await db.kioskEmployee.create({
         data: {
-          clockId: clock.id, code, fullName, punchKeyDigest: digest, createdAt, requiresPunchPhoto, requiresPunchLocation,
+          clockId: clock.id, code, fullName: normalizeKioskEmployeeName(fullName), punchKeyDigest: digest, createdAt, requiresPunchPhoto, requiresPunchLocation,
+          ...(rests.length && { restDates: rests.map(value => new Date(value)) }),
           schedules: { create: schedules },
         },
         select: employeeFields,
@@ -414,7 +445,7 @@ export async function createKioskEmployee(organizationId, {
 export async function updateKioskEmployeeShiftPlan(organizationId, employeeId, plan, db = prisma, now = () => new Date()) {
   return db.$transaction(async tx => {
     const [clock] = await tx.$queryRaw`
-      SELECT clock."id", clock."timeZone" FROM "KioskEmployee" employee
+      SELECT clock."id", clock."timeZone", to_json(employee."restDates") AS "restDates" FROM "KioskEmployee" employee
       JOIN "KioskClock" clock ON clock."id" = employee."clockId"
       WHERE employee."id" = ${employeeId} AND clock."organizationId" = ${organizationId}
       FOR UPDATE OF employee
@@ -427,9 +458,19 @@ export async function updateKioskEmployeeShiftPlan(organizationId, employeeId, p
       orderBy: { effectiveOn: 'desc' },
     });
     const scheduled = await tx.kioskEmployeeSchedule.findMany({ where: { employeeId, effectiveOn: { gte: effectiveOn } } });
-    const schedules = await buildKioskShiftPlan(tx, clock.id, plan, firstDate, prior, scheduled);
+    const savedDates = clock.restDates ?? [];
+    const rests = kioskFutureRestDates(plan.restDates ?? savedDates.filter(date => date >= firstDate), firstDate);
+    const historicalRests = savedDates.filter(date => date < firstDate);
+    const schedules = await buildKioskShiftPlan(tx, clock.id, plan, firstDate, prior, scheduled, [...historicalRests, ...rests]);
+    const changes = schedules.filter((schedule, index) => !sameKioskSchedule(schedule, schedules[index - 1] ?? prior));
     await tx.kioskEmployeeSchedule.deleteMany({ where: { employeeId, effectiveOn: { gte: effectiveOn } } });
-    await tx.kioskEmployeeSchedule.createMany({ data: schedules.map(schedule => ({ employeeId, ...schedule })) });
+    if (changes.length) await tx.kioskEmployeeSchedule.createMany({ data: changes.map(schedule => ({ employeeId, ...schedule })) });
+    if (plan.restDates) {
+      await tx.kioskEmployee.update({
+        where: { id: employeeId },
+        data: { restDates: [...historicalRests, ...rests].map(date => new Date(date)) },
+      });
+    }
     return { workSchedule: kioskScheduleDto(schedules[0]) };
   }, { isolationLevel: 'ReadCommitted' });
 }
@@ -494,14 +535,23 @@ export async function updateKioskEmployee(organizationId, employeeId, change, db
       return null;
     }, nextKey);
   }
-  const { isActive, requiresPunchPhoto, requiresPunchLocation } = change;
+  const { isActive, requiresPunchPhoto, requiresPunchLocation, code, fullName } = change;
   const data = {
     ...(typeof isActive === 'boolean' && { isActive }),
     ...(typeof requiresPunchPhoto === 'boolean' && { requiresPunchPhoto }),
     ...(typeof requiresPunchLocation === 'boolean' && { requiresPunchLocation }),
+    ...(typeof code === 'string' && { code }),
+    ...(typeof fullName === 'string' && { fullName: normalizeKioskEmployeeName(fullName) }),
   };
-  const { count } = await db.kioskEmployee.updateMany({ where, data });
-  if (!count) throw kioskError('NOT_FOUND', 'No se encontró al colaborador.');
+  try {
+    const { count } = await db.kioskEmployee.updateMany({ where, data });
+    if (!count) throw kioskError('NOT_FOUND', 'No se encontró al colaborador.');
+  } catch (error) {
+    if (error.code === 'P2002' && error.meta?.target?.includes('code')) {
+      throw kioskError('CONFLICT', 'Ese número de colaborador ya está registrado.');
+    }
+    throw error;
+  }
   return { ok: true };
 }
 

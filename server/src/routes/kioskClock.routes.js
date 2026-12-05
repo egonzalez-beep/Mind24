@@ -42,6 +42,7 @@ const shiftId = z.string().min(1).max(64);
 const shiftPlan = z.object({
   shiftId: shiftId.nullable(),
   changes: z.array(z.object({ date: z.string().date(), shiftId: shiftId.nullable() }).strict()).max(24),
+  restDates: z.array(z.string().date()).max(366).optional(),
 }).strict();
 const shiftTemplate = z.object({ name: z.string().trim().min(2).max(60), workSchedule }).strict();
 const kioskLink = z.object({
@@ -66,6 +67,7 @@ const punch = credentials.extend({
   (!photo || !withoutPhoto) && (!location || !withoutLocation),
 );
 const employeeChange = z.union([
+  z.object({ code: employeeCode, fullName: z.string().trim().min(2).max(160) }).strict(),
   z.object({ isActive: z.boolean() }).strict(),
   z.object({ renewKey: z.literal(true) }).strict(),
   z.object({ requiresPunchPhoto: z.boolean() }).strict(),

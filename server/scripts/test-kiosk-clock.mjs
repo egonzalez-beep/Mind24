@@ -65,7 +65,9 @@ const tx = {
     if (organizationId) {
       assert.match(sql.join(''), /clock\."organizationId"\s*=/);
       const clock = clocks.find((item) => item.id === employee?.clockId && item.organizationId === organizationId);
-      return clock ? [{ id: clock.id, timeZone: clock.timeZone }] : [];
+      return clock ? [{
+        id: clock.id, timeZone: clock.timeZone, restDates: (employee.restDates ?? []).map(date => date.toISOString().slice(0, 10)),
+      }] : [];
     }
     return employee ? [{
       punchKeyDigest: employee.punchKeyDigest,
@@ -92,6 +94,11 @@ const tx = {
       if (existing) return Object.assign(existing, update);
       schedules.push(create);
       return create;
+    },
+  },
+  kioskEmployee: {
+    async update({ where, data }) {
+      return Object.assign(employees.find(item => item.id === where.id), data);
     },
   },
   kioskPunch: {
@@ -820,3 +827,25 @@ assert.deepEqual(attendance('2026-12-07', '2026-12-08', rotationPunches.slice(1)
 assert.equal(attendance('2026-12-08', '2026-12-09', []).kind, 'REST');
 assert.equal(attendance('2026-12-09', '2026-12-10', []).startAt.toISOString(), atMinute('2026-12-09', 300).toISOString());
 console.log('Turnos programados: separación por organización, vigencias, descanso, empalmes y cruce de medianoche OK (base simulada).');
+
+await updateKioskEmployee('org-a', rotation.id, { code: 'ROT-2', fullName: '  aLEJANDRA  DE la cRUZ-lÓPEZ ' }, db);
+const renamed = employees.find(item => item.id === rotation.id);
+assert.equal(renamed.fullName, 'Alejandra de la Cruz-López');
+assert.equal(renamed.code, 'ROT-2');
+await assert.rejects(updateKioskEmployee('org-b', rotation.id, { code: 'XX', fullName: 'Ajeno' }, db), { code: 'NOT_FOUND' });
+await assert.rejects(updateKioskEmployee('org-a', rotation.id, { code: created.employee.code, fullName: 'Duplicado' }, db),
+  { code: 'CONFLICT' });
+await updateKioskEmployeeShiftPlan('org-a', rotation.id, { ...plans, restDates: ['2026-12-07'] }, db, rotationClock);
+const rest = attendance('2026-12-07', '2026-12-08', rotationPunches.slice(1));
+assert.equal(rest.kind, 'REST');
+assert.deepEqual(rest.flags, ['REST_WORKED']);
+assert.deepEqual(rest.punches.map(item => item.ordinal), [3, 4]);
+assert.deepEqual(attendance('2026-12-06', '2026-12-07', rotationPunches.slice(0, 2)).punches.map(item => item.ordinal), [1, 2]);
+assert.equal(attendance('2026-12-09', '2026-12-10', []).startAt.toISOString(), atMinute('2026-12-09', 300).toISOString());
+assert.deepEqual((await getKioskClock('org-a', db, rotationClock())).employees.find(item => item.id === rotation.id).restDates, ['2026-12-07']);
+await assert.rejects(updateKioskEmployeeShiftPlan('org-a', rotation.id, { ...plans, restDates: ['2026-12-06'] }, db, rotationClock),
+  { code: 'VALIDATION_ERROR' });
+const afterRest = () => new Date('2026-12-07T18:00:00Z');
+await updateKioskEmployeeShiftPlan('org-a', rotation.id, { shiftId: null, changes: [{ date: '2026-12-09', shiftId: early.id }], restDates: [] }, db, afterRest);
+assert.equal(renamed.restDates[0].toISOString().slice(0, 10), '2026-12-07');
+console.log('Descanso de un día, checadas de madrugada, edición de identidad y conservación histórica OK (base simulada).');

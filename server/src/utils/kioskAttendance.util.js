@@ -8,7 +8,7 @@ export const KIOSK_NEXT_PUNCH = {
   MEAL_IN: ['CHECK_OUT'],
   CHECK_OUT: ['CHECK_IN'],
 };
-export const KIOSK_INCIDENTS = ['ABSENT', 'LATE', 'INCOMPLETE', 'EARLY_EXIT', 'LATE_EXIT'];
+export const KIOSK_INCIDENTS = ['ABSENT', 'LATE', 'INCOMPLETE', 'EARLY_EXIT', 'LATE_EXIT', 'REST_WORKED'];
 export const KIOSK_INCIDENT_REASONS_LIMIT = 20;
 export const KIOSK_INCIDENT_REASON_MAX_LENGTH = 60;
 export const KIOSK_OVERTIME_MAX_MINUTES = 1440;
@@ -50,9 +50,10 @@ function belongsToPreviousShift(recordedAt, prior, current) {
 export function kioskAttendanceForDay(employee, { date, nextStart, now, atMinute }) {
   const previousDate = addDaysToDateKey(date, -1);
   const nextDate = addDaysToDateKey(date, 1);
-  const shiftFor = (day) => expectedShift(
-    day, employee.schedules.find((schedule) => schedule.effectiveOn.toISOString().slice(0, 10) <= day),
-    employee.createdAt, atMinute,
+  const rests = new Set((employee.restDates ?? []).map(rest => rest.toISOString().slice(0, 10)));
+  const scheduleFor = (day) => employee.schedules.find((schedule) => schedule.effectiveOn.toISOString().slice(0, 10) <= day);
+  const shiftFor = (day) => rests.has(day) ? { kind: 'REST' } : expectedShift(
+    day, scheduleFor(day), employee.createdAt, atMinute,
   );
   const prior = shiftFor(previousDate);
   const shift = shiftFor(date);
@@ -71,6 +72,7 @@ export function kioskAttendanceForDay(employee, { date, nextStart, now, atMinute
   }
 
   const flags = [];
+  if (punches.length && (rests.has(date) || scheduleFor(date)?.weekdayMask === 0)) flags.push('REST_WORKED');
   let lateMinutes;
   let earlyExitMinutes;
   if (shift.kind === 'PLANNED') {

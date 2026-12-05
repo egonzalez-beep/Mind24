@@ -17,7 +17,7 @@ function summarize(model) {
     if (day.hasUnlinkedPunches) labels.push('Checada sin entrada identificada');
     if (open && !labels.includes('Checada incompleta')) labels.push('Jornada sin terminar');
     return labels.length ? [{
-      date: day.dateKey, name: person.fullName, code: person.code, labels, open,
+      date: day.dateKey, employeeId: person.employeeId, name: person.fullName, code: person.code, labels, open,
     }] : [];
   }));
   return { issues, open: issues.some(issue => issue.open) };

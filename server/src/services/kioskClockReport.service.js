@@ -19,6 +19,7 @@ const statusLabels = {
   COMPLETED: 'Jornada cumplida',
   EARLY_EXIT: 'Salida anticipada',
   LATE_EXIT: 'Salida posterior al horario',
+  REST_WORKED: 'Checada en descanso programado',
   UNSCHEDULED: 'Sin horario para este día',
   REST: 'Descanso',
   BEFORE_ENROLLMENT: 'Alta posterior al inicio',
@@ -30,6 +31,7 @@ const justifiedLabels = {
   INCOMPLETE: 'Checada incompleta justificada',
   EARLY_EXIT: 'Salida anticipada justificada',
   LATE_EXIT: 'Salida posterior justificada',
+  REST_WORKED: 'Checada en descanso justificada',
 };
 const punchLabels = {
   CHECK_IN: 'Entrada',
@@ -78,7 +80,10 @@ function dayStatus(attendance, owned, now, justified) {
     const progress = last
       ? last.type === 'CHECK_OUT' ? ' · Salida registrada' : ' · Sin salida registrada'
       : '';
-    return { status: attendance.kind, label: statusLabels[attendance.kind] + progress };
+    const restWork = attendance.flags.includes('REST_WORKED')
+      ? ' · ' + reportIncidentLabel('REST_WORKED', attendance, justified.get('REST_WORKED'))
+      : '';
+    return { status: attendance.kind, label: statusLabels[attendance.kind] + progress + restWork };
   }
   const flags = attendance.flags.filter((flag) => flag !== 'ON_TIME' || !attendance.flags.includes('COMPLETED'));
   const status = flags.includes('INCOMPLETE') ? 'INCOMPLETE' : flags[0] || 'PENDING';
@@ -208,6 +213,7 @@ function reportPerson(employee, windows, context) {
   const evaluated = days.filter((day) => day.onTime || day.late || day.absent);
   const coverage = days.filter((day) => day.coverage != null);
   return {
+    employeeId: employee.id,
     fullName: employee.fullName,
     code: employee.code,
     timeZone: context.timeZone,
@@ -284,7 +290,7 @@ export async function kioskAttendanceReportModel(organizationId, period, db, now
     where: { clockId: clock.id, createdAt: { lt: end, lte: now } },
     orderBy: [{ fullName: 'asc' }, { code: 'asc' }],
     select: {
-      fullName: true, code: true, isActive: true, createdAt: true,
+      id: true, fullName: true, code: true, isActive: true, createdAt: true, restDates: true,
       schedules: { where: { effectiveOn: { lte: new Date(addDaysToDateKey(lastDate, 1)) } }, orderBy: { effectiveOn: 'desc' } },
       punches: {
         where: { recordedAt: { gte: windows[0].start, lt: followingEnd, lte: now } },
@@ -319,11 +325,17 @@ export async function kioskAttendanceReportModel(organizationId, period, db, now
     people,
   };
   if (!closed) return model;
-  const evidence = new Map(people.map(({ code, days }) => [code, new Map(days.map(day => [day.dateKey, day.photos]))]));
+  const evidence = new Map(people.flatMap(({ employeeId, code, days }) => {
+    const photos = new Map(days.map(day => [day.dateKey, day.photos]));
+    return [['code:' + code, photos], ...(employeeId ? [['id:' + employeeId, photos]] : [])];
+  }));
   return { ...closed.snapshot, people: closed.snapshot.people.map(person => ({
     ...person,
     includePhotos: true,
-    days: person.days.map(day => ({ ...day, photos: evidence.get(person.code)?.get(day.dateKey) ?? [] })),
+    days: person.days.map(day => ({
+      ...day,
+      photos: evidence.get(person.employeeId ? 'id:' + person.employeeId : 'code:' + person.code)?.get(day.dateKey) ?? [],
+    })),
   })) };
 }
 
