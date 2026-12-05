@@ -328,17 +328,40 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-person-name-line{min-width:0;}
 .kiosk-person-edit,.kiosk-adjustment-trigger{display:inline-grid;place-items:center;flex:none;width:32px;min-height:30px;padding:0;}
 .kiosk-person-edit .kiosk-icon,.kiosk-adjustment-trigger .kiosk-icon{width:16px;height:16px;}
-.kiosk-shift-changes:not(:empty){padding:8px 10px;border:1px solid var(--kiosk-line);border-radius:12px;}
-.kiosk-shift-changes .kiosk-shift-change{border:0;border-inline-start:2px solid #d9b9ee;border-radius:0;padding-block:4px;}
-.kiosk-shift-change-label{display:grid;gap:1px;}
-.kiosk-shift-change-label small{color:var(--kiosk-muted);font-size:11px;}
+.kiosk-shift-changes:not(:empty),.kiosk-shift-history-list:not(:empty){padding:4px 10px;border:1px solid var(--kiosk-line);border-radius:12px;background:#fff;}
+.kiosk-shift-changes,.kiosk-shift-history-list{gap:0;}
+.kiosk-shift-entry{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;min-width:0;padding:9px 0;list-style:none;}
+.kiosk-shift-entry+.kiosk-shift-entry{border-top:1px solid var(--kiosk-line);}
+.kiosk-shift-entry .kiosk-shift-row{flex-wrap:nowrap;}
+.kiosk-shift-history-list{margin:8px 0 0;}
+.kiosk-shift-caption-line{display:grid;grid-template-columns:4px minmax(0,1fr);gap:10px;min-width:0;}
+.kiosk-shift-caption-line::before{content:"";border-radius:4px;background:var(--shift-color,#b4a2c5);}
+.kiosk-shift-caption-line strong{display:block;font-size:13px;font-weight:670;line-height:1.3;overflow-wrap:anywhere;}
+.kiosk-shift-caption-line small{display:block;margin-top:2px;color:var(--kiosk-muted);font-size:11px;line-height:1.4;}
+.kiosk-shift-action{display:inline-grid;place-items:center;flex:none;width:34px;min-height:34px;padding:0;border-color:transparent;background:transparent;}
+.kiosk-shift-action .kiosk-icon{width:16px;height:16px;}
+.kiosk-shift-action.is-remove{color:#874457;}
+.kiosk-shift-action.is-remove:hover{background:#fbeef1;}
+.kiosk-shift-legend{display:flex;gap:5px 10px;flex-wrap:wrap;font-size:11px;color:var(--kiosk-muted);}
+.kiosk-shift-legend span{display:inline-flex;align-items:center;gap:5px;}
+.kiosk-shift-legend span::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--shift-color,#b4a2c5);}
+.kiosk-shift-color{--shift-color:#6c8ca9;--shift-bg:#edf4fa;--shift-ink:#294a61;}
+.kiosk-shift-color[data-shift-color="0"]{--shift-color:#398065;--shift-bg:#e5f3ec;--shift-ink:#215842;}
+.kiosk-shift-color[data-shift-color="1"]{--shift-color:#6679ca;--shift-bg:#ebefff;--shift-ink:#343d86;}
+.kiosk-shift-color[data-shift-color="2"]{--shift-color:#a765a4;--shift-bg:#f6eaf4;--shift-ink:#75376e;}
+.kiosk-shift-color[data-shift-color="3"]{--shift-color:#398c98;--shift-bg:#e4f3f5;--shift-ink:#235b64;}
+.kiosk-shift-color[data-shift-color="4"]{--shift-color:#a86169;--shift-bg:#faedef;--shift-ink:#782f3b;}
+.kiosk-shift-color[data-shift-color="5"]{--shift-color:#8863bf;--shift-bg:#f0e8fb;--shift-ink:#593787;}
+.kiosk-shift-color[data-shift-color="6"]{--shift-color:#636eaa;--shift-bg:#eef0f8;--shift-ink:#3c4871;}
+.kiosk-shift-color[data-shift-color="7"]{--shift-color:#468d87;--shift-bg:#e5f2ef;--shift-ink:#255b55;}
+.kiosk-shift-color[data-shift-color="rest"]{--shift-color:#82808a;--shift-bg:#f0eff1;--shift-ink:#56525e;}
+.kiosk-shift-color[data-shift-color="manual"]{--shift-color:#ad7626;--shift-bg:#fff2d7;--shift-ink:#75480e;}
 .kiosk-day-tools .kiosk-export-btn{background:#fcf8ff;transition:background-color 160ms ease,border-color 160ms ease,box-shadow 160ms ease;}
 .kiosk-day-tools .kiosk-export-btn:hover:enabled{background:#f1e5fa;border-color:#c9a8e4;box-shadow:0 2px 5px #5b27951a;}
 @media(prefers-reduced-motion:reduce){.kiosk-day-tools .kiosk-export-btn{transition:none;}}
 .kiosk-shift-row{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap;}
 .kiosk-shift-row strong{overflow-wrap:anywhere;}
-.kiosk-shift-row .rec-cand-form-picker-trigger{flex:1 1 140px;width:auto;}
-.kiosk-shift-change{padding:8px;border:1px solid var(--kiosk-line);border-radius:10px;}
+.kiosk-shift-list{gap:0;}
 .kiosk-shift-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;}
 .kiosk-shift-grid b{font-size:11px;color:var(--kiosk-muted);}
 .kiosk-shift-day{min-width:0;min-height:39px;padding:4px 1px;border:1px solid transparent;border-radius:6px;background:#f3f0f7;color:var(--kiosk-muted);font:inherit;font-size:11px;}
@@ -347,12 +370,8 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-shift-tile .kiosk-shift-day{width:100%;min-height:64px;padding-top:25px;}
 .kiosk-rest-toggle{position:absolute;inset:2px 2px auto auto;display:grid;place-items:center;width:27px;height:27px;padding:0;border:0;border-radius:6px;background:#fff9;color:var(--kiosk-accent);cursor:pointer;}
 .kiosk-rest-toggle .kiosk-icon{width:14px;height:14px;}
-.kiosk-rest-toggle[aria-pressed="true"]{background:#eee6f9;color:#572583;}
-.kiosk-shift-day[data-rest]{background:#eee6f9;color:#572583;}
-.kiosk-shift-day[data-tone="0"]{background:#e3f3ed;color:#285c48;}
-.kiosk-shift-day[data-tone="1"]{background:#fce9f2;color:#772348;}
-.kiosk-shift-day[data-tone="2"]{background:#e9defb;color:#5b3083;}
-.kiosk-shift-day[data-tone="3"]{background:#e5efff;color:#264575;}
+.kiosk-rest-toggle[aria-pressed="true"]{background:#fbe4b9;color:#75480e;}
+.kiosk-shift-day.kiosk-shift-color{background:var(--shift-bg);color:var(--shift-ink);}
 .kiosk-shift-day[data-conflict]{border-color:#b52b42;}
 .kiosk-shift-day[data-change]{font-weight:800;border-bottom-color:currentColor;}
 .kiosk-shift-day[aria-pressed="true"]{outline:2px solid var(--kiosk-accent);outline-offset:-2px;}
@@ -5796,6 +5815,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
     <symbol id="kiosk-icon-link" viewBox="0 0 24 24"><path d="m10 14 4-4m-5 1-3 3a4 4 0 0 0 5.7 5.7l3-3m.3-3.7 3-3a4 4 0 0 0-5.7-5.7l-3 3"/></symbol>
     <symbol id="kiosk-icon-shifts" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="15" rx="3"/><path d="M8 3.5v4m8-4v4M3.5 10h17"/><circle cx="12" cy="15" r="3"/><path d="M12 13.5V15l1 .7"/></symbol>
     <symbol id="kiosk-icon-edit" viewBox="0 0 24 24"><path d="m14 6 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11-1 5Z"/></symbol>
+    <symbol id="kiosk-icon-trash" viewBox="0 0 24 24"><path d="M4 6h16M9 6V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6M6 6l.8 12.1a2 2 0 0 0 2 1.9h6.4a2 2 0 0 0 2-1.9L18 6M10 10v6m4-6v6"/></symbol>
     <symbol id="kiosk-icon-manage" viewBox="0 0 24 24"><path d="M3 14h4l3 2h4a1.5 1.5 0 0 0 0-3h-2l-3-2H6l-3 2m0 1v5h4l4 1 7-2 3-3a1.5 1.5 0 0 0-2-2l-3 2M10 6l2 2 4-4"/></symbol>
     <symbol id="kiosk-icon-rest" viewBox="0 0 24 24"><path d="M19 15a8 8 0 0 1-10-10 8 8 0 1 0 10 10Z"/></symbol>
     <symbol id="kiosk-icon-external" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9m7-1v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
@@ -5869,7 +5889,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
               <div class="kiosk-day-control">
                 <span class="kiosk-day-control-label" id="kiosk-day-date-label">Fecha</span>
                 <input type="hidden" id="kiosk-day-date">
-                <button type="button" id="kiosk-day-date-trigger" class="kiosk-ghost kiosk-date-trigger" aria-labelledby="kiosk-day-date-label kiosk-day-date-value" aria-haspopup="dialog" aria-controls="kiosk-day-date-picker" aria-expanded="false" onclick="kioskToggleCalendar()" disabled>
+                <button type="button" id="kiosk-day-date-trigger" class="kiosk-ghost kiosk-date-trigger" aria-labelledby="kiosk-day-date-label kiosk-day-date-value" aria-haspopup="dialog" aria-controls="kiosk-day-date-picker" aria-expanded="false" popovertarget="kiosk-day-date-picker" onclick="event.preventDefault();kioskToggleCalendar()" disabled>
                   <span id="kiosk-day-date-value">Elegir fecha</span><svg class="kiosk-icon" aria-hidden="true"><use href="#kiosk-icon-calendar"/></svg>
                 </button>
               </div>
@@ -6162,7 +6182,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                   <p id="kiosk-shift-save-hint" class="kiosk-schedule-note" hidden>Los cambios se aplican al guardar el horario del colaborador.</p>
                   <details class="kiosk-fold" id="kiosk-shift-history" hidden>
                     <summary>Historial de horarios <svg class="kiosk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
-                    <ul id="kiosk-shift-history-list"></ul>
+                    <ul id="kiosk-shift-history-list" class="kiosk-shift-history-list"></ul>
                   </details>
                 </div>
                 <fieldset class="kiosk-hours-section" id="kiosk-custom-schedule" oninput="kioskScheduleInput(event)" onpaste="kioskSchedulePaste(event)">
@@ -6225,12 +6245,13 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                 <button type="button" class="kiosk-ghost" aria-label="Semanas siguientes" onclick="kioskMoveShiftCalendar(28)">›</button>
               </div>
               <div class="kiosk-shift-grid" id="kiosk-shift-grid" aria-label="Fecha del cambio"></div>
+              <div id="kiosk-shift-legend" class="kiosk-shift-legend" aria-label="Colores del calendario"></div>
               <p class="kiosk-schedule-note" id="kiosk-shift-selected-date" aria-live="polite"></p>
               <p class="kiosk-message" id="kiosk-shift-conflicts" role="status"></p>
               <p class="kiosk-message" id="kiosk-shift-change-error" role="alert"></p>
             </div>
             <footer class="kiosk-employee-footer">
-              <button type="button" class="kiosk-ghost" onclick="this.closest('dialog').close()">Cancelar</button>
+              <button type="button" id="kiosk-dismiss-shift-change" class="kiosk-ghost" onclick="this.closest('dialog').close()">Cancelar</button>
               <button type="submit" id="kiosk-confirm-shift-change" class="kiosk-primary">Guardar</button>
             </footer>
           </form>
@@ -9849,27 +9870,57 @@ function kioskCatalogSchedule(schedule){
   return {...schedule,weekdays:[1,2,3,4,5,6,7].filter(day=>schedule.weekdayMask&(1<<(day-1)))};
 }
 
+function kioskApplyShiftColor(element,id){
+  element.classList.add('kiosk-shift-color');
+  const color=id==='rest'||id==='manual'?id:kioskShiftCatalog.find(shift=>shift.id===id)?.color;
+  if(color===undefined) return;
+  element.dataset.shiftColor=String(color);
+  if(typeof color==='number'&&color>=8){
+    const hue=110+(color*137.508)%235;
+    element.style.setProperty('--shift-color','hsl('+hue+' 35% 44%)');
+    element.style.setProperty('--shift-bg','hsl('+hue+' 52% 94%)');
+    element.style.setProperty('--shift-ink','hsl('+hue+' 45% 29%)');
+  }
+}
+
+function kioskShiftCaption(name,detail,id){
+  const caption=document.createElement('div');
+  caption.className='kiosk-shift-caption-line';
+  kioskApplyShiftColor(caption,id);
+  const text=document.createElement('div');
+  const title=document.createElement('strong');
+  title.textContent=name;
+  const subtitle=document.createElement('small');
+  subtitle.textContent=detail;
+  text.append(title,subtitle);
+  caption.append(text);
+  return caption;
+}
+
+function kioskShiftAction(icon,label,handler,remove=false){
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='kiosk-ghost kiosk-shift-action'+(remove?' is-remove':'');
+  button.title=remove?'Quitar':'Editar';
+  button.setAttribute('aria-label',label);
+  button.append(kioskIcon(icon));
+  button.onclick=handler;
+  return button;
+}
+
 async function kioskLoadShiftCatalog(){
   const view=kioskViewVersion;
   const result=await apiJson(kioskApi+'/shifts');
   if(view!==kioskViewVersion) return;
-  kioskShiftCatalog=result.shifts;
+  const colors=new Map(result.shifts.map(shift=>shift.id).sort().map((id,index)=>[id,index]));
+  kioskShiftCatalog=result.shifts.map(shift=>({...shift,color:colors.get(shift.id)}));
   const list=document.getElementById('kiosk-shift-list');
   list.replaceChildren(...kioskShiftCatalog.map(shift=>{
     const row=document.createElement('div');
-    row.className='kiosk-shift-row kiosk-shift-change';
-    const title=document.createElement('strong');
-    title.textContent=shift.name;
-    const edit=document.createElement('button');
-    edit.type='button';
-    edit.className='kiosk-ghost';
-    edit.textContent='Editar';
-    edit.setAttribute('aria-label','Editar '+shift.name);
-    edit.onclick=()=>kioskOpenEmployee(null,shift);
-    const details=document.createElement('div');
-    const summary=document.createElement('p');
-    summary.textContent=kioskScheduleSummary(kioskCatalogSchedule(shift.schedule));
-    details.append(title,summary);
+    row.className='kiosk-shift-entry';
+    const edit=kioskShiftAction('edit','Editar '+shift.name,()=>kioskOpenEmployee(null,shift));
+    edit.setAttribute('aria-haspopup','dialog');
+    const details=kioskShiftCaption(shift.name,kioskScheduleSummary(kioskCatalogSchedule(shift.schedule)),shift.id);
     row.append(details,edit);
     return row;
   }));
@@ -9941,39 +9992,36 @@ function kioskRenderShiftChanges(){
   document.getElementById('kiosk-shift-save-hint').hidden=!draft.changes.length&&!draft.restDates.some(date=>date>=draft.start);
   list.replaceChildren(...draft.changes.map(change=>{
     const row=document.createElement('div');
-    row.className='kiosk-shift-row kiosk-shift-change';
-    const label=document.createElement('div');
-    label.className='kiosk-shift-change-label';
-    const day=document.createElement('small');
-    const title=document.createElement('strong');
+    row.className='kiosk-shift-entry';
     const name=change.shiftId==='rest'?'Descanso':kioskShiftCatalog.find(shift=>shift.id===change.shiftId)?.name;
-    day.textContent=recAgendaDateLabel(change.date,{day:'numeric',month:'short'});
-    title.textContent=name??'Turno del catálogo';
-    label.append(day,title);
+    const date=recAgendaDateLabel(change.date,{day:'numeric',month:'short'});
+    const title=name??'Turno del catálogo';
+    const label=kioskShiftCaption(title,date,change.shiftId==='rest'?'manual':change.shiftId);
     const actions=document.createElement('div');
     actions.className='kiosk-shift-row';
-    const edit=document.createElement('button');
-    edit.type='button';
-    edit.className='kiosk-ghost';
-    edit.textContent='Editar';
-    edit.setAttribute('aria-label','Editar '+day.textContent+' '+title.textContent);
+    const edit=kioskShiftAction('edit','Editar '+title+' del '+date,()=>kioskOpenShiftChange(change));
     edit.setAttribute('aria-haspopup','dialog');
-    edit.onclick=()=>kioskOpenShiftChange(change);
-    const remove=document.createElement('button');
-    remove.type='button';
-    remove.className='kiosk-ghost';
-    remove.textContent='Quitar';
-    remove.setAttribute('aria-label','Quitar '+day.textContent+' '+title.textContent);
-    remove.onclick=()=>{
+    const remove=kioskShiftAction('trash','Quitar '+title+' del '+date,()=>{
       draft.changes.splice(draft.changes.indexOf(change),1);
       kioskRenderShiftChanges();
       document.getElementById('kiosk-shift-add-change').focus({preventScroll:true});
-    };
+    },true);
     actions.append(edit,remove);
     row.append(label,actions);
     return row;
   }));
   kioskSyncShiftMode();
+}
+
+function kioskRenderShiftHistory(past){
+  document.getElementById('kiosk-shift-history').hidden=!past.length;
+  document.getElementById('kiosk-shift-history-list').replaceChildren(...past.map(schedule=>{
+    const item=document.createElement('li');
+    item.className='kiosk-shift-entry';
+    const date=recAgendaDateLabel(schedule.effectiveOn,{day:'numeric',month:'short',year:'numeric'});
+    item.append(kioskShiftCaption(schedule.shiftName||kioskScheduleSummary(schedule),date,schedule.rest?'manual':schedule.shiftId));
+    return item;
+  }));
 }
 
 function kioskMoveShiftCalendar(days){
@@ -9993,12 +10041,12 @@ function kioskRenderShiftCalendar(){
   const catalog=new Map(kioskShiftCatalog.map(shift=>[shift.id,shift]));
   const scheduleOn=date=>{
     const entry=entries.findLast(item=>item.date<=date);
-    if(!entry) return draft.prior?{schedule:draft.prior,name:draft.prior.shiftName||'Horario actual',index:0}:null;
-    if(entry.shiftId==='rest') return {name:'Descanso'};
+    if(!entry) return draft.prior?{schedule:draft.prior,name:draft.prior.shiftName||'Horario actual',id:draft.prior.shiftId}:null;
+    if(entry.shiftId==='rest') return {manualRest:true};
     const saved=draft.versions.find(item=>item.effectiveOn===entry.date&&item.shiftId===entry.shiftId)??
       (entry===first&&draft.prior?.shiftId===entry.shiftId?draft.prior:null);
     const shift=catalog.get(entry.shiftId);
-    return {schedule:saved??shift?.schedule,name:saved?.shiftName??shift?.name,index:entries.indexOf(entry)};
+    return {schedule:saved??shift?.schedule,name:saved?.shiftName??shift?.name,id:entry.shiftId};
   };
   const hoursOn=(shift,date)=>{
     if(pending.rests.has(date)) return null;
@@ -10009,6 +10057,7 @@ function kioskRenderShiftCalendar(){
   };
   const grid=document.getElementById('kiosk-shift-grid');
   const conflicts=[];
+  const visibleShifts=new Map();
   const monthLabel={day:'numeric',month:'short'};
   document.getElementById('kiosk-shift-range').textContent=recAgendaDateLabel(draft.week,monthLabel)+' – '+
     recAgendaDateLabel(tcMetricsAddDaysYmd(draft.week,27),monthLabel);
@@ -10017,7 +10066,11 @@ function kioskRenderShiftCalendar(){
     :pending.date
     ?'Fecha del cambio · '+recAgendaDateLabel(pending.date,{weekday:'long',day:'numeric',month:'long'})
     :'Selecciona la fecha de inicio. La luna marca un descanso de un solo día.';
-  document.getElementById('kiosk-confirm-shift-change').disabled=!pending.calendarOnly&&(!pending.date||!selectedShift);
+  const restsChanged=pending.rests.size!==draft.restDates.length||draft.restDates.some(date=>!pending.rests.has(date));
+  const save=document.getElementById('kiosk-confirm-shift-change');
+  save.hidden=pending.calendarOnly&&!restsChanged;
+  save.disabled=save.hidden||(!pending.calendarOnly&&(!pending.date||!selectedShift));
+  document.getElementById('kiosk-dismiss-shift-change').textContent=save.hidden?'Cerrar':'Cancelar';
   const days=Array.from({length:28},(_,index)=>{
     const date=tcMetricsAddDaysYmd(draft.week,index);
     const shift=scheduleOn(date);
@@ -10030,16 +10083,20 @@ function kioskRenderShiftCalendar(){
     button.type='button';
     button.className='kiosk-shift-day';
     button.dataset.shiftDate=date;
-    if(hours) button.dataset.tone=String(shift.index%4);
+    if(hours){
+      kioskApplyShiftColor(button,shift.id);
+      visibleShifts.set(shift.id,shift.name);
+    }
     if(hours&&prior&&prior.endMinute<prior.startMinute&&hours.startMinute<prior.endMinute){
       button.dataset.conflict='';
       conflicts.push(recAgendaDateLabel(date,monthLabel));
     }
     if(entries.some(entry=>entry.date===date)) button.dataset.change='';
     const scheduledRest=pending.rests.has(date);
-    if(scheduledRest) button.dataset.rest='';
-    const label=scheduledRest?'Descanso':hours?shift.name:shift?'Descanso':'';
-    const description=date+(label?' · '+label:'')+(hours?' · '+tcFormatMinuteEsMx(hours.startMinute)+' a '+tcFormatMinuteEsMx(hours.endMinute):'')+
+    const manualRest=scheduledRest||shift?.manualRest;
+    const label=manualRest?'Descanso':hours?shift.name:shift?.schedule?'Descanso':'';
+    if(!hours&&label) kioskApplyShiftColor(button,manualRest?'manual':'rest');
+    const description=date+(label?' · '+(manualRest?'Descanso programado':label):'')+(hours?' · '+tcFormatMinuteEsMx(hours.startMinute)+' a '+tcFormatMinuteEsMx(hours.endMinute):'')+
       ('conflict' in button.dataset?' · Turnos empalmados':'');
     button.title=description;
     button.setAttribute('aria-label',description);
@@ -10080,6 +10137,14 @@ function kioskRenderShiftCalendar(){
     day.textContent=label;
     return day;
   }),...days);
+  document.getElementById('kiosk-shift-legend').replaceChildren(...[
+    ...visibleShifts, ['rest','Descanso habitual'], ['manual','Descanso programado'],
+  ].map(([id,label])=>{
+    const item=document.createElement('span');
+    kioskApplyShiftColor(item,id);
+    item.textContent=label;
+    return item;
+  }));
   document.getElementById('kiosk-shift-conflicts').textContent=conflicts.length
     ?'Turnos empalmados: '+conflicts.join(', ')+'. Selecciona otra fecha o programa un descanso.':'';
   if(conflicts.length) document.getElementById('kiosk-confirm-shift-change').disabled=true;
@@ -10103,15 +10168,9 @@ function kioskOpenEmployee(person,template=null){
     changes:versions.filter(item=>item.effectiveOn>start&&(item.shiftId||item.rest))
       .map(item=>({date:item.effectiveOn,shiftId:item.shiftId??'rest'}))};
   const draft=kioskShiftDraft;
-  const history=document.getElementById('kiosk-shift-history');
   const past=person?.previousWorkSchedules??[];
-  history.open=false;
-  history.hidden=!past.length;
-  document.getElementById('kiosk-shift-history-list').replaceChildren(...past.map(schedule=>{
-    const item=document.createElement('li');
-    item.textContent=recAgendaDateLabel(schedule.effectiveOn,{day:'numeric',month:'short',year:'numeric'})+' · '+kioskScheduleSummary(schedule);
-    return item;
-  }));
+  document.getElementById('kiosk-shift-history').open=false;
+  kioskRenderShiftHistory(past);
   const type=document.getElementById('kiosk-schedule-type');
   const shiftSelect=document.getElementById('kiosk-initial-shift');
   recCandFormConfigurePickers(dialog,typeof HTMLElement.prototype.showPopover==='function');
@@ -10130,6 +10189,7 @@ function kioskOpenEmployee(person,template=null){
       if(draft!==kioskShiftDraft||!dialog.open) return;
       kioskShiftOptions(shiftSelect,shiftSelect.value||selected,{allowRest:edit});
       kioskRenderShiftChanges();
+      kioskRenderShiftHistory(past);
     }).catch(error=>{
       if(draft===kioskShiftDraft&&dialog.open&&type.value==='catalog') document.getElementById('kiosk-employee-error').textContent=error.message;
     });
