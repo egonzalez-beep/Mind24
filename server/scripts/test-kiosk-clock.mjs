@@ -4,8 +4,9 @@ import { prepareKioskPeriodReport, prepareKioskWeekReport } from '../src/service
 import { deleteKioskPunchPhoto, getKioskPunchPhoto } from '../src/services/kioskPunchPhoto.service.js';
 import {
   createKioskEmployee, getKioskClock, getKioskDailyAttendance, getKioskPunchLocation, getKioskPunchMapUrl, getPublicKioskContext, identifyKioskEmployee, recordKioskPunch,
-  updateKioskEmployee, updateKioskEmployeeSchedule, updateKioskPayrollCalendar,
+  listKioskShifts, saveKioskShift, updateKioskEmployee, updateKioskEmployeeSchedule, updateKioskEmployeeShiftPlan, updateKioskPayrollCalendar,
 } from '../src/services/kioskClock.service.js';
+import { kioskAttendanceForDay, kioskMinuteLookup } from '../src/utils/kioskAttendance.util.js';
 
 process.env.SESSION_SECRET = 'kiosk-test-secret';
 const clocks = [
@@ -19,6 +20,23 @@ const organizations = {
 const employees = [];
 const records = [];
 const schedules = [];
+const shifts = [];
+const shiftModel = {
+  async findMany({ where }) {
+    const clockId = where.clockId ?? clocks.find(clock => clock.organizationId === where.clock.organizationId)?.id;
+    return shifts.filter(shift => shift.clockId === clockId && (!where.id || where.id.in.includes(shift.id)));
+  },
+  async create({ data }) {
+    const shift = { id: randomUUID(), ...data };
+    shifts.push(shift);
+    return shift;
+  },
+  async updateMany({ where, data }) {
+    const shift = shifts.find(item => item.clockId === where.clockId && item.id === where.id);
+    if (shift) Object.assign(shift, data);
+    return { count: shift ? 1 : 0 };
+  },
+};
 
 function uniqueEmployeeFields(data, ignoreId) {
   for (const field of ['code', 'punchKeyDigest']) {
@@ -40,13 +58,14 @@ function matchingPunch({ where }) {
 }
 
 const tx = {
+  kioskShift: shiftModel,
   async $queryRaw(sql, id, organizationId) {
     assert.match(sql.join(''), /FOR UPDATE/);
     const employee = employees.find((item) => item.id === id);
     if (organizationId) {
       assert.match(sql.join(''), /clock\."organizationId"\s*=/);
       const clock = clocks.find((item) => item.id === employee?.clockId && item.organizationId === organizationId);
-      return clock ? [{ timeZone: clock.timeZone }] : [];
+      return clock ? [{ id: clock.id, timeZone: clock.timeZone }] : [];
     }
     return employee ? [{
       punchKeyDigest: employee.punchKeyDigest,
@@ -56,9 +75,18 @@ const tx = {
     }] : [];
   },
   kioskEmployeeSchedule: {
-    async findFirst({ where: { employeeId } }) {
-      return schedules.filter((item) => item.employeeId === employeeId).sort((a, b) => b.effectiveOn - a.effectiveOn)[0];
+    async findFirst({ where: { employeeId, effectiveOn } }) {
+      return schedules.filter((item) => item.employeeId === employeeId && (!effectiveOn || item.effectiveOn < effectiveOn.lt))
+        .sort((a, b) => b.effectiveOn - a.effectiveOn)[0];
     },
+    async findMany({ where: { employeeId, effectiveOn } }) {
+      return schedules.filter(item => item.employeeId === employeeId && item.effectiveOn >= effectiveOn.gte);
+    },
+    async deleteMany({ where }) {
+      const removed = await this.findMany({ where });
+      for (const item of removed) schedules.splice(schedules.indexOf(item), 1);
+    },
+    async createMany({ data }) { schedules.push(...data); },
     async upsert({ where: { employeeId_effectiveOn: { employeeId, effectiveOn } }, create, update }) {
       const existing = schedules.find((item) => item.employeeId === employeeId && +item.effectiveOn === +effectiveOn);
       if (existing) return Object.assign(existing, update);
@@ -81,6 +109,7 @@ const tx = {
 };
 let transactions = Promise.resolve();
 const db = {
+  kioskShift: shiftModel,
   kioskClock: {
     async findFirst({ where, select }) {
       assert.deepEqual(where.organization, { blocked: false, empresaPortalEnabled: true });
@@ -112,7 +141,7 @@ const db = {
       assert.match(data.punchKeyDigest, /^[a-f0-9]{64}$/);
       const employee = { ...data, id: randomUUID(), isActive: true };
       employees.push(employee);
-      schedules.push({ employeeId: employee.id, ...scheduleWrite.create });
+      for (const schedule of [scheduleWrite.create].flat()) schedules.push({ employeeId: employee.id, ...schedule });
       return Object.fromEntries(Object.keys(select).map((field) => [field, employee[field]]));
     },
     async findFirst({ where }) {
@@ -746,3 +775,48 @@ assert.equal(locatedDay.people[0].punches[0].locationAccuracyMeters, point.accur
 assert(!('locationLatitude' in locatedDay.people[0].punches[0]));
 assert.equal(locatedDay.people[0].punches[1].locationStatus, 'MISSING');
 console.log('Ubicación de checada: foto combinada, precisión, reintentos, permiso omitido, comida y consulta por organización (base simulada).');
+
+const rotationClock = () => new Date('2026-12-06T18:00:00Z');
+const standard = { weekdays: [1, 2, 3, 4, 5, 6, 7], toleranceMinutes: 5 };
+const night = await saveKioskShift('org-a', 'Tercero', { ...standard, start: '22:00', end: '06:00' }, null, db);
+const evening = await saveKioskShift('org-a', 'Segundo', { ...standard, weekdays: [1, 2, 3, 4, 5, 6], start: '14:00', end: '22:00' }, null, db);
+const early = await saveKioskShift('org-a', 'Primero', { ...standard, start: '05:00', end: '13:00' }, null, db);
+assert.equal((await listKioskShifts('org-b', db)).length, 0);
+await assert.rejects(saveKioskShift('org-b', 'Ajeno', { ...standard, start: '06:00', end: '14:00' }, night.id, db), { code: 'NOT_FOUND' });
+const rotation = (await createKioskEmployee('org-a', {
+  code: 'ROT-1', fullName: 'Persona rotativa',
+  shiftPlan: { shiftId: night.id, changes: [] },
+}, db, () => 857912, rotationClock)).employee;
+await assert.rejects(updateKioskEmployeeShiftPlan('org-b', rotation.id, { shiftId: evening.id, changes: [] }, db, rotationClock),
+  { code: 'NOT_FOUND' });
+await assert.rejects(updateKioskEmployeeShiftPlan('org-a', rotation.id, { shiftId: early.id, changes: [] }, db, rotationClock),
+  /se empalman el 2026-12-07/);
+const plans = { shiftId: evening.id, changes: [
+  { date: '2026-12-08', shiftId: null }, { date: '2026-12-09', shiftId: early.id },
+] };
+await updateKioskEmployeeShiftPlan('org-a', rotation.id, plans, db, rotationClock);
+const rotating = (await getKioskClock('org-a', db, rotationClock())).employees.find(item => item.id === rotation.id);
+assert.equal(rotating.workSchedule.shiftName, 'Tercero');
+assert.equal(rotating.upcomingWorkSchedule.shiftName, 'Segundo');
+assert.deepEqual(rotating.upcomingWorkSchedules.map(item => item.effectiveOn), ['2026-12-07', '2026-12-08', '2026-12-09']);
+const changed = { ...standard, start: '15:00', end: '23:00' };
+await saveKioskShift('org-a', 'Segundo actualizado', changed, evening.id, db);
+await updateKioskEmployeeShiftPlan('org-a', rotation.id, plans, db, rotationClock);
+const employeeSchedules = schedules.filter(item => item.employeeId === rotation.id).sort((a, b) => b.effectiveOn - a.effectiveOn);
+assert.equal(employeeSchedules.find(item => item.shiftId === evening.id).startMinute, 840);
+const atMinute = kioskMinuteLookup('America/Mexico_City');
+const punchAt = (date, minute, type, ordinal) => ({ type, ordinal, recordedAt: atMinute(date, minute) });
+const rotationPunches = [
+  punchAt('2026-12-06', 1320, 'CHECK_IN', 1),
+  punchAt('2026-12-07', 360, 'CHECK_OUT', 2),
+  punchAt('2026-12-07', 840, 'CHECK_IN', 3),
+  punchAt('2026-12-07', 1320, 'CHECK_OUT', 4),
+];
+const attendance = (date, nextDay, punches) => kioskAttendanceForDay({
+  ...employees.find(item => item.id === rotation.id), schedules: employeeSchedules, punches,
+}, { date, nextStart: atMinute(nextDay, 0), atMinute, now: new Date('2026-12-10T18:00:00Z') });
+assert.deepEqual(attendance('2026-12-06', '2026-12-07', rotationPunches.slice(0, 2)).punches.map(item => item.ordinal), [1, 2]);
+assert.deepEqual(attendance('2026-12-07', '2026-12-08', rotationPunches.slice(1)).punches.map(item => item.ordinal), [3, 4]);
+assert.equal(attendance('2026-12-08', '2026-12-09', []).kind, 'REST');
+assert.equal(attendance('2026-12-09', '2026-12-10', []).startAt.toISOString(), atMinute('2026-12-09', 300).toISOString());
+console.log('Turnos programados: separación por organización, vigencias, descanso, empalmes y cruce de medianoche OK (base simulada).');

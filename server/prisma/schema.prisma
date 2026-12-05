@@ -106,6 +106,17 @@ model KioskClock {
 
   employees KioskEmployee[]
   attendancePeriods KioskAttendancePeriod[]
+  shifts KioskShift[]
+}
+
+model KioskShift {
+  id String @id @default(cuid())
+  clockId String
+  clock KioskClock @relation(fields: [clockId], references: [id], onDelete: Cascade)
+  name String @db.VarChar(60)
+  schedule Json
+
+  @@unique([clockId, name])
 }
 
 model KioskAttendancePeriod {
@@ -152,6 +163,8 @@ model KioskEmployeeSchedule {
   weekdayMask      Int
   /// Horas que sustituyen el horario general en días laborables 6 y 7 (sábado y domingo).
   weekendHours     Json          @default("{}")
+  shiftId          String?
+  shiftName        String?       @db.VarChar(60)
 
   @@id([employeeId, effectiveOn])
 }

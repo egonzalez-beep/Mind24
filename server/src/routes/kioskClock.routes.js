@@ -11,9 +11,12 @@ import {
   getKioskPunchMapUrl,
   getPublicKioskContext,
   identifyKioskEmployee,
+  listKioskShifts,
   recordKioskPunch,
+  saveKioskShift,
   updateKioskEmployee,
   updateKioskEmployeeSchedule,
+  updateKioskEmployeeShiftPlan,
   updateKioskIncidentReasons,
   updateKioskPayrollCalendar,
 } from '../services/kioskClock.service.js';
@@ -35,6 +38,12 @@ const workSchedule = shiftHours.extend({
   weekdays: z.array(z.number().int()).max(7),
   weekendHours: z.object({ '6': shiftHours.optional(), '7': shiftHours.optional() }).strict().optional(),
 }).strict();
+const shiftId = z.string().min(1).max(64);
+const shiftPlan = z.object({
+  shiftId: shiftId.nullable(),
+  changes: z.array(z.object({ date: z.string().date(), shiftId: shiftId.nullable() }).strict()).max(24),
+}).strict();
+const shiftTemplate = z.object({ name: z.string().trim().min(2).max(60), workSchedule }).strict();
 const kioskLink = z.object({
   publicKey: z.string().regex(/^[A-Za-z0-9_-]{32}$/),
 });
@@ -267,11 +276,15 @@ kioskClockOrgRoutes.post('/activate', async (req, res, next) => {
 
 kioskClockOrgRoutes.post('/employees', async (req, res, next) => {
   try {
-    const body = z.object({
-      code: employeeCode, fullName: z.string().trim().min(2).max(160), workSchedule,
+    const employee = z.object({
+      code: employeeCode, fullName: z.string().trim().min(2).max(160),
       requiresPunchPhoto: z.boolean().optional(),
       requiresPunchLocation: z.boolean().optional(),
-    }).parse(req.body);
+    }).strict();
+    const body = z.union([
+      employee.extend({ workSchedule }),
+      employee.extend({ shiftPlan: shiftPlan.extend({ shiftId }) }),
+    ]).parse(req.body);
     res.status(201).json(await createKioskEmployee(req.kioskOrganizationId, body));
   } catch (error) {
     next(error);
@@ -289,11 +302,33 @@ kioskClockOrgRoutes.patch('/employees/:id', async (req, res, next) => {
 
 kioskClockOrgRoutes.patch('/employees/:id/schedule', async (req, res, next) => {
   try {
-    const body = workSchedule.parse(req.body);
-    res.json(await updateKioskEmployeeSchedule(req.kioskOrganizationId, req.params.id, body));
+    const body = z.union([workSchedule, z.object({ shiftPlan }).strict()]).parse(req.body);
+    res.json(await (body.shiftPlan
+      ? updateKioskEmployeeShiftPlan(req.kioskOrganizationId, req.params.id, body.shiftPlan)
+      : updateKioskEmployeeSchedule(req.kioskOrganizationId, req.params.id, body)));
   } catch (error) {
     next(error);
   }
+});
+
+kioskClockOrgRoutes.get('/shifts', async (req, res, next) => {
+  try {
+    res.json({ shifts: await listKioskShifts(req.kioskOrganizationId) });
+  } catch (error) { next(error); }
+});
+
+kioskClockOrgRoutes.post('/shifts', async (req, res, next) => {
+  try {
+    const { name, workSchedule } = shiftTemplate.parse(req.body);
+    res.status(201).json(await saveKioskShift(req.kioskOrganizationId, name, workSchedule));
+  } catch (error) { next(error); }
+});
+
+kioskClockOrgRoutes.patch('/shifts/:id', async (req, res, next) => {
+  try {
+    const { name, workSchedule } = shiftTemplate.parse(req.body);
+    res.json(await saveKioskShift(req.kioskOrganizationId, name, workSchedule, req.params.id));
+  } catch (error) { next(error); }
 });
 
 kioskClockOrgRoutes.post('/employees/:id/attendance-adjustments', async (req, res, next) => {

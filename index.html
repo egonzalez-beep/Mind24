@@ -316,6 +316,25 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-admin .create-input{min-width:0;min-height:38px;width:100%;background:#fcf9ff;border-color:#e2d5ed;color:var(--kiosk-ink);}
 .kiosk-admin label{display:grid;gap:5px;font-size:12px;font-weight:700;color:var(--kiosk-ink);}
 .kiosk-staff-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+.kiosk-shift-plan,.kiosk-shift-changes,.kiosk-shift-list{display:grid;gap:8px;}
+#kiosk-shifts-dialog[open]{display:flex;flex-direction:column;}
+.kiosk-shift-row{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap;}
+.kiosk-shift-row strong{overflow-wrap:anywhere;}
+.kiosk-shift-row .rec-cand-form-picker-trigger{flex:1 1 140px;width:auto;}
+.kiosk-shift-change{padding:8px;border:1px solid var(--kiosk-line);border-radius:10px;}
+.kiosk-shift-plan [data-shift-move]{cursor:grab;touch-action:none;}
+.kiosk-shift-change [aria-pressed="true"]{background:#efe0fa;}
+.kiosk-shift-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;}
+.kiosk-shift-grid b{font-size:11px;color:var(--kiosk-muted);}
+.kiosk-shift-day{min-width:0;min-height:39px;padding:4px 1px;border:1px solid transparent;border-radius:6px;background:#f3f0f7;color:var(--kiosk-muted);font:inherit;font-size:11px;}
+.kiosk-shift-day small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.kiosk-shift-day[data-tone="0"]{background:#e5efff;color:#264575;}
+.kiosk-shift-day[data-tone="1"]{background:#fce9f2;color:#772348;}
+.kiosk-shift-day[data-tone="2"]{background:#e9defb;color:#5b3083;}
+.kiosk-shift-day[data-tone="3"]{background:#e3f3ed;color:#285c48;}
+.kiosk-shift-day[data-conflict]{border-color:#b52b42;}
+.kiosk-shift-day[data-change]{font-weight:800;border-bottom-color:currentColor;}
+.kiosk-person-schedule-copy .kiosk-shift-next{color:#81491a;}
 .kiosk-primary,.kiosk-open{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:10px;padding:8px 12px;min-height:38px;font:inherit;font-size:13px;font-weight:750;}
 .kiosk-primary{border:1px solid #6525ae;background:linear-gradient(135deg,#7934bf,#5b20a5);color:#fff;cursor:pointer;}
 .kiosk-primary:hover:enabled{background:#51218a;}
@@ -5818,6 +5837,9 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
               <button type="button" id="kiosk-share-trigger" class="kiosk-ghost kiosk-export-btn" aria-label="Liga de checadas" title="Liga de checadas" aria-controls="kiosk-share" aria-expanded="false" aria-haspopup="dialog" popovertarget="kiosk-share" onclick="event.preventDefault();kioskToggleShare(this)">
                 <svg class="kiosk-icon" aria-hidden="true"><use href="#kiosk-icon-link"/></svg>
               </button>
+              <button type="button" class="kiosk-ghost kiosk-export-btn" aria-label="Turnos" title="Turnos" aria-haspopup="dialog" onclick="kioskOpenShiftCatalog()">
+                <svg class="kiosk-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
+              </button>
               <div class="kiosk-day-control">
                 <span class="kiosk-day-control-label" id="kiosk-day-date-label">Fecha</span>
                 <input type="hidden" id="kiosk-day-date">
@@ -6061,6 +6083,14 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
           <p id="kiosk-empty">Agrega al primer colaborador para generar su clave de checada.</p>
           <ul id="kiosk-people"></ul>
         </section>
+        <dialog id="kiosk-shifts-dialog" class="kiosk-employee-dialog" aria-labelledby="kiosk-shifts-title">
+          <header class="kiosk-employee-head"><h3 id="kiosk-shifts-title">Turnos</h3><button type="button" class="kiosk-ghost" aria-label="Cerrar" onclick="this.closest('dialog').close()">✕</button></header>
+          <div class="kiosk-employee-body">
+            <div id="kiosk-shift-list" class="kiosk-shift-list"></div>
+            <p id="kiosk-shift-message" class="kiosk-message" role="status"></p>
+          </div>
+          <footer class="kiosk-employee-footer"><button type="button" class="kiosk-primary" onclick="kioskOpenEmployee(null,{})">Agregar turno</button></footer>
+        </dialog>
         <dialog id="kiosk-employee-dialog" class="kiosk-employee-dialog" aria-labelledby="kiosk-employee-title" oncancel="if(kioskAdminBusy)event.preventDefault()">
           <form id="kiosk-employee-form" onsubmit="kioskSaveEmployee(event)">
             <header class="kiosk-employee-head">
@@ -6078,7 +6108,27 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                   <label class="kiosk-photo-option"><input type="checkbox" name="requiresPunchLocation" aria-describedby="kiosk-evidence-option-hint"> Requerir ubicación al checar</label>
                   <p class="kiosk-photo-hint" id="kiosk-evidence-option-hint">Estos ajustes aplican a la entrada y la salida.</p>
                 </fieldset>
-                <div class="kiosk-hours-section" oninput="kioskScheduleInput(event)" onpaste="kioskSchedulePaste(event)">
+                <label id="kiosk-shift-name-field" hidden>Nombre del turno<input class="create-input" name="shiftName" maxlength="60" autocomplete="off"></label>
+                <div class="kiosk-export-field" id="kiosk-schedule-type-field">
+                  <label for="kiosk-schedule-type">Tipo de horario</label>
+                  <select class="create-input" id="kiosk-schedule-type" data-picker-no-search onchange="kioskSyncShiftMode()"><option value="custom">Horario personalizado</option><option value="catalog">Turno del catálogo</option></select>
+                </div>
+                <div class="kiosk-shift-plan" id="kiosk-shift-plan" hidden>
+                  <div class="kiosk-export-field"><label for="kiosk-initial-shift">Turno inicial</label><select id="kiosk-initial-shift" class="create-input" data-picker-no-search onchange="kioskRenderShiftCalendar()"></select></div>
+                  <div id="kiosk-shift-changes" class="kiosk-shift-changes"></div>
+                  <div class="kiosk-shift-row">
+                    <button type="button" class="kiosk-ghost" onclick="kioskAddShiftChange()">Programar cambio</button>
+                    <span id="kiosk-shift-instruction" class="kiosk-schedule-note" aria-live="polite"></span>
+                  </div>
+                  <div class="kiosk-shift-row">
+                    <button type="button" class="kiosk-ghost" aria-label="Semanas anteriores" onclick="kioskMoveShiftCalendar(-28)">‹</button>
+                    <strong id="kiosk-shift-range"></strong>
+                    <button type="button" class="kiosk-ghost" aria-label="Semanas siguientes" onclick="kioskMoveShiftCalendar(28)">›</button>
+                  </div>
+                  <div class="kiosk-shift-grid" id="kiosk-shift-grid"></div>
+                  <p class="kiosk-message" id="kiosk-shift-conflicts" role="status"></p>
+                </div>
+                <fieldset class="kiosk-hours-section" id="kiosk-custom-schedule" oninput="kioskScheduleInput(event)" onpaste="kioskSchedulePaste(event)">
                   <h4>Horario general</h4>
                   <div data-hours-group="regular">
                     <div class="kiosk-employee-inputs" data-hours-inputs></div>
@@ -6116,7 +6166,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                   <label class="kiosk-schedule-tolerance">Tolerancia de entrada (min)
                     <input type="number" class="create-input" name="toleranceMinutes" value="0" min="0" max="120" step="1" required>
                   </label>
-                </div>
+                </fieldset>
                 <p id="kiosk-schedule-effective" class="kiosk-schedule-note"></p>
               </fieldset>
               <p id="kiosk-employee-error" class="kiosk-message" role="alert"></p>
@@ -8029,6 +8079,9 @@ let kioskPayrollSaving=false;
 let kioskPeriodReview=null;
 let kioskPeriodSaving=false;
 let kioskReviewReturnRange=null;
+let kioskClockToday='';
+let kioskShiftCatalog=[];
+let kioskShiftDraft=null;
 
 function kioskSyncDayControls(){
   const date=document.getElementById('kiosk-day-date').value;
@@ -8536,6 +8589,9 @@ function kioskOnLeave(){
   kioskExportRequest?.abort();
   kioskExportRequest=null;
   document.getElementById('kiosk-employee-dialog').close();
+  document.getElementById('kiosk-shifts-dialog').close();
+  kioskShiftDraft=null;
+  kioskShiftCatalog=[];
   kioskCloseAdjustmentPicker();
   document.getElementById('kiosk-adjustment-dialog').close();
   kioskAdjustmentState=null;
@@ -8573,6 +8629,7 @@ async function kioskRefresh(){
 }
 
 function kioskScheduleSummary(schedule){
+  if(schedule.rest) return 'Descanso';
   const formatShift=shift=>tcFormatMinuteEsMx(shift.startMinute)+' a '+tcFormatMinuteEsMx(shift.endMinute)+
     (shift.endMinute<shift.startMinute?' (+1 día)':'');
   const standardDays=schedule.weekdays.filter(day=>!schedule.weekendHours?.[day]);
@@ -8581,13 +8638,14 @@ function kioskScheduleSummary(schedule){
     const shift=schedule.weekendHours?.[day];
     if(shift) parts.push((day===6?'Sáb ':'Dom ')+formatShift(shift));
   }
-  return parts.join(' · ')+' · Tolerancia '+schedule.toleranceMinutes+' min';
+  return (schedule.shiftName?schedule.shiftName+' · ':'')+parts.join(' · ')+' · Tolerancia '+schedule.toleranceMinutes+' min';
 }
 
 function kioskRender(clock){
   document.getElementById('kiosk-setup').classList.toggle('hidden',Boolean(clock));
   document.getElementById('kiosk-admin-content').classList.toggle('hidden',!clock);
   if(!clock) return;
+  kioskClockToday=clock.today??kioskDayToday;
   kioskPayrollWeekEnd=clock.payrollWeekEnd??null;
   kioskIncidentReasons=clock.incidentReasons??[];
   const url=new URL('/reloj-checador',location.origin);
@@ -8661,9 +8719,18 @@ function kioskRender(clock){
       const next=document.createElement('span');
       next.className='is-upcoming';
       const label=document.createElement('strong');
+      const days=(Date.parse(upcoming.effectiveOn)-Date.parse(kioskClockToday))/86400000;
       label.textContent='Programado desde el '+recAgendaDateLabel(upcoming.effectiveOn,{day:'numeric',month:'short'});
+      if((upcoming.shiftId||upcoming.rest)&&days>0){
+        label.textContent+=' · '+(days===1?'Mañana':'En '+days+' días');
+        if(days<=3) next.classList.add('kiosk-shift-next');
+      }
       next.append(label,' · '+kioskScheduleSummary(upcoming));
       hours.append(next);
+    }else if(schedule?.shiftId){
+      const label=document.createElement('span');
+      label.textContent='Sin cambio programado';
+      hours.append(label);
     }
     const edit=document.createElement('button');
     edit.type='button';
@@ -8700,7 +8767,10 @@ async function kioskMutation(button,path,method,body,employeeName,form){
     }
     const editId=form?.dataset.employeeId;
     if(form) form.closest('dialog').close();
-    if(result.clock){
+    if(path.startsWith('/shifts')){
+      try{ await kioskLoadShiftCatalog(); }
+      catch{ document.getElementById('kiosk-shift-message').textContent='Turno guardado. Vuelve a abrir el catálogo para actualizarlo.'; }
+    }else if(result.clock){
       kioskRefreshVersion++;
       document.getElementById('kiosk-loading').classList.add('hidden');
       kioskRender(result.clock);
@@ -9644,25 +9714,298 @@ async function kioskLoadDay(date=''){
   }
 }
 
-function kioskOpenEmployee(person){
+function kioskBindShiftSelect(select){
+  if(typeof HTMLElement.prototype.showPopover==='function'&&!select.nextElementSibling?.matches('.rec-cand-form-picker-trigger')){
+    recCandBindSelectPicker(select);
+  }
+}
+
+function kioskShiftOptions(select,value,{allowRest=false}={}){
+  select.replaceChildren(new Option('Seleccionar turno',''),...(allowRest?[new Option('Descanso','rest')]:[]),
+    ...kioskShiftCatalog.map(shift=>new Option(shift.name,shift.id)));
+  select.options[0].disabled=true;
+  select.value=value??'';
+  recCandFormSyncSelectPicker(select);
+}
+
+function kioskCatalogSchedule(schedule){
+  return {...schedule,weekdays:[1,2,3,4,5,6,7].filter(day=>schedule.weekdayMask&(1<<(day-1)))};
+}
+
+async function kioskLoadShiftCatalog(){
+  const view=kioskViewVersion;
+  const result=await apiJson(kioskApi+'/shifts');
+  if(view!==kioskViewVersion) return;
+  kioskShiftCatalog=result.shifts;
+  const list=document.getElementById('kiosk-shift-list');
+  list.replaceChildren(...kioskShiftCatalog.map(shift=>{
+    const row=document.createElement('div');
+    row.className='kiosk-shift-row kiosk-shift-change';
+    const title=document.createElement('strong');
+    title.textContent=shift.name;
+    const edit=document.createElement('button');
+    edit.type='button';
+    edit.className='kiosk-ghost';
+    edit.textContent='Editar';
+    edit.setAttribute('aria-label','Editar '+shift.name);
+    edit.onclick=()=>kioskOpenEmployee(null,shift);
+    const details=document.createElement('div');
+    const summary=document.createElement('p');
+    summary.textContent=kioskScheduleSummary(kioskCatalogSchedule(shift.schedule));
+    details.append(title,summary);
+    row.append(details,edit);
+    return row;
+  }));
+  document.getElementById('kiosk-shift-message').textContent=result.shifts.length?'':'Todavía no hay turnos. Agrega el primero.';
+}
+
+async function kioskOpenShiftCatalog(){
+  const dialog=document.getElementById('kiosk-shifts-dialog');
+  const message=document.getElementById('kiosk-shift-message');
+  dialog.showModal();
+  message.textContent='Cargando turnos…';
+  try{ await kioskLoadShiftCatalog(); }
+  catch(error){ message.textContent=error.message||'No se pudo cargar el catálogo.'; }
+}
+
+function kioskSyncShiftMode(){
+  const draft=kioskShiftDraft;
+  const plan=Boolean(draft&&!draft.template&&document.getElementById('kiosk-schedule-type').value==='catalog');
+  const custom=document.getElementById('kiosk-custom-schedule');
+  custom.hidden=custom.disabled=plan;
+  document.getElementById('kiosk-shift-plan').hidden=!plan;
+  if(plan) kioskRenderShiftCalendar();
+}
+
+function kioskSetShiftChangeDate(change,date){
+  const draft=kioskShiftDraft;
+  if(date<=draft.start||draft.changes.some(other=>other!==change&&other.date===date)){
+    document.getElementById('kiosk-employee-error').textContent='Elige una fecha libre posterior al inicio.';
+    return;
+  }
+  change.date=date;
+  draft.moving=null;
+  document.getElementById('kiosk-employee-error').textContent='';
+  kioskRenderShiftChanges();
+  document.querySelector('#kiosk-shift-grid [data-shift-date="'+date+'"]').focus({preventScroll:true});
+}
+
+function kioskAddShiftChange(){
+  const draft=kioskShiftDraft;
+  if(draft.changes.length>=24) return;
+  const last=draft.changes.map(change=>change.date).sort().at(-1)??draft.start;
+  const date=tcMetricsAddDaysYmd(last,7);
+  const change={date,shiftId:''};
+  draft.changes.push(change);
+  draft.moving=change;
+  if(date<draft.week||date>tcMetricsAddDaysYmd(draft.week,27)) draft.week=tcMetricsWeekStartYmd(date);
+  kioskRenderShiftChanges();
+}
+
+function kioskRenderShiftChanges(){
+  const draft=kioskShiftDraft;
+  const list=document.getElementById('kiosk-shift-changes');
+  draft.changes.sort((a,b)=>a.date.localeCompare(b.date));
+  list.replaceChildren(...draft.changes.map((change,index)=>{
+    const row=document.createElement('div');
+    row.className='kiosk-shift-row kiosk-shift-change';
+    const move=document.createElement('button');
+    move.type='button';
+    move.className='kiosk-ghost';
+    move.textContent=recAgendaDateLabel(change.date,{day:'numeric',month:'short'});
+    move.setAttribute('aria-label','Mover cambio del '+change.date);
+    move.setAttribute('aria-pressed',String(draft.moving===change));
+    move.dataset.shiftMove='';
+    let dragged=false;
+    move.onpointerdown=event=>{
+      dragged=false;
+      move.setPointerCapture(event.pointerId);
+    };
+    move.onpointerup=event=>{
+      const target=document.elementFromPoint(event.clientX,event.clientY)?.closest('#kiosk-shift-grid [data-shift-date]');
+      if(target&&!target.disabled){
+        dragged=true;
+        kioskSetShiftChangeDate(change,target.dataset.shiftDate);
+      }
+    };
+    move.onclick=()=>{
+      if(dragged) return;
+      draft.moving=draft.moving===change?null:change;
+      if(change.date<draft.week||change.date>tcMetricsAddDaysYmd(draft.week,27)) draft.week=tcMetricsWeekStartYmd(change.date);
+      for(const button of list.querySelectorAll('[aria-pressed]')) button.setAttribute('aria-pressed',String(button===move&&draft.moving===change));
+      kioskRenderShiftCalendar();
+    };
+    const select=document.createElement('select');
+    select.id='kiosk-shift-change-'+index;
+    select.className='create-input';
+    select.setAttribute('aria-label','Turno a partir del '+change.date);
+    select.setAttribute('data-picker-no-search','');
+    select.onchange=()=>{ change.shiftId=select.value; kioskRenderShiftCalendar(); };
+    const remove=document.createElement('button');
+    remove.type='button';
+    remove.className='kiosk-ghost';
+    remove.textContent='Quitar';
+    remove.setAttribute('aria-label','Quitar cambio del '+change.date);
+    remove.onclick=()=>{
+      draft.changes.splice(draft.changes.indexOf(change),1);
+      if(draft.moving===change) draft.moving=null;
+      kioskRenderShiftChanges();
+    };
+    row.append(move,select,remove);
+    const dayBefore=tcMetricsAddDaysYmd(change.date,-1);
+    if(change.shiftId!=='rest'&&dayBefore>draft.start&&draft.changes.length<24&&!draft.changes.some(item=>item.date===dayBefore)){
+      const rest=document.createElement('button');
+      rest.type='button';
+      rest.className='kiosk-ghost';
+      rest.textContent='Descanso previo';
+      rest.onclick=()=>{
+        draft.changes.push({date:dayBefore,shiftId:'rest'});
+        kioskRenderShiftChanges();
+        document.querySelector('#kiosk-shift-grid [data-shift-date="'+dayBefore+'"]')?.focus({preventScroll:true});
+      };
+      row.append(rest);
+    }
+    kioskBindShiftSelect(select);
+    kioskShiftOptions(select,change.shiftId,{allowRest:true});
+    return row;
+  }));
+  kioskRenderShiftCalendar();
+}
+
+function kioskMoveShiftCalendar(days){
+  kioskShiftDraft.week=tcMetricsAddDaysYmd(kioskShiftDraft.week,days);
+  kioskRenderShiftCalendar();
+}
+
+function kioskRenderShiftCalendar(){
+  const draft=kioskShiftDraft;
+  if(!draft) return;
+  const first=document.getElementById('kiosk-initial-shift').value;
+  const entries=[{date:draft.start,shiftId:first},...draft.changes];
+  const catalog=new Map(kioskShiftCatalog.map(shift=>[shift.id,shift]));
+  const scheduleOn=date=>{
+    const entry=entries.findLast(item=>item.date<=date);
+    if(!entry) return draft.prior?{schedule:draft.prior,name:draft.prior.shiftName||'Horario actual',index:0}:null;
+    if(!entry.shiftId||entry.shiftId==='rest') return null;
+    const saved=draft.versions.find(item=>item.effectiveOn===entry.date&&item.shiftId===entry.shiftId)??
+      (entry.date===draft.start&&draft.prior?.shiftId===entry.shiftId?draft.prior:null);
+    const shift=catalog.get(entry.shiftId);
+    return {schedule:saved??shift?.schedule,name:saved?.shiftName??shift?.name,index:entries.indexOf(entry)};
+  };
+  const hoursOn=(shift,date)=>{
+    const schedule=shift?.schedule;
+    const weekday=new Date(date).getUTCDay()||7;
+    const works=schedule?.weekdays?schedule.weekdays.includes(weekday):Boolean(schedule?.weekdayMask&(1<<(weekday-1)));
+    return works?schedule.weekendHours?.[weekday]??schedule:null;
+  };
+  const grid=document.getElementById('kiosk-shift-grid');
+  const conflicts=[];
+  document.getElementById('kiosk-shift-range').textContent=recAgendaDateLabel(draft.week,{day:'numeric',month:'short'})+' – '+
+    recAgendaDateLabel(tcMetricsAddDaysYmd(draft.week,27),{day:'numeric',month:'short'});
+  document.getElementById('kiosk-shift-instruction').textContent=draft.moving
+    ?'Selecciona la nueva fecha en el calendario o arrastra el cambio.'
+    :'Selecciona la fecha de un cambio para moverlo.';
+  const days=Array.from({length:28},(_,index)=>{
+    const date=tcMetricsAddDaysYmd(draft.week,index);
+    const shift=scheduleOn(date);
+    const hours=hoursOn(shift,date);
+    const priorDate=tcMetricsAddDaysYmd(date,-1);
+    const prior=hoursOn(scheduleOn(priorDate),priorDate);
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='kiosk-shift-day';
+    button.dataset.shiftDate=date;
+    if(hours) button.dataset.tone=String(shift.index%4);
+    if(hours&&prior&&prior.endMinute<prior.startMinute&&hours.startMinute<prior.endMinute){
+      button.dataset.conflict='';
+      conflicts.push(recAgendaDateLabel(date,{day:'numeric',month:'short'}));
+    }
+    if(entries.some(entry=>entry.date===date)) button.dataset.change='';
+    const label=hours?shift.name:'Descanso';
+    const description=date+' · '+label+(hours?' · '+tcFormatMinuteEsMx(hours.startMinute)+' a '+tcFormatMinuteEsMx(hours.endMinute):'')+
+      ('conflict' in button.dataset?' · Turnos empalmados':'');
+    button.title=description;
+    button.setAttribute('aria-label',description);
+    button.textContent=String(Number(date.slice(8)));
+    const short=document.createElement('small');
+    short.textContent=label;
+    button.append(short);
+    button.disabled=date<=draft.start;
+    const change=draft.changes.find(item=>item.date===date);
+    if(change){
+      button.dataset.shiftMove='';
+      button.onpointerdown=event=>button.setPointerCapture(event.pointerId);
+      button.onpointerup=event=>{
+        const target=document.elementFromPoint(event.clientX,event.clientY)?.closest('#kiosk-shift-grid [data-shift-date]');
+        if(target&&target!==button&&!target.disabled) kioskSetShiftChangeDate(change,target.dataset.shiftDate);
+      };
+    }
+    button.onclick=()=>{
+      if(draft.moving) kioskSetShiftChangeDate(draft.moving,date);
+      else if(change){ draft.moving=change; kioskRenderShiftChanges(); }
+    };
+    return button;
+  });
+  grid.replaceChildren(...['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(label=>{
+    const day=document.createElement('b');
+    day.textContent=label;
+    return day;
+  }),...days);
+  document.getElementById('kiosk-shift-conflicts').textContent=conflicts.length
+    ?'Turnos empalmados: '+conflicts.join(', ')+'. Mueve el cambio o programa un descanso.':'';
+}
+
+function kioskOpenEmployee(person,template=null){
   if(kioskAdminBusy) return;
   const dialog=document.getElementById('kiosk-employee-dialog');
   const form=document.getElementById('kiosk-employee-form');
   const edit=Boolean(person);
-  const schedule=person?.upcomingWorkSchedule||person?.workSchedule;
+  const templateSchedule=template?.schedule;
+  const schedule=templateSchedule?kioskCatalogSchedule(templateSchedule):
+    person?.upcomingWorkSchedule||person?.workSchedule;
   kioskPrepareScheduleInputs(form);
   form.reset();
+  const today=kioskClockToday||kioskDayToday||recOrgTodayYmd();
+  const start=edit?tcMetricsAddDaysYmd(today,1):today;
+  const versions=person?.upcomingWorkSchedules??[];
+  const initial=versions.find(item=>item.effectiveOn===start)??person?.workSchedule;
+  kioskShiftDraft={template,start,week:tcMetricsWeekStartYmd(start),prior:person?.workSchedule,versions,
+    changes:versions.filter(item=>item.effectiveOn>start&&(item.shiftId||item.rest))
+      .map(item=>({date:item.effectiveOn,shiftId:item.shiftId??'rest'})),moving:null};
+  const draft=kioskShiftDraft;
+  const type=document.getElementById('kiosk-schedule-type');
+  const shiftSelect=document.getElementById('kiosk-initial-shift');
+  recCandFormConfigurePickers(dialog,typeof HTMLElement.prototype.showPopover==='function');
+  kioskBindShiftSelect(type);
+  kioskBindShiftSelect(shiftSelect);
+  type.value=initial?.shiftId||initial?.rest?'catalog':'custom';
+  recCandFormSyncSelectPicker(type);
+  document.getElementById('kiosk-schedule-type-field').hidden=Boolean(template);
+  const nameField=document.getElementById('kiosk-shift-name-field');
+  nameField.hidden=!template;
+  form.elements.shiftName.value=template?.name??'';
+  const selected=initial?.shiftId??(initial?.rest?'rest':'');
+  kioskShiftOptions(shiftSelect,selected,{allowRest:edit});
+  if(!template){
+    kioskLoadShiftCatalog().then(()=>{
+      if(draft!==kioskShiftDraft||!dialog.open) return;
+      kioskShiftOptions(shiftSelect,shiftSelect.value||selected,{allowRest:edit});
+      kioskRenderShiftChanges();
+    }).catch(error=>{
+      if(draft===kioskShiftDraft&&dialog.open&&type.value==='catalog') document.getElementById('kiosk-employee-error').textContent=error.message;
+    });
+  }
   form.querySelector('.kiosk-employee-body').scrollTop=0;
   form.dataset.employeeId=person?.id||'';
   const identity=document.getElementById('kiosk-employee-identity');
-  identity.hidden=edit;
-  identity.disabled=edit;
-  const action=edit?(schedule?'Editar horario':'Asignar horario'):'Agregar colaborador';
+  identity.hidden=identity.disabled=edit||Boolean(template);
+  const action=template?(template.id?'Editar turno':'Agregar turno'):edit?(schedule?'Editar horario':'Asignar horario'):'Agregar colaborador';
   document.getElementById('kiosk-employee-title').textContent=action;
-  document.getElementById('kiosk-save-employee').textContent=edit?'Guardar horario':action;
+  document.getElementById('kiosk-save-employee').textContent=edit?'Guardar horario':template?'Guardar turno':action;
   const context=document.getElementById('kiosk-employee-context');
   context.hidden=!edit;
   context.textContent=edit?person.fullName+' · '+person.code:'';
+  document.getElementById('kiosk-schedule-effective').hidden=Boolean(template);
   document.getElementById('kiosk-schedule-effective').textContent=edit
     ? 'El horario se aplicará a partir de mañana, en la zona horaria del reloj.'
     : 'El horario se aplicará desde la fecha de alta.';
@@ -9683,8 +10026,10 @@ function kioskOpenEmployee(person){
     day.setAttribute('aria-pressed',String(Boolean(schedule?.weekdays.includes(Number(day.dataset.day)))));
   }
   kioskSyncWeekendFields(form);
+  kioskRenderShiftChanges();
+  kioskSyncShiftMode();
   dialog.showModal();
-  (edit?form.querySelector('[data-hour]'):form.elements.namedItem('fullName')).focus({preventScroll:true});
+  (template?form.elements.shiftName:edit?(type.value==='catalog'?(shiftSelect.nextElementSibling||shiftSelect):form.querySelector('[data-hour]')):form.elements.namedItem('fullName')).focus({preventScroll:true});
 }
 
 function kioskPrepareScheduleInputs(form){
@@ -9803,6 +10148,20 @@ function kioskSaveEmployee(event){
   const form=event.currentTarget;
   const error=document.getElementById('kiosk-employee-error');
   error.textContent='';
+  const fields=new FormData(form);
+  const button=document.getElementById('kiosk-save-employee');
+  const template=kioskShiftDraft?.template;
+  if(!template&&document.getElementById('kiosk-schedule-type').value==='catalog'){
+    const initial=document.getElementById('kiosk-initial-shift').value;
+    const changes=kioskShiftDraft.changes;
+    if(!initial||changes.some(change=>!change.shiftId)){
+      error.textContent='Selecciona el turno inicial y el de cada cambio.';
+      return;
+    }
+    const plan={shiftId:initial==='rest'?null:initial,changes:changes.map(({date,shiftId})=>({date,shiftId:shiftId==='rest'?null:shiftId}))};
+    kioskSaveEmployeeSchedule(button,form,fields,{shiftPlan:plan});
+    return;
+  }
   const hours={};
   for(const group of form.querySelectorAll('[data-hours-group]:not([hidden])')){
     const day=group.dataset.hoursGroup;
@@ -9821,17 +10180,29 @@ function kioskSaveEmployee(event){
     form.querySelector('[data-day]').focus();
     return;
   }
-  const fields=new FormData(form);
   const workSchedule={...regular,toleranceMinutes:Number(fields.get('toleranceMinutes')),weekdays,weekendHours};
+  if(template){
+    const name=fields.get('shiftName').trim();
+    if(name.length<2){
+      error.textContent='Escribe el nombre del turno.';
+      form.elements.shiftName.focus();
+      return;
+    }
+    kioskMutation(button,template.id?'/shifts/'+encodeURIComponent(template.id):'/shifts',template.id?'PATCH':'POST',{name,workSchedule},null,form);
+    return;
+  }
+  kioskSaveEmployeeSchedule(button,form,fields,{workSchedule});
+}
+
+function kioskSaveEmployeeSchedule(button,form,fields,schedule){
   const employeeId=form.dataset.employeeId;
-  const button=document.getElementById('kiosk-save-employee');
   if(employeeId){
-    kioskMutation(button,'/employees/'+encodeURIComponent(employeeId)+'/schedule','PATCH',workSchedule,null,form);
+    kioskMutation(button,'/employees/'+encodeURIComponent(employeeId)+'/schedule','PATCH',schedule.shiftPlan?schedule:schedule.workSchedule,null,form);
   }else{
     const fullName=fields.get('fullName').trim();
     const code=fields.get('code').trim();
     kioskMutation(button,'/employees','POST',{
-      code,fullName,workSchedule,
+      code,fullName,...schedule,
       requiresPunchPhoto:fields.has('requiresPunchPhoto'),
       requiresPunchLocation:fields.has('requiresPunchLocation'),
     },fullName,form);
@@ -22410,7 +22781,7 @@ function recCandFormTrackPicker(){
   const trigger=recCandFormPickerTrigger(picker);
   if(!trigger) return;
   const anchor=trigger.getBoundingClientRect();
-  const surface=trigger.closest('.rec-cand-form-body,.tc-emp-edit-body,.rec-iv-dialog,.rec-cand-detail-modal,.kiosk-export-dialog .kiosk-employee-body,.main-content');
+  const surface=trigger.closest('.rec-cand-form-body,.tc-emp-edit-body,.rec-iv-dialog,.rec-cand-detail-modal,.kiosk-employee-dialog .kiosk-employee-body,.main-content');
   const visible=surface?.getBoundingClientRect();
   if(!trigger.isConnected||!trigger.getClientRects().length||(visible&&(anchor.bottom<=visible.top||anchor.top>=visible.bottom))) picker.hidePopover();
   else m24PositionAnchoredPicker(picker,trigger);
@@ -22436,7 +22807,7 @@ function recCandFormOpenSelectPicker(select,trigger){
   recCandFormClosePickers(same);
   if(same) return;
   recCandFormPickerSelect=select;
-  trigger.closest('.rec-cand-form-modal,.tc-emp-edit-dialog,#tc-add-card,.rec-cand-detail-modal,#rec-iv-overlay,.kiosk-export-dialog').append(picker);
+  trigger.closest('.rec-cand-form-modal,.tc-emp-edit-dialog,#tc-add-card,.rec-cand-detail-modal,#rec-iv-overlay,.kiosk-export-dialog,#kiosk-employee-dialog').append(picker);
   const search=document.getElementById('rec-cand-form-picker-search');
   const title=document.getElementById('rec-cand-form-picker-title');
   title.textContent=document.getElementById(select.id+'-label')?.textContent.trim()||select.getAttribute('aria-label');
@@ -22535,7 +22906,7 @@ function recCandFormBindPickers(){
   if(picker.dataset.bound) return;
   picker.dataset.bound='true';
   picker.setAttribute('aria-labelledby','rec-cand-form-picker-title');
-  const scrollAreas=document.querySelectorAll('#modal-rec-candidate-form .rec-cand-form-body,#modal-rec-vacancy .rec-cand-form-body,.tc-emp-edit-body,#view-dash-timeclock .main-content,.rec-cand-detail-modal,.kiosk-export-dialog .kiosk-employee-body');
+  const scrollAreas=document.querySelectorAll('#modal-rec-candidate-form .rec-cand-form-body,#modal-rec-vacancy .rec-cand-form-body,.tc-emp-edit-body,#view-dash-timeclock .main-content,.rec-cand-detail-modal,.kiosk-export-dialog .kiosk-employee-body,#kiosk-employee-dialog .kiosk-employee-body');
   document.querySelectorAll('#modal-rec-candidate-form select,#modal-rec-vacancy select,[data-tc-team-picker],.kiosk-export-dialog select').forEach(recCandBindSelectPicker);
   const search=document.getElementById('rec-cand-form-picker-search');
   search.addEventListener('input',recCandFormRenderSelectOptions);
