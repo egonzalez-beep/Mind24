@@ -848,4 +848,12 @@ await assert.rejects(updateKioskEmployeeShiftPlan('org-a', rotation.id, { ...pla
 const afterRest = () => new Date('2026-12-07T18:00:00Z');
 await updateKioskEmployeeShiftPlan('org-a', rotation.id, { shiftId: null, changes: [{ date: '2026-12-09', shiftId: early.id }], restDates: [] }, db, afterRest);
 assert.equal(renamed.restDates[0].toISOString().slice(0, 10), '2026-12-07');
+const earlyCustom = { ...standard, start: '05:00', end: '13:00' };
+renamed.restDates = [];
+await assert.rejects(updateKioskEmployeeSchedule('org-a', rotation.id, earlyCustom, db, rotationClock), /se empalman el 2026-12-07/);
+renamed.restDates = [new Date('2026-12-07')];
+const custom = await updateKioskEmployeeSchedule('org-a', rotation.id, earlyCustom, db, rotationClock);
+assert.equal(custom.workSchedule.effectiveOn, '2026-12-07');
+assert.equal(custom.workSchedule.shiftId, undefined);
+assert.equal(renamed.restDates[0].toISOString().slice(0, 10), '2026-12-07');
 console.log('Descanso de un día, checadas de madrugada, edición de identidad y conservación histórica OK (base simulada).');

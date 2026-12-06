@@ -479,7 +479,7 @@ export async function updateKioskEmployeeSchedule(organizationId, employeeId, wo
   const data = kioskScheduleData(workSchedule);
   return db.$transaction(async (tx) => {
     const [clock] = await tx.$queryRaw`
-      SELECT clock."timeZone" FROM "KioskEmployee" employee
+      SELECT clock."timeZone", to_json(employee."restDates") AS "restDates" FROM "KioskEmployee" employee
       JOIN "KioskClock" clock ON clock."id" = employee."clockId"
       WHERE employee."id" = ${employeeId} AND clock."organizationId" = ${organizationId}
       FOR UPDATE OF employee
@@ -502,7 +502,7 @@ export async function updateKioskEmployeeSchedule(organizationId, employeeId, wo
       const prior = await tx.kioskEmployeeSchedule.findFirst({
         where: { employeeId, effectiveOn: { lt: effectiveOn } }, orderBy: { effectiveOn: 'desc' },
       });
-      checkShiftBoundary(prior, data, effectiveOn.toISOString().slice(0, 10));
+      checkShiftBoundary(prior, data, effectiveOn.toISOString().slice(0, 10), new Set(clock.restDates ?? []));
       await tx.kioskEmployeeSchedule.deleteMany({ where: { employeeId, effectiveOn: { gte: effectiveOn } } });
       Object.assign(data, { shiftId: null, shiftName: null });
     }

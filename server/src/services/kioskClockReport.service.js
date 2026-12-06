@@ -263,6 +263,29 @@ function resolveReportPeriod(period, clock, now) {
   return { from: weekStart, to: weekEnd < today ? weekEnd : today, week: true };
 }
 
+function mergeClosedReportPhotos(snapshot, people = []) {
+  const evidence = new Map(people.map(({ employeeId, days }) =>
+    [employeeId, new Map(days.map(day => [day.dateKey, day.photos]))]));
+  const hasUnidentifiedPeople = snapshot.people.some(person => !person.employeeId);
+  return {
+    ...snapshot,
+    ...(hasUnidentifiedPeople && {
+      summaryNote: [
+        snapshot.summaryNote,
+        'Se omitieron fotos de registros antiguos cuya identidad no se pudo verificar.',
+      ].filter(Boolean).join(' '),
+    }),
+    people: snapshot.people.map(person => ({
+      ...person,
+      includePhotos: Boolean(person.employeeId),
+      days: person.days.map(day => ({
+        ...day,
+        photos: person.employeeId ? evidence.get(person.employeeId)?.get(day.dateKey) ?? [] : [],
+      })),
+    })),
+  };
+}
+
 export async function kioskAttendanceReportModel(organizationId, period, db, now, includePhotos = false, useClosed = true) {
   const clock = await db.kioskClock.findUnique({
     where: { organizationId },
@@ -278,6 +301,8 @@ export async function kioskAttendanceReportModel(organizationId, period, db, now
     select: { snapshot: true },
   });
   if (closed && !includePhotos) return closed.snapshot;
+  const closedEmployeeIds = closed ? closed.snapshot.people.map(person => person.employeeId).filter(Boolean) : null;
+  if (closedEmployeeIds?.length === 0) return mergeClosedReportPhotos(closed.snapshot);
   const dayCount = (+new Date(to) - +new Date(from)) / 86_400_000 + 1;
   const boundaries = Array.from({ length: dayCount + 3 }, (_, index) => {
     const dateKey = addDaysToDateKey(from, index - 1);
@@ -287,7 +312,10 @@ export async function kioskAttendanceReportModel(organizationId, period, db, now
     .map((day, i) => ({ ...day, end: boundaries[i + 1].start, followingEnd: boundaries[i + 2].start }));
   const { dateKey: lastDate, end, followingEnd } = windows.at(-1);
   const employees = await db.kioskEmployee.findMany({
-    where: { clockId: clock.id, createdAt: { lt: end, lte: now } },
+    where: {
+      clockId: clock.id, createdAt: { lt: end, lte: now },
+      ...(closedEmployeeIds && { id: { in: closedEmployeeIds } }),
+    },
     orderBy: [{ fullName: 'asc' }, { code: 'asc' }],
     select: {
       id: true, fullName: true, code: true, isActive: true, createdAt: true, restDates: true,
@@ -324,19 +352,7 @@ export async function kioskAttendanceReportModel(organizationId, period, db, now
     showOvertimeColumn: true,
     people,
   };
-  if (!closed) return model;
-  const evidence = new Map(people.flatMap(({ employeeId, code, days }) => {
-    const photos = new Map(days.map(day => [day.dateKey, day.photos]));
-    return [['code:' + code, photos], ...(employeeId ? [['id:' + employeeId, photos]] : [])];
-  }));
-  return { ...closed.snapshot, people: closed.snapshot.people.map(person => ({
-    ...person,
-    includePhotos: true,
-    days: person.days.map(day => ({
-      ...day,
-      photos: evidence.get(person.employeeId ? 'id:' + person.employeeId : 'code:' + person.code)?.get(day.dateKey) ?? [],
-    })),
-  })) };
+  return closed ? mergeClosedReportPhotos(closed.snapshot, people) : model;
 }
 
 export async function prepareKioskWeekReport(organizationId, week, db = prisma, now = new Date(), { includePhotos = false } = {}) {

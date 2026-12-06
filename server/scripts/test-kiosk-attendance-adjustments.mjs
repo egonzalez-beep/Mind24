@@ -63,7 +63,7 @@ const db = {
   kioskEmployee: {
     findFirst: async ({ where }) => employee.punchKeyDigest === where.punchKeyDigest && where.clock.publicKey === publicKey ? employee : null,
     findMany: async ({ where, select }) => {
-      if (where.id && where.id !== employeeId) return [];
+      if (where.id && (typeof where.id === 'string' ? where.id !== employee.id : !where.id.in.includes(employee.id))) return [];
       return [{
         ...project(employee, select),
         punches: byTime(records.filter(row => compare(row.recordedAt, select.punches.where.recordedAt)))
@@ -274,11 +274,28 @@ assert.equal((await reviewKioskAttendancePeriod('org', { ...closeRange, from: '2
 const frozenPeriod = { ...closeRange, mode: 'range', format: 'csv' };
 const frozen = await prepareKioskPeriodReport('org', frozenPeriod, db, now());
 const previousName = employee.fullName;
+const previousCode = employee.code;
+const photoPunch = records.find(row => row.ordinal === 1);
+photoPunch.photoStatus = 'CAPTURED';
+photoPunch.photo = { jpeg: Buffer.from([1, 2, 3]) };
 employee.fullName = 'Nuevo nombre visible';
+employee.code = '002';
 assert.deepEqual((await prepareKioskPeriodReport('org', frozenPeriod, db, now())).buffer, frozen.buffer);
 const frozenPdf = await prepareKioskPeriodReport('org', { ...frozenPeriod, format: 'pdf', includePhotos: true }, db, now());
 assert.match(frozenPdf.html, /Corte cerrado\./);
 assert.doesNotMatch(frozenPdf.html, /Nuevo nombre visible/);
+assert.match(frozenPdf.html, /data:image\/jpeg;base64,AQID/);
+const savedPerson = periods[0].snapshot.people[0];
+delete savedPerson.employeeId;
+employee.id = 'persona-distinta';
+employee.code = previousCode;
+const legacyPdf = await prepareKioskPeriodReport('org', { ...frozenPeriod, format: 'pdf', includePhotos: true }, db, now());
+assert.match(legacyPdf.html, /Se omitieron fotos de registros antiguos/);
+assert.doesNotMatch(legacyPdf.html, /data:image\/jpeg;base64,/);
+assert.deepEqual((await prepareKioskPeriodReport('org', frozenPeriod, db, now())).buffer, frozen.buffer);
+employee.id = employeeId;
+savedPerson.employeeId = employeeId;
+employee.code = previousCode;
 const closedAdjustment = input(closeRange.from, 'SET_OVERTIME', {
   reason: 'Permiso personal', overtimeMinutes: 30, overtimeRevision: 0,
 });
