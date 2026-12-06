@@ -3058,22 +3058,36 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
 .tc-ws-work{min-width:0;padding:10px 12px 12px;border:1px solid var(--purple-border);border-radius:16px;background:#fff;}
 .tc-ws-cand-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:10px;}
 .tc-ws-cand-actions{display:flex;gap:6px;--tc-cand-control-height:38px;}
-.tc-ws-cand-actions:has(.tc-ws-ranking:not(.hidden)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:446px;max-width:100%;}
-.tc-ws-ranking{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:4px;min-height:var(--tc-cand-control-height);padding:2px 5px;border:1px solid var(--purple-border);border-radius:8px;background:#faf7ff;color:var(--purple-deep);}
-.tc-ws-ranking-heading{display:flex;align-items:center;justify-content:center;gap:2px;}
-.tc-ws-ranking-heading .admin-nav-art{width:15px;height:15px;flex:none;}
+.tc-ws-cand-actions:has(.tc-ws-ranking:not(.hidden)){display:grid;grid-template-columns:minmax(92px, .32fr) minmax(0,1fr);gap:8px;width:510px;max-width:100%;}
+.tc-ws-ranking{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:5px;min-width:0;color:var(--purple-deep);container-type:inline-size;}
+.tc-ws-ranking:has(.tc-ws-ranking-medal.hidden){grid-template-columns:auto minmax(0,1fr);}
+.tc-ws-ranking-card{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;min-height:46px;padding:6px 9px;border:1px solid var(--purple-border);border-radius:10px;background:linear-gradient(125deg,#fcfaff,#f5edff);}
+.tc-ws-ranking-art{width:40px;height:40px;flex:none;}
 .tc-ws-ranking h2,.tc-ws-ranking p{margin:0;}
-.tc-ws-ranking h2{font-size:.67rem;font-weight:800;line-height:1.1;letter-spacing:-.02em;}
-.tc-ws-ranking-period{color:var(--slate-600);font-size:.59rem;line-height:1.15;}
-.tc-ws-ranking-period-short{display:none;}
-.tc-ws-ranking-score,.tc-ws-ranking-place{display:grid;justify-items:center;gap:1px;font-size:.6rem;line-height:1.1;white-space:nowrap;}
-.tc-ws-ranking-score{padding:2px 4px;border-radius:5px;background:#ede4ff;}
-.tc-ws-ranking-score strong{font:800 1.02rem/1 ui-monospace,'Cascadia Mono',monospace;}
-.tc-ws-ranking-place-value{display:flex;align-items:center;gap:2px;min-height:13px;}
-.tc-ws-ranking-place strong{font-size:.72rem;font-variant-numeric:tabular-nums;}
-.tc-ws-ranking-medal{width:12px;height:12px;flex:none;--medal-fill:#fbd271;--medal-stroke:#8b560d;}
+.tc-ws-ranking h2{font-size:.8rem;font-weight:800;line-height:1.12;letter-spacing:-.025em;}
+.tc-ws-ranking-period{color:var(--slate-600);font-size:.69rem;line-height:1.15;}
+.tc-ws-ranking-period::first-letter{text-transform:uppercase;}
+.tc-ws-ranking-score,.tc-ws-ranking-place{display:flex;align-items:baseline;gap:4px;white-space:nowrap;font-size:.66rem;line-height:1.1;}
+.tc-ws-ranking-score{padding:4px 7px;border-radius:6px;background:#ede4ff;}
+.tc-ws-ranking-score strong{font-size:1.28rem;font-weight:850;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.045em;}
+.tc-ws-ranking-place{display:grid;gap:2px;border-inline-start:1px solid var(--purple-border);padding-inline-start:9px;}
+.tc-ws-ranking-place strong{font-size:.92rem;font-variant-numeric:tabular-nums;}
+.tc-ws-ranking-medal{width:36px;height:36px;flex:none;--medal-fill:#fbd271;--medal-stroke:#8b560d;}
 .tc-ws-ranking-medal[data-medal="2"]{--medal-fill:#e1e7ee;--medal-stroke:#505d72;}
 .tc-ws-ranking-medal[data-medal="3"]{--medal-fill:#eab995;--medal-stroke:#8c4d2a;}
+@container(max-width:335px){
+  .tc-ws-ranking-card{grid-template-columns:minmax(0,1fr) auto;gap:3px 5px;padding:5px 6px;}
+  .tc-ws-ranking-heading{grid-column:1/-1;}
+  .tc-ws-ranking-art{width:25px;height:25px;}
+  .tc-ws-ranking-medal{width:23px;height:23px;}
+  .tc-ws-ranking h2{font-size:.73rem;}
+  .tc-ws-ranking-period{font-size:.63rem;}
+  .tc-ws-ranking-score,.tc-ws-ranking-place{font-size:.59rem;}
+  .tc-ws-ranking-score{justify-self:start;padding:3px 4px;gap:3px;}
+  .tc-ws-ranking-score strong{font-size:1.03rem;}
+  .tc-ws-ranking-place{padding-inline-start:4px;}
+  .tc-ws-ranking-place strong{font-size:.72rem;}
+}
 .tc-ws-tabs-wrap{margin-bottom:12px;}
 .tc-ws-tabs{display:flex;gap:4px;padding:4px;border-radius:11px;background:#f7f4ff;}
 .tc-ws-tabs::-webkit-scrollbar{display:none;}
@@ -3120,22 +3134,11 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
   .tc-ws-cand-actions:has(.tc-ws-ranking:not(.hidden)){width:100%;}
   .tc-ws-cand-toolbar{gap:3px;}
   .tc-ws-cand-toolbar button{padding-inline:4px;font-size:10px;}
-  .tc-ws-ranking-period-full{display:none;}
-  .tc-ws-ranking-period-short{display:inline;}
-  .tc-ws-ranking-heading .admin-nav-art{display:none;}
-  .tc-ws-ranking h2{font-size:.61rem;}
 }
 @media(max-width:360px){
   .tc-ws-cand-toolbar{display:grid;grid-template-columns:.68fr 1.04fr 1.1fr 1.05fr 1.05fr;gap:2px;width:100%;}
   .tc-ws-cand-toolbar button{padding-inline:0;font-size:9.5px;}
   .tc-ws-cand-actions .tc-ws-cand-register{gap:3px;padding-inline:3px;font-size:10px;}
-  .tc-ws-ranking{gap:2px;padding-inline:2px;}
-  .tc-ws-ranking h2{font-size:.59rem;}
-  .tc-ws-ranking-period{font-size:.54rem;white-space:nowrap;}
-  .tc-ws-ranking-score{padding-inline:2px;}
-  .tc-ws-ranking-score,.tc-ws-ranking-place{font-size:.54rem;}
-  .tc-ws-ranking-place strong{font-size:.65rem;}
-  .tc-ws-ranking-medal{width:10px;height:10px;}
 }
 .tc-emp-tasks{margin-top:0;padding-top:0;border-top:none;}
 .tc-emp-recruitment{margin-top:0;padding-top:0;border-top:none;}
@@ -6989,25 +6992,20 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
               <div class="tc-ws-cand-actions" role="group" aria-label="Registro y ranking">
                 <button type="button" class="rec-btn-new tc-ws-cand-register" onclick="tcEmpOpenRegisterCandidate()"><svg class="admin-nav-icon" aria-hidden="true"><use href="#admin-icon-plus"/></svg>Registrar candidato</button>
                 <section class="tc-ws-ranking hidden" id="tc-ws-ranking" aria-labelledby="tc-ws-ranking-title">
-                  <div class="tc-ws-ranking-heading">
-                    <svg class="admin-nav-art" aria-hidden="true"><use href="#tc-ws-art-ranking"/></svg>
-                    <div>
+                  <svg class="tc-ws-ranking-art" aria-hidden="true"><use href="#tc-ws-art-ranking"/></svg>
+                  <div class="tc-ws-ranking-card">
+                    <div class="tc-ws-ranking-heading">
                       <h2 id="tc-ws-ranking-title">Ranking mensual</h2>
-                      <p class="tc-ws-ranking-period"><span id="tc-ws-ranking-period" class="tc-ws-ranking-period-full"></span><abbr id="tc-ws-ranking-period-short" class="tc-ws-ranking-period-short"></abbr></p>
+                      <p class="tc-ws-ranking-period" id="tc-ws-ranking-period"></p>
                     </div>
+                    <p class="tc-ws-ranking-score"><strong id="tc-ws-ranking-points"></strong><span>Puntos</span></p>
+                    <p class="tc-ws-ranking-place"><span>Posición</span><strong id="tc-ws-ranking-position"></strong></p>
                   </div>
-                  <p class="tc-ws-ranking-score"><strong id="tc-ws-ranking-points"></strong><span>Puntos</span></p>
-                  <p class="tc-ws-ranking-place">
-                    <span>Posición</span>
-                    <span class="tc-ws-ranking-place-value">
-                      <strong id="tc-ws-ranking-position"></strong>
-                      <svg class="tc-ws-ranking-medal hidden" id="tc-ws-ranking-medal" viewBox="0 0 24 24" role="img">
-                        <path d="m6 2 3 7h6l3-7h-4l-2 5-2-5Z" fill="#cdb4fa" stroke="#6830b4" stroke-width="1.2" stroke-linejoin="round"/>
-                        <circle cx="12" cy="15" r="6.5" fill="var(--medal-fill)" stroke="var(--medal-stroke)" stroke-width="1.3"/>
-                        <path d="m12 11.5 1 2.1 2.3.3-1.65 1.6.4 2.3L12 16.7l-2.05 1.1.4-2.3-1.65-1.6 2.3-.3Z" fill="#fff8e9" stroke="var(--medal-stroke)" stroke-width=".65" stroke-linejoin="round"/>
-                      </svg>
-                    </span>
-                  </p>
+                  <svg class="tc-ws-ranking-medal hidden" id="tc-ws-ranking-medal" viewBox="0 0 24 24" role="img">
+                    <path d="m6 2 3 7h6l3-7h-4l-2 5-2-5Z" fill="#cdb4fa" stroke="#6830b4" stroke-width="1.2" stroke-linejoin="round"/>
+                    <circle cx="12" cy="15" r="6.5" fill="var(--medal-fill)" stroke="var(--medal-stroke)" stroke-width="1.3"/>
+                    <path d="m12 11.5 1 2.1 2.3.3-1.65 1.6.4 2.3L12 16.7l-2.05 1.1.4-2.3-1.65-1.6 2.3-.3Z" fill="#fff8e9" stroke="var(--medal-stroke)" stroke-width=".65" stroke-linejoin="round"/>
+                  </svg>
                 </section>
               </div>
             </div>
@@ -29309,11 +29307,7 @@ let tcEmpRecruitmentRankingCheckedAt=0;
 function tcEmpRenderRecruitmentRanking(ranking){
   const card=document.getElementById('tc-ws-ranking');
   card.classList.toggle('hidden',!ranking);
-  const month=ranking?.monthLabel||'';
-  document.getElementById('tc-ws-ranking-period').textContent=month;
-  const shortMonth=document.getElementById('tc-ws-ranking-period-short');
-  shortMonth.title=month;
-  shortMonth.textContent=month.replace(/^(\p{L}{3})\p{L}+ de /u,'$1. ');
+  document.getElementById('tc-ws-ranking-period').textContent=ranking?.monthLabel||'';
   document.getElementById('tc-ws-ranking-position').textContent=ranking?ranking.position+' de '+ranking.total:'';
   document.getElementById('tc-ws-ranking-points').textContent=ranking?.points??'';
   const medal=document.getElementById('tc-ws-ranking-medal');
