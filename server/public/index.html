@@ -2434,7 +2434,8 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
 .tc-jornada-top-title{margin:0 0 4px!important;font-size:18px;font-weight:800;color:var(--primary);letter-spacing:-.02em;line-height:1.2;}
 .tc-jornada-top-title--act{color:var(--purple-dark);}
 #tc-jornada-body .card-subtitle{margin:0;font-size:13px;color:var(--slate-500);}
-.tc-history-toggle{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(124,58,237,.22);background:rgba(255,255,255,.9);color:var(--purple-dark);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;padding:6px 10px;border-radius:8px;transition:var(--tr-fast);white-space:nowrap;}
+.tc-history-toggle{display:inline-flex;align-items:center;gap:5px;min-height:32px;border:1px solid rgba(124,58,237,.22);background:rgba(255,255,255,.9);color:var(--purple-dark);font-family:inherit;font-size:12px;font-weight:600;line-height:1.15;cursor:pointer;padding:3px 7px;border-radius:8px;transition:var(--tr-fast);white-space:nowrap;}
+@media(pointer:coarse){.tc-history-toggle{min-height:40px;}}
 .tc-history-toggle:hover{background:var(--purple-light);border-color:rgba(124,58,237,.4);}
 .tc-history-toggle:focus-visible{outline:2px solid var(--purple);outline-offset:2px;}
 .tc-history-toggle.hidden{display:none!important;}
@@ -3056,9 +3057,9 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
 .tc-ws-layout{display:grid;gap:14px;align-items:start;}
 @media(min-width:900px){.tc-ws-layout{grid-template-columns:minmax(0,1fr) minmax(235px,25%);}.tc-ws-work{grid-column:1;grid-row:1;}.tc-ws-vacancies{grid-column:2;grid-row:1;}}
 .tc-ws-work{min-width:0;padding:10px 12px 12px;border:1px solid var(--purple-border);border-radius:16px;background:#fff;}
-.tc-ws-cand-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:10px;}
-.tc-ws-cand-actions{display:flex;gap:6px;--tc-cand-control-height:38px;}
-.tc-ws-cand-actions:has(.tc-ws-ranking:not(.hidden)){display:grid;grid-template-columns:minmax(92px, .32fr) minmax(0,1fr);gap:8px;width:510px;max-width:100%;}
+.tc-ws-cand-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:10px;--tc-cand-control-height:32px;}
+.tc-ws-cand-actions{display:flex;align-items:center;gap:6px;}
+.tc-ws-cand-actions:has(.tc-ws-ranking:not(.hidden)){display:grid;grid-template-columns:minmax(92px,.32fr) minmax(0,1fr);gap:8px;width:510px;max-width:100%;}
 .tc-ws-ranking{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:5px;min-width:0;color:var(--purple-deep);container-type:inline-size;}
 .tc-ws-ranking:has(.tc-ws-ranking-medal.hidden){grid-template-columns:auto minmax(0,1fr);}
 .tc-ws-ranking-card{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;min-height:46px;padding:6px 9px;border:1px solid var(--purple-border);border-radius:10px;background:linear-gradient(125deg,#fcfaff,#f5edff);}
@@ -3123,15 +3124,21 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
 .tc-ws-empty-state .admin-nav-art{width:46px;height:46px;}
 .visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
 .tc-ws-cand-toolbar{display:flex;min-width:0;flex-wrap:wrap;align-items:center;gap:6px;}
-.tc-ws-cand-toolbar button{min-height:32px;white-space:nowrap;}
-.tc-ws-cand-actions .tc-ws-cand-register{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:var(--tc-cand-control-height);padding:3px 6px;border-radius:8px;background:var(--purple-light);font-size:11px;font-weight:750;line-height:1.15;text-align:center;}
+.tc-ws-cand-toolbar button{min-height:var(--tc-cand-control-height);white-space:nowrap;}
+.tc-ws-cand-actions .tc-ws-cand-register{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:var(--tc-cand-control-height);padding:2px 6px;border-radius:8px;background:var(--purple-light);font-size:11px;font-weight:750;line-height:1.15;text-align:center;}
 .tc-ws-cand-actions .tc-ws-cand-register:hover{background:var(--purple-mid);}
 .tc-ws-cand-register:focus-visible{outline:2px solid var(--purple);outline-offset:2px;}
 .tc-ws-cand-register .admin-nav-icon{width:14px;height:14px;flex:none;}
-@media(pointer:coarse){.tc-ws-cand-toolbar button{min-height:40px;}.tc-ws-cand-actions{--tc-cand-control-height:40px;}}
+@media(pointer:coarse){.tc-ws-cand-top{--tc-cand-control-height:40px;}}
 @media(max-width:1240px){.tc-ws-cand-top{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;}}
 @media(max-width:600px){
-  .tc-ws-cand-actions:has(.tc-ws-ranking:not(.hidden)){width:100%;}
+  .tc-ws-cand-actions:has(.tc-ws-ranking:not(.hidden)){grid-template-columns:minmax(92px,.36fr) minmax(0,1fr);width:100%;}
+  .tc-ws-ranking-heading{display:none;}
+  .tc-ws-ranking-card{grid-template-columns:minmax(0,1fr) auto;gap:4px;min-height:36px;padding:2px 5px;}
+  @container(max-width:215px){
+    .tc-ws-ranking-score{display:grid;justify-items:center;gap:1px;}
+  }
+  #tc-ws-cand-list-scroll{min-height:clamp(300px,46dvh,500px);}
   .tc-ws-cand-toolbar{gap:3px;}
   .tc-ws-cand-toolbar button{padding-inline:4px;font-size:10px;}
 }
@@ -26328,7 +26335,7 @@ async function tcViewJornada(id){
         '</dl>'+
         '<div class="tc-jornada-meta">'+
         tcJornadaScheduleHtml(emp)+
-        '<button type="button" class="tc-history-toggle tc-history-toggle--inline" id="tc-history-toggle" aria-expanded="false" aria-controls="tc-history-dialog" aria-label="Abrir historial de jornadas" onclick="tcToggleHistoryPanel()">'+tcSvgCalendarHistory()+' Historial de jornadas</button>'+
+        '<button type="button" class="tc-history-toggle tc-history-toggle--inline" id="tc-history-toggle" aria-expanded="false" aria-controls="tc-history-dialog" aria-label="Abrir historial de jornadas" onclick="tcToggleHistoryPanel()">'+tcSvgCalendarHistory()+' Historial</button>'+
         '<div class="tc-jornada-alta">Alta: '+tcEsc(altaFmt)+'</div>'+
         '</div></div></div>'+
         '<div class="tc-jornada-right-col">'+
