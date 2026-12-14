@@ -549,7 +549,7 @@ if (!executablePath) {
       const candidates = Array.from({ length: 18 }, (_, i) => ({
         id: 'payment-' + i,
         fullName: 'Persona de prueba ' + i,
-        payments: { invoiceStatus: 'PAID', teamStatus: 'PENDING' },
+        payments: { invoiceStatus: i === 10 ? 'NOT_APPLICABLE' : 'PAID', teamStatus: 'PENDING' },
       }));
       st.candidates = candidates.slice(0, 12);
       st.candidatesNextCursor = '12';
@@ -559,7 +559,10 @@ if (!executablePath) {
       const payment = list.querySelector('.rec-cand-payment-preview');
       const [invoice, team] = payment.children;
       const header = getComputedStyle(invoice.firstElementChild).backgroundColor;
-      const badge = getComputedStyle(invoice.querySelector('.rec-cand-payment-badge')).backgroundColor;
+      const labelSize = getComputedStyle(invoice.firstElementChild).fontSize;
+      const paid = getComputedStyle(invoice.querySelector('.rec-cand-payment-badge')).backgroundColor;
+      const pending = getComputedStyle(team.querySelector('.rec-cand-payment-badge')).backgroundColor;
+      const compact = payment.offsetWidth <= 208 && payment.offsetHeight <= 50;
       const horizontal = invoice.getBoundingClientRect().left < team.getBoundingClientRect().left
         && invoice.getBoundingClientRect().top === team.getBoundingClientRect().top
         && payment.scrollWidth <= payment.clientWidth + 1;
@@ -598,6 +601,8 @@ if (!executablePath) {
         waitForList();
       });
       const after = list.querySelector('[data-candidate-id="payment-9"]');
+      const invoicing = getComputedStyle(after.querySelector('.rec-cand-payment-badge[data-status="INVOICING"]')).backgroundColor;
+      const notApplicable = getComputedStyle(list.querySelector('.rec-cand-payment-badge[data-status="NOT_APPLICABLE"]')).backgroundColor;
       const anchored = Math.abs(after.getBoundingClientRect().top - pane.getBoundingClientRect().top - anchorOffset) <= 1;
       const rebuilt = list.children.length === 12 && !list.querySelector('[data-candidate-id="payment-8"]')
         && !!after.querySelector('.rec-cand-payment-badge[data-status="INVOICING"]')
@@ -610,11 +615,15 @@ if (!executablePath) {
       const beforeError = pane.scrollTop;
       await recCandLoadList(false, true);
       const survivedError = list.children.length === 12 && Math.abs(pane.scrollTop - beforeError) <= 1;
-      return { stable, anchored, rebuilt, stayedAtBottom, survivedError, horizontal, header, badge, scrolled: top > 0 };
+      return { stable, anchored, rebuilt, stayedAtBottom, survivedError, horizontal, header, labelSize, compact, paid, pending, invoicing, notApplicable, scrolled: top > 0 };
     });
     check(refresh.stable && refresh.anchored && refresh.rebuilt && refresh.scrolled, width + ' px: refrescar conserva el filtro, las páginas y el candidato visible aunque salga un registro');
     check(refresh.stayedAtBottom && refresh.survivedError, width + ' px: refrescar al final y un error de red conservan el scroll');
-    check(refresh.horizontal && refresh.header === 'rgb(180, 239, 234)' && refresh.badge === 'rgb(247, 223, 150)', width + ' px: las etiquetas de pagos están en columnas turquesa y mostaza');
+    check(refresh.horizontal && refresh.compact && refresh.labelSize === '11px'
+      && refresh.header === 'rgb(180, 239, 234)', width + ' px: el preview de pagos es compacto y mantiene encabezados turquesa legibles');
+    check(refresh.paid === 'rgb(227, 247, 236)' && refresh.pending === 'rgb(255, 245, 219)'
+      && refresh.invoicing === 'rgb(237, 231, 255)' && refresh.notApplicable === 'rgb(237, 240, 244)',
+    width + ' px: los cuatro estados de pago usan sus colores del producto');
   }
   check(pageErrors.length === 0, 'la página no lanza errores: ' + pageErrors.join(' | '));
   await browser.close();
