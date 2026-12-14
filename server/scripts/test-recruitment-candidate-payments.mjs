@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { Prisma } from '@prisma/client';
 import {
+  getCandidatePaymentStatusDates,
   listCandidatePaymentHistory,
   updateCandidatePayments,
 } from '../src/services/recruitmentCandidatePayment.service.js';
@@ -31,9 +32,27 @@ const db = {
         return { count: 1 };
       },
     },
-    recruitmentCandidatePaymentEvent: { create: async ({ data }) => events.push(data) },
+    recruitmentCandidatePaymentEvent: {
+      create: async ({ data }) => {
+        events.push({ ...data, createdAt: new Date(Date.UTC(2026, 11, data.revision)) });
+      },
+    },
   }),
   recruitmentCandidatePaymentEvent: {
+    findFirst: async ({ where, orderBy, select }) => {
+      assert.equal(where.candidateId, 'candidate');
+      if (where.payment.candidate.organizationId !== 'org') return null;
+      const rows = events.filter((event) => {
+        const revision = where.revision;
+        if (revision?.lt !== undefined && event.revision >= revision.lt) return false;
+        if (revision?.gt !== undefined && event.revision <= revision.gt) return false;
+        if (revision?.lte !== undefined && event.revision > revision.lte) return false;
+        const snapshot = where.snapshot;
+        return !snapshot || event.snapshot[snapshot.path[0]] !== snapshot.not;
+      });
+      const event = orderBy.revision === 'asc' ? rows[0] : rows.at(-1);
+      return event ? Object.fromEntries(Object.keys(select).map((field) => [field, event[field]])) : null;
+    },
     findMany: async ({ where, orderBy, take }) => {
       assert.deepEqual(where, { candidateId: 'candidate', payment: relation, revision: { lt: 3 } });
       assert.deepEqual(orderBy, { revision: 'desc' });
@@ -75,4 +94,21 @@ assert.deepEqual(events.map((event) => event.changedBy), ['Admin', 'Admin', 'Adm
 const history = await listCandidatePaymentHistory('org', 'candidate', 3, db);
 assert.deepEqual(history.events.map((event) => event.revision), [2, 1]);
 assert.equal(history.nextBefore, null);
-console.log('OK pagos de candidatos: validación, aislamiento, cambios concurrentes e histórico (base simulada).');
+assert.deepEqual(await getCandidatePaymentStatusDates('org', 'candidate', db), {
+  invoice: { status: 'INVOICING', changedAt: events[0].createdAt },
+  team: { status: 'PAID', changedAt: events[2].createdAt },
+});
+const withAmount = await save({ ...reenabled, invoiceAmount: '2000.00' });
+assert.deepEqual(await getCandidatePaymentStatusDates('org', 'candidate', db), {
+  invoice: { status: 'INVOICING', changedAt: events[0].createdAt },
+  team: { status: 'PAID', changedAt: events[2].createdAt },
+});
+const pastStatus = await save({ ...withAmount, teamStatus: 'PENDING' });
+assert.equal((await getCandidatePaymentStatusDates('org', 'candidate', db)).team.changedAt, events[4].createdAt);
+await save({ ...pastStatus, invoiceStatus: 'PAID' });
+assert.deepEqual(await getCandidatePaymentStatusDates('org', 'candidate', db), {
+  invoice: { status: 'PAID', changedAt: events[5].createdAt },
+  team: { status: 'PENDING', changedAt: events[4].createdAt },
+});
+assert.equal(await getCandidatePaymentStatusDates('other-org', 'candidate', db), null);
+console.log('OK pagos de candidatos: validación, aislamiento, cambios concurrentes e independencia de fechas (base simulada).');

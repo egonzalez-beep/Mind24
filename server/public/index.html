@@ -848,6 +848,12 @@ button.rec-agenda-row-title{min-width:0;background:none;border:0;padding:0;color
 .rec-cand-ms-value{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;line-height:1.2;}
 .rec-cand-ms-btn-text{display:flex;flex-direction:column;align-items:flex-start;min-width:0;flex:1;gap:1px;}
 .rec-cand-ms-caret{flex:0 0 auto;color:var(--slate-400);}
+.rec-cand-ms:has(>#rec-cand-recruiter){max-width:min(340px,100%);}
+#rec-cand-recruiter{width:max-content;max-width:100%;height:auto;min-height:36px;padding-block:5px;text-align:left;}
+#rec-cand-recruiter .rec-cand-ms-value{white-space:normal;overflow-wrap:anywhere;}
+.rec-cand-ms-group{margin:8px 8px 4px;}
+.rec-cand-ms-group[data-payment] span{display:inline-block;padding-bottom:3px;border-bottom:2px solid #818cf8;color:#4338a0;}
+.rec-cand-ms-group[data-payment="teamStatus"] span{border-color:#34b593;color:#146854;}
 .rec-cand-ms-menu{position:fixed;z-index:80;display:flex;flex-direction:column;min-width:240px;background:#fff;border:1px solid var(--slate-200);border-radius:14px;box-shadow:0 16px 40px rgba(15,23,42,.16);padding:8px;overflow:hidden;}
 .rec-cand-ms-menu.hidden{display:none;}
 .rec-cand-ms-search{width:100%;margin:0 0 6px;font-size:13px;padding:7px 9px;border-radius:8px;}
@@ -976,12 +982,13 @@ button.rec-agenda-row-title{min-width:0;background:none;border:0;padding:0;color
 .rec-cand-payment-feedback:empty{margin:0;}
 .rec-cand-payment-history{margin-top:9px;border-top:1px solid var(--purple-border);padding-top:8px;}
 .rec-cand-payment-history summary{cursor:pointer;color:var(--purple-deep);font-size:12px;font-weight:750;}
-.rec-cand-payment-history table{width:100%;margin:8px 0;border:1px solid var(--purple-border);border-spacing:0;border-radius:8px;table-layout:fixed;text-align:left;color:var(--slate-700);font-size:11px;}
-.rec-cand-payment-history :is(th,td){padding:6px 5px;overflow-wrap:anywhere;}
-.rec-cand-payment-history th{background:#f2ebfc;color:var(--purple-deep);line-height:1.2;}
-.rec-cand-payment-history td{border-top:1px solid var(--purple-border);}
-.rec-cand-payment-history :is(th,td):last-child{width:66px;white-space:nowrap;font-variant-numeric:tabular-nums;}
-.rec-cand-payment-history td[colspan]{font-style:italic;}
+.rec-cand-payment-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:8px 0 0;border:1px solid var(--purple-border);border-radius:8px;background:#fff;}
+.rec-cand-payment-dates[hidden]{display:none;}
+.rec-cand-payment-dates>div{min-width:0;padding:7px 6px;}
+.rec-cand-payment-dates>div+div{border-inline-start:1px solid var(--purple-border);}
+.rec-cand-payment-dates dt{font-size:11px;font-weight:750;line-height:1.2;color:var(--purple-deep);overflow-wrap:anywhere;}
+.rec-cand-payment-dates dd{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin:5px 0 0;}
+.rec-cand-payment-date{white-space:nowrap;color:var(--slate-700);font-size:11px;font-variant-numeric:tabular-nums;}
 .rec-cand-payment-badge{display:inline-flex;max-width:100%;padding:3px 6px;border-radius:6px;font-size:11px;font-weight:700;line-height:1.25;overflow-wrap:anywhere;}
 .rec-cand-payment-badge[data-status="PENDING"],.rec-cand-payment-track [data-status="PENDING"]{background:#fff5db;color:#75450e;}
 .rec-cand-payment-badge[data-status="INVOICING"],.rec-cand-payment-track [data-status="INVOICING"]{background:#ede7ff;color:#512394;}
@@ -1000,10 +1007,9 @@ button.rec-agenda-row-title{min-width:0;background:none;border:0;padding:0;color
   .rec-cand-payments{padding:9px;}
   .rec-cand-payments-title .admin-nav-icon{display:none;}
   .rec-cand-payment-track{grid-template-columns:minmax(0,1fr);}
-  .rec-cand-payment-history table{font-size:9px;}
-  .rec-cand-payment-history :is(th,td){padding:5px 2px;}
-  .rec-cand-payment-history :is(th,td):last-child{width:51px;}
-  .rec-cand-payment-history .rec-cand-payment-badge{padding:2px;font-size:9px;}
+  .rec-cand-payment-dates>div{padding:6px 4px;}
+  .rec-cand-payment-dates dt,.rec-cand-payment-date{font-size:10px;}
+  .rec-cand-payment-dates .rec-cand-payment-badge{padding:2px 3px;font-size:10px;}
 }
 @media(prefers-reduced-motion:reduce){.rec-cand-payment-tracks{transition:none;}}
 .rec-cand-observations-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;}
@@ -21073,8 +21079,8 @@ function recCandToggleAsidePanel(btn){
 }
 const REC_CAND_PAYMENT_LABELS={PENDING:'Pendiente',INVOICING:'En facturación',PAID:'Pagado',NOT_APPLICABLE:'No aplica pago'};
 const REC_CAND_PAYMENT_TRACKS=[
-  {label:'Facturación interna',status:'invoiceStatus',amount:'invoiceAmount',query:'invoiceStatuses',options:['PENDING','INVOICING','PAID','NOT_APPLICABLE']},
-  {label:'Pago al equipo',status:'teamStatus',amount:'teamAmount',query:'teamPaymentStatuses',options:['PENDING','PAID','NOT_APPLICABLE']}
+  {key:'invoice',label:'Facturación interna',status:'invoiceStatus',amount:'invoiceAmount',query:'invoiceStatuses',options:['PENDING','INVOICING','PAID','NOT_APPLICABLE']},
+  {key:'team',label:'Pago al equipo',status:'teamStatus',amount:'teamAmount',query:'teamPaymentStatuses',options:['PENDING','PAID','NOT_APPLICABLE']}
 ];
 function recCandPaymentBadge(track,status){
   return track.options.includes(status)
@@ -21111,11 +21117,9 @@ function recCandRenderPayments(candidate,message){
     '<div class="rec-cand-payment-actions" hidden><button type="button" class="rec-stages-ghost-btn">Cancelar</button>'+
     '<button type="submit" class="form-submit form-submit-purple">Guardar</button></div>'+
     '<p class="rec-cand-payment-feedback" role="status">'+tcEsc(message||'')+'</p></form>'+
-    (payments.revision?'<details class="rec-cand-payment-history"><summary id="rec-payment-history-title">Histórico de pagos</summary>'+
-      '<table aria-labelledby="rec-payment-history-title" hidden><thead><tr>'+
-      REC_CAND_PAYMENT_TRACKS.map(function(track){ return '<th scope="col">'+track.label+'</th>'; }).join('')+
-      '<th scope="col">Fecha</th></tr></thead><tbody></tbody></table>'+
-      '<p class="rec-cand-payment-feedback" role="status"></p><button type="button" class="rec-stages-ghost-btn" hidden>Ver anteriores</button></details>':'')+
+    (payments.revision?'<details class="rec-cand-payment-history"><summary>Histórico de pagos</summary>'+
+      '<dl class="rec-cand-payment-dates" hidden></dl>'+
+      '<p class="rec-cand-payment-feedback" role="status"></p><button type="button" class="rec-stages-ghost-btn" hidden>Reintentar</button></details>':'')+
     '</section>';
   const form=host.querySelector('form');
   const toggle=form.elements.namedItem('enabled');
@@ -21187,46 +21191,40 @@ function recCandRenderPayments(candidate,message){
   });
   const history=host.querySelector('details');
   if(!history) return;
-  const more=history.querySelector('button');
+  const retry=history.querySelector('button');
   const note=history.querySelector('[role="status"]');
-  const table=history.querySelector('table');
-  const rows=table.tBodies[0];
-  let before=null;
+  const dates=history.querySelector('dl');
   let loaded=false;
   async function loadHistory(){
     if(history.hasAttribute('aria-busy')) return;
     history.setAttribute('aria-busy','true');
-    more.disabled=true;
+    retry.disabled=true;
     note.textContent='Cargando…';
     try{
-      const url=recCandPaymentUrl(candidate)+'/history'+(before?'?before='+before:'');
-      const page=await apiJson(url);
+      const {statuses}=await apiJson(recCandPaymentUrl(candidate)+'/status-dates');
       const formatDate=new Intl.DateTimeFormat('es-MX',{
         day:'2-digit',month:'2-digit',year:'numeric',timeZone:recEnsureState().recruitmentOrgTimeZone||'America/Mexico_City'
       });
-      rows.insertAdjacentHTML('beforeend',page.events.map(function(event){
-        const statuses=event.snapshot.enabled
-          ?REC_CAND_PAYMENT_TRACKS.map(function(track){ return '<td>'+recCandPaymentBadge(track,event.snapshot[track.status])+'</td>'; }).join('')
-          :'<td colspan="2">Seguimiento desactivado</td>';
-        return '<tr>'+statuses+'<td>'+tcEsc(formatDate.format(new Date(event.createdAt)))+'</td></tr>';
-      }).join(''));
-      table.hidden=!rows.childElementCount;
-      before=page.nextBefore;
+      dates.innerHTML=statuses?REC_CAND_PAYMENT_TRACKS.map(function(track){
+        const payment=statuses[track.key];
+        const date=payment.changedAt?formatDate.format(new Date(payment.changedAt)):'—';
+        return '<div><dt>'+track.label+'</dt><dd>'+recCandPaymentBadge(track,payment.status)+
+          '<span class="rec-cand-payment-date">'+tcEsc(date)+'</span></dd></div>';
+      }).join(''):'';
+      dates.hidden=!statuses;
       loaded=true;
-      more.hidden=!before;
-      more.textContent='Ver anteriores';
-      note.textContent=rows.childElementCount?'':'Sin cambios registrados.';
+      retry.hidden=true;
+      note.textContent=statuses?'':'Sin cambios registrados.';
     }catch(error){
       note.textContent=error.message||'No se pudo cargar el histórico.';
-      more.textContent='Reintentar';
-      more.hidden=false;
+      retry.hidden=false;
     }finally{
       history.removeAttribute('aria-busy');
-      more.disabled=false;
+      retry.disabled=false;
     }
   }
   history.addEventListener('toggle',function(){ if(history.open&&!loaded) loadHistory(); });
-  more.addEventListener('click',loadHistory);
+  retry.addEventListener('click',loadHistory);
 }
 function recCandPaymentUrl(candidate){
   return '/api/org/recruitment/candidates/'+encodeURIComponent(candidate.id)+'/payments';
@@ -21518,7 +21516,7 @@ function recCandFilterOptions(key){
     });
     return stages.concat(REC_CAND_PAYMENT_TRACKS.flatMap(function(track){
       return track.options.map(function(status){
-        return { value:track.status+':'+status, label:REC_CAND_PAYMENT_LABELS[status], group:track.label, hint:track.label };
+        return { value:track.status+':'+status, label:REC_CAND_PAYMENT_LABELS[status], group:track.label, hint:track.label, paymentTrack:track.status };
       });
     }));
   }
@@ -21641,7 +21639,7 @@ function recCandMsRender(){
   visible.forEach(function(option){
     if(option.group&&option.group!==group){
       group=option.group;
-      html+='<p class="rec-cand-ms-kicker" style="margin:8px 8px 4px;">'+tcEsc(group)+'</p>';
+      html+='<p class="rec-cand-ms-kicker rec-cand-ms-group"'+(option.paymentTrack?' data-payment="'+tcEsc(option.paymentTrack)+'"':'')+'><span>'+tcEsc(group)+'</span></p>';
     }
     const checked=draft.indexOf(option.value)>=0;
     html+='<label class="rec-cand-ms-option"><input type="checkbox" data-rec-ms-value="'+tcEsc(option.value)+'"'+(checked?' checked':'')+'><span class="rec-cand-ms-option-copy"><span class="rec-cand-ms-option-label">'+tcEsc(option.label)+'</span>'+(option.hint&&!option.group?'<span class="rec-cand-ms-option-hint">'+tcEsc(option.hint)+'</span>':'')+'</span></label>';

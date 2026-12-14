@@ -12,6 +12,7 @@ import {
   updateRecruitmentCandidate,
 } from '../services/recruitmentCandidate.service.js';
 import {
+  getCandidatePaymentStatusDates,
   listCandidatePaymentHistory,
   updateCandidatePayments,
 } from '../services/recruitmentCandidatePayment.service.js';
@@ -864,6 +865,17 @@ router.get('/candidate-tags', async (req, res, next) => {
     res.json({ tags });
   } catch (e) {
     next(e);
+  }
+});
+
+router.get('/candidates/:candidateId/payments/status-dates', async (req, res, next) => {
+  try {
+    const user = await assertEmpresaAdmin(req.session.userId);
+    await assertRecruitmentCandidateInOrg(req.params.candidateId, user.organizationId);
+    const statuses = await getCandidatePaymentStatusDates(user.organizationId, req.params.candidateId);
+    res.json({ statuses });
+  } catch (error) {
+    next(error);
   }
 });
 

@@ -96,3 +96,37 @@ export async function listCandidatePaymentHistory(organizationId, candidateId, b
   const events = rows.slice(0, pageSize);
   return { events, nextBefore: rows.length > pageSize ? events.at(-1).revision : null };
 }
+
+export async function getCandidatePaymentStatusDates(organizationId, candidateId, db = prisma) {
+  const events = db.recruitmentCandidatePaymentEvent;
+  const scope = { candidateId, payment: { candidate: { organizationId } } };
+  const latest = await events.findFirst({
+    where: scope,
+    orderBy: { revision: 'desc' },
+    select: { revision: true, snapshot: true },
+  });
+  if (!latest) return null;
+
+  async function currentStatus(statusKey) {
+    const status = latest.snapshot[statusKey];
+    const previous = await events.findFirst({
+      where: {
+        ...scope,
+        revision: { lt: latest.revision },
+        snapshot: { path: [statusKey], not: status },
+      },
+      orderBy: { revision: 'desc' },
+      select: { revision: true },
+    });
+    // Look up the first event in the current run, independent of amount and toggle edits.
+    const change = await events.findFirst({
+      where: { ...scope, revision: { gt: previous?.revision ?? 0, lte: latest.revision } },
+      orderBy: { revision: 'asc' },
+      select: { createdAt: true },
+    });
+    return { status, changedAt: change?.createdAt ?? null };
+  }
+
+  const [invoice, team] = await Promise.all([currentStatus('invoiceStatus'), currentStatus('teamStatus')]);
+  return { invoice, team };
+}
