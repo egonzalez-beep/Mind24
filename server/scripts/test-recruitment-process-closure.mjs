@@ -1415,7 +1415,10 @@ check(!/lockRecruitmentCandidateForProcessChange/.test(candidateCreateSvc), 'el 
   check(/\$\{candidateId\}/.test(lockBody) && !/['"`]\s*\+\s*candidateId/.test(lockBody), 'candidateId viaja como parámetro');
 }
 check(/recKanbanPlaceDeclinedApplication\(applicationId/.test(indexHtml) && !/recKanbanLoad\(/.test(indexHtml.slice(indexHtml.indexOf('async function recCandConfirmDecline'), indexHtml.indexOf('function recCandOpenArchiveDialog'))), 'declinar mueve la tarjeta a Declinó sin recargar el tablero');
-check(/terminalKind\?'':\(a\.closedAt\?\('Cierre '\+recCandFmtDetailDate\(a\.closedAt\)\)/.test(indexHtml), 'Declinó conserva el cierre y Contratado o Rechazado no lo repiten');
+const historyAside = indexHtml.slice(indexHtml.indexOf('function recCandHistoryAsideHtml'), indexHtml.indexOf('function recCandFmtEmploymentStart'));
+check(historyAside.includes("declined?app.closedAt:(app.terminalOutcomeAt||app.closedAt)")
+  && historyAside.includes("declined?'Fecha de cierre':isHired?'Fecha de contratación':'Fecha de última etapa'"),
+'Declinó conserva su cierre y Contratado o Descartado muestran su propia fecha de etapa');
 check(
   /recCandFmtTerminalDate\(/.test(indexHtml)
     && /\.rec-cand-history-outcome--hired\{color:#047857;\}/.test(indexHtml)
@@ -1445,8 +1448,8 @@ check(/Este candidato dejará de aparecer entre los candidatos activos/.test(ind
 check(!/No podrá recibir nuevas postulaciones/.test(indexHtml), 'se retiró el aviso engañoso');
 check(/Al añadir una vacante se creará un nuevo proceso/.test(indexHtml), 'archivado puede iniciar nuevo proceso desde la ficha');
 check(/addBtn\.disabled=false/.test(indexHtml) && /addBtn\.title='Añadir a vacante'/.test(indexHtml), 'la acción de vacante permanece disponible si está archivado');
-check(/function recCandHistoryAsideHtml[\s\S]{0,4000}tcEsc\(stageName\)/.test(indexHtml) && /tcEsc\(reasonLabel\)/.test(indexHtml) && /tcEsc\(note\)/.test(indexHtml), 'el historial escapa etapa, motivo y detalle');
-check(/function recCandHistoryAsideHtml[\s\S]{0,4000}tcEsc\(outcome\)/.test(indexHtml), 'el historial escapa el resultado');
+check(/tcEsc\(stage\)/.test(historyAside) && /tcEsc\(reason\)/.test(historyAside) && /tcEsc\(note\)/.test(historyAside), 'el historial escapa etapa, motivo y detalle');
+check(/tcEsc\(result\)/.test(historyAside), 'el historial escapa el resultado');
 check(/vac\.textContent/.test(indexHtml) && /stage\.textContent/.test(indexHtml), 'el diálogo pinta vacante y etapa como texto');
 check(/kind==='declined'/.test(indexHtml), 'la cartera distingue Declinó');
 check(!/Proceso cerrado/.test(indexHtml), 'el historial no agrega el texto redundante');

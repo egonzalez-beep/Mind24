@@ -576,6 +576,7 @@ const closed = await cancelScheduledInterviewsForClosedApplication(closing, {
   createdByUserId: 'user-1',
   legacyScheduledAt: closingApp.interviewScheduledAt,
   stageId: 'stage-1',
+  now: new Date('2026-11-30T15:00:00.000Z'),
 });
 check(closed.cancelled === 2, 'N y P el cierre cancela las citas que seguían programadas');
 check(

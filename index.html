@@ -1112,18 +1112,17 @@ button.rec-agenda-row-title{min-width:0;background:none;border:0;padding:0;color
 .rec-cand-history-row--rej{border-left:3px solid rgba(244,63,94,.35);}
 .rec-cand-history-main{font-weight:700;color:var(--primary);}
 .rec-cand-history-sub{color:var(--slate-600);}
-.rec-cand-history-outcome{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;}
+.rec-cand-history-outcome{font-weight:750;}
 .rec-cand-history-outcome--hired{color:#047857;}
 .rec-cand-history-outcome--exit{color:#9a3412;}
 .rec-cand-history-outcome--rej{color:#b91c1c;}
 .rec-cand-history-outcome--dec{color:#9A3412;}
-.rec-cand-history-result{display:flex;flex-direction:column;align-items:flex-end;gap:1px;flex:0 1 auto;max-width:46%;min-width:0;}
-.rec-cand-history-terminal-date{margin:0;font-size:11px;font-weight:600;line-height:1.2;color:var(--slate-500);font-variant-numeric:tabular-nums;}
-.rec-cand-history-top .rec-cand-aside-row-title{flex:1;min-width:0;overflow-wrap:anywhere;}
+.rec-cand-history-terminal-date{font-variant-numeric:tabular-nums;}
+.rec-cand-history-item>.rec-cand-aside-row-title{margin-bottom:2px;overflow-wrap:anywhere;}
 .rec-cand-history-item{display:flex;flex-direction:column;gap:3px;padding:8px 0;min-width:0;border-bottom:1px solid var(--slate-100);}
 .rec-cand-history-item:last-child{border-bottom:none;padding-bottom:0;}
-.rec-cand-history-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0;}
 .rec-cand-history-period,.rec-cand-history-stage,.rec-cand-history-reason,.rec-cand-history-note{margin:0;font-size:12px;line-height:1.35;color:var(--slate-600);overflow-wrap:anywhere;}
+.rec-cand-history-date{margin:0;font-size:12px;line-height:1.35;color:var(--slate-600);}
 .rec-cand-history-note{color:var(--slate-500);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
 .rec-cand-interviews{margin-top:8px;min-width:0;}
 .rec-cand-interviews-head{display:flex;align-items:center;gap:8px;min-width:0;}
@@ -20636,55 +20635,40 @@ function recCandAsideRowHtml(a){
     '</div>'+
     recCandInterviewsBlockHtml(a);
 }
+function recCandHistoryDateHtml(label,dateKey,cls){
+  const date=recCandFmtEmploymentStart(dateKey);
+  return date?'<p class="'+cls+'">'+label+': <time class="rec-cand-history-terminal-date" datetime="'+tcEsc(dateKey)+'">'+tcEsc(date)+'</time></p>':'';
+}
 function recCandHistoryAsideHtml(closedApps){
-  if(!closedApps.length) return '';
-  const vacCounts={};
-  closedApps.forEach(function(a){
-    const vid=a&&a.vacancy&&a.vacancy.id;
-    if(vid) vacCounts[String(vid)]=(vacCounts[String(vid)]||0)+1;
-  });
-  return closedApps.map(function(a){
-      const vac=a.vacancy||{};
-      const sk=recCandAppStageKey(a);
-      const isHired=sk==='HIRED';
-      const isExit=sk==='EMPLOYMENT_EXIT';
-      const showHireBlock=isHired||isExit;
-      const outcome=a.closureOutcome==='DECLINED'?'Declinó':(isExit?'Baja':(isHired?'Contratado':'Rechazado'));
-      const ocCls=a.closureOutcome==='DECLINED'?'rec-cand-history-outcome--dec':(isExit?'rec-cand-history-outcome--exit':(isHired?'rec-cand-history-outcome--hired':'rec-cand-history-outcome--rej'));
-      const terminalKind=a.closureOutcome==='DECLINED'?'':(isExit?'exited':(isHired?'hired':(a.closureOutcome==='REJECTED'||sk==='REJECTED'?'rejected':'')));
-      const tz=(recEnsureState().recruitmentOrgTimeZone)||'America/Mexico_City';
-      const terminalAt=isExit&&a.employmentExit&&a.employmentExit.registeredAt
-        ? a.employmentExit.registeredAt
-        : a.terminalOutcomeAt;
-      const terminalLabel=(!isHired&&terminalKind)?recCandFmtTerminalDate(terminalAt,tz):'';
-      const terminalKey=terminalLabel?recCandTerminalDateKey(terminalAt,tz):'';
-      const dateId=terminalLabel?('rec-hist-date-'+String(a.applicationId||'').replace(/[^a-zA-Z0-9_-]/g,'')):'';
-      const period=[a.appliedAt?('Inicio '+recCandFmtDetailDate(a.appliedAt)):'', terminalKind?'':(a.closedAt?('Cierre '+recCandFmtDetailDate(a.closedAt)):'' )].filter(Boolean).join(' · ');
-      const stageName=(a.stage&&a.stage.name)||'';
-      const reasonLabel=a.closureReason?recCandDeclineReasonLabel(a.closureReason):'';
-      const note=a.closureReason==='OTHER'&&a.closureNote?String(a.closureNote):'';
-      const multiVac=!!(vac.id&&vacCounts[String(vac.id)]>1);
-      const startLabel=multiVac?recCandFmtTerminalDate(a.appliedAt,tz):'';
-      const titleHint=startLabel?(' · '+startLabel):'';
-      const resultBlock=isHired?'':(
-        '<div class="rec-cand-history-result">'+
-        '<span class="rec-cand-history-outcome '+ocCls+'"'+(dateId?' aria-describedby="'+dateId+'"':'')+'>'+tcEsc(outcome)+'</span>'+
-        (terminalLabel?'<time class="rec-cand-history-terminal-date" id="'+dateId+'" datetime="'+tcEsc(terminalKey)+'">'+tcEsc(terminalLabel)+'</time>':'')+
-        '</div>'
-      );
-      return '<div class="rec-cand-history-item'+(showHireBlock?' rec-cand-history-item--hired':'')+(isExit?' rec-cand-history-item--exit':'')+'">'+
-        '<div class="rec-cand-history-top"><p class="rec-cand-aside-row-title">'+tcEsc((vac.title||'—')+titleHint)+'</p>'+
-        resultBlock+
-        '</div>'+
-        (period?'<p class="rec-cand-history-period">'+tcEsc(period)+'</p>':'')+
-        ((isExit)?'<p class="rec-cand-history-stage">Antecedente: Contratado</p>':'')+
-        ((!showHireBlock&&stageName)?'<p class="rec-cand-history-stage">Última etapa: '+tcEsc(stageName)+'</p>':'')+
-        (showHireBlock?recCandEmploymentStartHtml(a):'')+
-        (reasonLabel?'<p class="rec-cand-history-reason">'+tcEsc(reasonLabel)+'</p>':'')+
-        (note?'<p class="rec-cand-history-note" title="'+tcEsc(note)+'">'+tcEsc(note)+'</p>':'')+
-        recCandInterviewsBlockHtml(a,{ readonly:true })+
-        '</div>';
-    }).join('');
+  const tz=recEnsureState().recruitmentOrgTimeZone||'America/Mexico_City';
+  return closedApps.map(function(app){
+    const stageKey=recCandAppStageKey(app);
+    const declined=app.closureOutcome==='DECLINED';
+    const isHired=stageKey==='HIRED'&&!declined;
+    const isExit=stageKey==='EMPLOYMENT_EXIT'&&!declined;
+    const rejected=stageKey==='REJECTED'||app.closureOutcome==='REJECTED';
+    const stage=app.stage?.name||(isExit?'Baja':isHired?'Contratado':rejected?'Rechazado':'');
+    const stageTone=isExit?'exit':isHired?'hired':stageKey==='REJECTED'&&!declined?'rej':'';
+    const stageText=stageTone?'<span class="rec-cand-history-outcome rec-cand-history-outcome--'+stageTone+'">'+tcEsc(stage)+'</span>':tcEsc(stage);
+    const result=declined?'Declinó':rejected&&stageKey!=='REJECTED'?'Rechazado':'';
+    const dateKey=recCandTerminalDateKey(declined?app.closedAt:(app.terminalOutcomeAt||app.closedAt),tz);
+    const dateLabel=declined?'Fecha de cierre':isHired?'Fecha de contratación':'Fecha de última etapa';
+    const reason=app.closureReason?recCandDeclineReasonLabel(app.closureReason):'';
+    const note=app.closureReason==='OTHER'?app.closureNote:'';
+    const exit=app.employmentExit;
+    return '<div class="rec-cand-history-item">'+
+      '<p class="rec-cand-aside-row-title">'+tcEsc(app.vacancy?.title||'—')+'</p>'+
+      recCandHistoryDateHtml('Inicio',recCandTerminalDateKey(app.appliedAt,tz),'rec-cand-history-period')+
+      (isExit?'<p class="rec-cand-history-stage">Contratación previa</p>'+recCandEmploymentStartHtml(app):'')+
+      (stage?'<p class="rec-cand-history-stage">Última etapa: '+stageText+'</p>':'')+
+      (result?'<p class="rec-cand-history-stage">Resultado: <span class="rec-cand-history-outcome rec-cand-history-outcome--'+(declined?'dec':'rej')+'">'+tcEsc(result)+'</span></p>':'')+
+      (isExit&&exit?.exitDate?recCandEmploymentExitDetailsHtml(exit):recCandHistoryDateHtml(dateLabel,dateKey,'rec-cand-history-date'))+
+      (isHired?recCandEmploymentStartHtml(app):'')+
+      (reason?'<p class="rec-cand-history-reason">Motivo: '+tcEsc(reason)+'</p>':'')+
+      (note?'<p class="rec-cand-history-note" title="'+tcEsc(note)+'">'+tcEsc(note)+'</p>':'')+
+      recCandInterviewsBlockHtml(app,{ readonly:true })+
+      '</div>';
+  }).join('');
 }
 function recCandFmtEmploymentStart(dateKey){
   if(!dateKey) return '';
@@ -20694,11 +20678,11 @@ function recCandFmtEmploymentStart(dateKey){
 }
 function recCandEmploymentExitDetailsHtml(exit){
   if(!exit||!exit.exitDate) return '';
-  const dateLabel=recCandFmtEmploymentStart(String(exit.exitDate).slice(0,10))||String(exit.exitDate);
+  const dateKey=String(exit.exitDate).slice(0,10);
   const warranty=exit.underWarranty===true;
   const warCls='rec-hire-exit-warranty '+(warranty?'rec-hire-exit-warranty--yes':'rec-hire-exit-warranty--no');
   return '<div class="rec-hire-exit-details">'+
-    '<p class="rec-hire-exit-line"><strong>Fecha de baja:</strong> '+tcEsc(dateLabel)+'</p>'+
+    recCandHistoryDateHtml('Fecha de baja',dateKey,'rec-hire-exit-line')+
     '<p class="rec-hire-exit-line"><strong>Motivo:</strong> '+tcEsc(exit.reason||'')+'</p>'+
     '<p class="rec-hire-exit-line"><strong>Garantía:</strong> <span class="'+warCls+'">'+(warranty?'Sí':'No')+'</span></p>'+
     '</div>';
@@ -20721,7 +20705,6 @@ function recCandEmploymentStartHtml(a){
       ? '<button type="button" class="rec-hire-exit-btn" onclick="recCandOpenEmploymentExit(\''+tcEsc(appId)+'\')" aria-label="Registrar baja" title="Registrar baja">'+recCandObsIconExit()+'</button>'
       : '')+
     '</div>'+
-    recCandEmploymentExitDetailsHtml(exit)+
     '</div>';
 }
 function recCandEditEmploymentStart(applicationId){
@@ -21049,8 +21032,8 @@ async function recCandConfirmEmploymentExit(){
     }
     if(!renderedFresh){
       const app=(cand&&cand.applications||[]).find(function(a){ return recCandGetAppId(a)===applicationId; });
-      const host=recCandHireStartHost(applicationId);
-      if(host&&app) host.outerHTML=recCandEmploymentStartHtml(app);
+      const item=recCandHireStartHost(applicationId)?.closest('.rec-cand-history-item');
+      if(item&&app) item.outerHTML=recCandHistoryAsideHtml([app]);
       else if(cand&&typeof recCandRenderDetail==='function'&&st.detailCandidateId===candidateId){
         try{ await recCandRenderDetail(cand,false); }catch(_e2){}
       }

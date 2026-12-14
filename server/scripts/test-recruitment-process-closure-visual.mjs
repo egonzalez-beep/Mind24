@@ -66,6 +66,7 @@ function candidate() {
         applicationId: 'app-rejected-dated',
         appliedAt: '2026-08-01T15:00:00.000Z',
         terminalOutcomeAt: '2026-11-09T06:30:00.000Z',
+        interviews: [{ id: 'interview-1', eventType: 'ATTENDED', scheduledAt: '2026-08-08T18:00:00.000Z' }],
         closureOutcome: 'REJECTED',
         closureReason: null,
         vacancy: { id: 'vac-5', title: 'Auxiliar de patio', clientName: 'Logística' },
@@ -78,8 +79,18 @@ function candidate() {
         closureOutcome: 'DECLINED',
         closureReason: 'OTHER',
         closureNote: 'El candidato explicó un motivo personal muy largo que no debe desbordar el panel ni crear una barra horizontal en el expediente.',
-        vacancy: { id: 'vac-3', title: 'Chofer local', clientName: 'Logística' },
+        vacancy: { id: 'vac-5', title: 'Auxiliar de patio', clientName: 'Logística' },
         stage: { id: 'stage-3', key: 'FINALIST', name: 'Finalista' },
+      },
+      {
+        applicationId: 'app-exit',
+        appliedAt: '2026-08-02T15:00:00.000Z',
+        terminalOutcomeAt: '2026-11-14T18:00:00.000Z',
+        employmentStartDate: '2026-08-11',
+        employmentExit: { exitDate: '2026-11-12', reason: 'Fin de contrato', underWarranty: false },
+        closureOutcome: null,
+        vacancy: { id: 'vac-6', title: 'Técnico de planta', clientName: 'Planta Sur' },
+        stage: { id: 'stage-6', key: 'EMPLOYMENT_EXIT', name: 'Baja' },
       },
     ],
   };
@@ -219,7 +230,7 @@ if (!executablePath) {
       host.innerHTML = recCandHistoryAsideHtml(closed);
       document.body.appendChild(host);
       const items = [...host.querySelectorAll('.rec-cand-history-item')];
-      const declined = items.find((item) => item.textContent.includes('Chofer'));
+      const declined = items.find((item) => item.textContent.includes('Declinó'));
       const rejected = items.find((item) => item.textContent.includes('Supervisor'));
       const line = (item, sel) => (item && item.querySelector(sel) ? item.querySelector(sel).textContent : '');
       return {
@@ -227,6 +238,7 @@ if (!executablePath) {
         overflow: host.scrollWidth - host.clientWidth,
         declinedOutcome: line(declined, '.rec-cand-history-outcome'),
         declinedPeriod: line(declined, '.rec-cand-history-period'),
+        declinedDate: line(declined, '.rec-cand-history-date'),
         declinedStage: line(declined, '.rec-cand-history-stage'),
         declinedReason: line(declined, '.rec-cand-history-reason'),
         declinedNote: line(declined, '.rec-cand-history-note'),
@@ -234,27 +246,26 @@ if (!executablePath) {
         rejectedPeriod: line(rejected, '.rec-cand-history-period'),
         rejectedStage: line(rejected, '.rec-cand-history-stage'),
         rejectedReason: rejected ? rejected.querySelectorAll('.rec-cand-history-reason').length : -1,
-        rejectedDate: rejected ? rejected.querySelectorAll('time').length : -1,
+        rejectedDate: line(rejected, '.rec-cand-history-date'),
       };
     });
     check(
       history.declinedOutcome === 'Declinó'
-        && /Inicio /.test(history.declinedPeriod)
-        && /Cierre /.test(history.declinedPeriod)
+        && history.declinedPeriod === 'Inicio: 03/10/2026'
+        && history.declinedDate === 'Fecha de cierre: 09/11/2026'
         && history.declinedStage === 'Última etapa: Finalista'
-        && history.declinedReason === 'Otro'
+        && history.declinedReason === 'Motivo: Otro'
         && history.declinedNote.includes('motivo personal muy largo'),
       'el historial separa resultado, periodo, etapa, motivo y detalle',
     );
     check(
-      history.rejectedOutcome === 'Rechazado'
-        && /Inicio /.test(history.rejectedPeriod)
-        && !/Cierre /.test(history.rejectedPeriod)
+      history.rejectedOutcome === 'Descartado'
+        && history.rejectedPeriod === 'Inicio: 02/10/2026'
         && history.rejectedStage === 'Última etapa: Descartado'
         && history.rejectedReason === 0,
       'un histórico sin closedAt no inventa cierre ni motivo',
     );
-    check(history.scripts === 0 && history.overflow <= 1 && history.rejectedDate === 0, 'el motivo largo no se ejecuta ni desborda y un rechazo sin fecha no inventa una');
+    check(history.scripts === 0 && history.overflow <= 1 && !history.rejectedDate, 'el motivo largo no se ejecuta ni desborda y un rechazo sin fecha no inventa una');
 
     const dates = await page.evaluate((applications) => {
       const st = recEnsureState();
@@ -267,11 +278,18 @@ if (!executablePath) {
       document.body.appendChild(host);
       const item = (title) => [...host.querySelectorAll('.rec-cand-history-item')].find((node) => node.textContent.includes(title));
       const hired = item('Coordinación');
-      const rejected = item('Auxiliar');
+      const rejected = item('Fecha de última etapa: 09/11/2026');
+      const exit = item('Técnico');
       const hiredOutcome = hired.querySelector('.rec-cand-history-outcome');
       const rejectedOutcome = rejected.querySelector('.rec-cand-history-outcome');
-      const hiredTime = hired.querySelector('time');
-      const rejectedTime = rejected.querySelector('time');
+      const hiredTime = hired.querySelector('.rec-cand-history-date time');
+      const rejectedTime = rejected.querySelector('.rec-cand-history-date time');
+      const interviews = rejected.querySelector('.rec-cand-interviews');
+      const toggle = interviews.querySelector('.rec-cand-interviews-toggle');
+      const dateBeforeInterviews = rejectedTime.getBoundingClientRect().bottom <= interviews.getBoundingClientRect().top;
+      toggle.click();
+      const opened = toggle.getAttribute('aria-expanded') === 'true';
+      toggle.click();
       return {
         hiredText: hiredOutcome.textContent,
         rejectedText: rejectedOutcome.textContent,
@@ -280,16 +298,18 @@ if (!executablePath) {
         hiredColor: getComputedStyle(hiredOutcome).color,
         rejectedColor: getComputedStyle(rejectedOutcome).color,
         dateColor: getComputedStyle(hiredTime).color,
-        described: hiredOutcome.getAttribute('aria-describedby') === hiredTime.id,
         hiredBelow: hiredTime.getBoundingClientRect().top >= hiredOutcome.getBoundingClientRect().bottom - 1,
         hiredDatetime: hiredTime.getAttribute('datetime'),
         rejectedDatetime: rejectedTime.getAttribute('datetime'),
         midnightBefore: recCandFmtTerminalDate('2026-11-09T05:30:00.000Z', 'America/Mexico_City'),
         midnightAfter: recCandFmtTerminalDate('2026-11-09T06:30:00.000Z', 'America/Mexico_City'),
         repeated: (hired.textContent.match(/08\/11\/2026/g) || []).length,
-        resultText: hired.querySelector('.rec-cand-history-result').textContent.replace(/\s+/g, ''),
-        noCierre: !/Cierre|Contratado el|Rechazado el|Fecha de contratación|\bFecha\b/.test(hired.textContent + rejected.textContent),
-        startKept: /Inicio /.test(hired.querySelector('.rec-cand-history-period').textContent),
+        startKept: hired.querySelector('.rec-cand-history-period').textContent.startsWith('Inicio: '),
+        vacancyTitles: [...host.querySelectorAll('.rec-cand-aside-row-title')].map((node) => node.textContent),
+        exitOrder: [...exit.children].map((node) => node.textContent),
+        exitDate: exit.querySelector('.rec-hire-exit-details time').getAttribute('datetime'),
+        interviewsKept: dateBeforeInterviews && opened && toggle.getAttribute('aria-expanded') === 'false'
+          && !interviews.querySelector('.rec-cand-interviews-add'),
         companyKept: hired.textContent.includes('Coordinación de almacén'),
         activeTimes: (recCandHistoryAsideHtml(recCandPartitionApplications([{
           applicationId: 'open-1',
@@ -302,13 +322,21 @@ if (!executablePath) {
       };
     }, candidate().applications);
     check(dates.hiredText === 'Contratado' && dates.hiredDate === '08/11/2026' && dates.hiredColor === 'rgb(4, 120, 87)', 'Contratado permanece en verde con la fecha debajo');
-    check(dates.rejectedText === 'Rechazado' && dates.rejectedDate === '09/11/2026' && dates.rejectedColor === 'rgb(185, 28, 28)', 'Rechazado queda en rojo con la fecha debajo');
+    check(dates.rejectedText === 'Descartado' && dates.rejectedDate === '09/11/2026' && dates.rejectedColor === 'rgb(185, 28, 28)', 'Descartado queda en rojo con la fecha debajo');
     check(dates.midnightBefore === '08/11/2026' && dates.midnightAfter === '09/11/2026', 'la medianoche usa la zona de la organización');
     check(dates.hiredDatetime === '2026-11-08' && dates.rejectedDatetime === '2026-11-09', 'el datetime coincide con el día mostrado');
-    check(dates.hiredBelow && dates.described && dates.dateColor !== dates.hiredColor && dates.repeated === 1 && dates.resultText === 'Contratado08/11/2026' && dates.noCierre && dates.startKept && dates.companyKept && dates.activeTimes === 0, 'la fecha es secundaria, única y no aparece en un proceso activo');
+    check(dates.hiredBelow && dates.dateColor !== dates.hiredColor && dates.repeated === 1
+      && dates.startKept && dates.companyKept && dates.activeTimes === 0
+      && dates.vacancyTitles.filter((title) => title === 'Auxiliar de patio').length === 2,
+    'la fecha es secundaria y la vacante repetida conserva dos procesos sin duplicar fechas en el título');
+    check(dates.exitOrder[1].startsWith('Inicio: ') && dates.exitOrder[2] === 'Contratación previa'
+      && dates.exitOrder[3].includes('Fecha de ingreso:') && dates.exitOrder[4] === 'Última etapa: Baja'
+      && dates.exitOrder[5].includes('Motivo: Fin de contrato') && dates.exitDate === '2026-11-12',
+    'Baja muestra el ingreso, la última etapa y la fecha efectiva con su motivo');
+    check(dates.interviewsKept, 'Entrevistas queda debajo de la fecha y se puede abrir y cerrar en el historial');
 
     const widths = {};
-    for (const width of [1280, 900, 390]) {
+    for (const width of [1280, 900, 390, 320]) {
       await page.setViewport({ width, height: 800 });
       widths[width] = await page.evaluate((viewport) => {
         const host = document.getElementById('rec-hist-dates');
@@ -323,7 +351,7 @@ if (!executablePath) {
         };
       }, width);
     }
-    check(widths[1280].overflow <= 1 && widths[900].overflow <= 1 && widths[390].overflow <= 1, '1280, 900 y 390 no desbordan el historial');
+    check(Object.values(widths).every((view) => view.overflow <= 1 && view.page <= 1), '1280, 900, 390 y 320 px no desbordan el historial');
     check(widths[390].page <= 1 && widths[390].itemH < 220, 'el expediente móvil no desborda y la fecha no infla la tarjeta');
 
     await page.setViewport({ width: 390, height: 800 });
@@ -506,6 +534,8 @@ if (!executablePath) {
       let rejectedBlocked = false;
       let declinedBlocked = false;
       if (hiredCard) recKanbanCardDragStart({ currentTarget: hiredCard, preventDefault() { hiredBlocked = true; } });
+      const hiredStarted = !hiredBlocked && st.kanbanDragAppId === 'a-hired';
+      if (hiredCard) recKanbanCardDragEnd({ currentTarget: hiredCard });
       if (rejectedCards[0]) recKanbanCardDragStart({ currentTarget: rejectedCards[0], preventDefault() { rejectedBlocked = true; } });
       if (declinedCards[0]) recKanbanCardDragStart({ currentTarget: declinedCards[0], preventDefault() { declinedBlocked = true; } });
       const actions = {
@@ -540,7 +570,7 @@ if (!executablePath) {
         rejectedCount: rejectedCol ? rejectedCol.querySelector('.rec-kanban-col-count').textContent : '',
         rejectedNames: rejectedCards.map((card) => card.querySelector('.rec-kanban-card-name').textContent),
         rejectedDrag: rejectedCards.map((card) => card.getAttribute('draggable')),
-        hiredBlocked,
+        hiredStarted,
         rejectedBlocked,
         declinedBlocked,
         dragging: !!recEnsureState().kanbanDragging,
@@ -562,14 +592,14 @@ if (!executablePath) {
     check(board.titles.join('|') === 'Contacto|Contratado|Declinó|Descartado', 'Declinó queda entre Contratado y Descartado');
     check(board.titlesWithoutRejected.join('|') === 'Contacto|Finalista|Contratado|Declinó', 'sin Descartado, Declinó queda al final y el resto no se reordena');
     check(board.declinedOpens, 'el clic de una tarjeta declinada abre el expediente');
-    check(board.hiredName === 'Beto Contratado' && board.hiredCount === '1' && board.hiredDrag === 'false', 'Contratado conserva la tarjeta y su contador');
+    check(board.hiredName === 'Beto Contratado' && board.hiredCount === '1' && board.hiredDrag === 'true', 'Contratado conserva la tarjeta, su contador y el arrastre para registrar Baja');
     check(board.contactNames.length === 1 && board.contactNames[0] === 'Ana Abierta', 'DECLINED no cuenta en su etapa anterior');
     check(board.declinedTitle === 'Declinó' && board.declinedCount === '2' && board.declinedNames.join('|') === 'Clara Declinó|Fede Archivado', 'Declinó muestra cerradas y archivadas');
     check(board.declinedReason === 'Horario' && board.declinedBlank === 0, 'el motivo se muestra solo cuando existe');
     check(board.declinedDrag.every((value) => value === 'false') && board.declinedDrop == null, 'las tarjetas de Declinó no se arrastran ni aceptan etapa');
     check(board.rejectedTitle === 'Descartado' && board.rejectedCount === '2' && board.rejectedNames.join('|') === 'Diego Rechazado|Elena Archivada', 'Descartado conserva rechazo cerrado, histórico y archivado');
     check(board.rejectedDrag.every((value) => value === 'false'), 'las tarjetas de Descartado no son arrastrables');
-    check(board.hiredBlocked && board.rejectedBlocked && board.declinedBlocked && board.dragging === false, 'Contratado, Declinó y Descartado no inician el arrastre');
+    check(board.hiredStarted && board.rejectedBlocked && board.declinedBlocked && board.dragging === false, 'Contratado puede iniciar el arrastre, Declinó y Descartado lo bloquean');
     check(board.actions.open && !board.actions.hired && !board.actions.rejected && !board.actions.declined, 'Declinó solo aparece en un proceso abierto');
     check(board.emptyCollapsed && board.pinnedOpen, 'una columna Declinó vacía se oculta y puede abrirse');
     const collapsed = await page.evaluate(() => {
