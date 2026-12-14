@@ -994,10 +994,14 @@ button.rec-agenda-row-title{min-width:0;background:none;border:0;padding:0;color
 .rec-cand-payment-badge[data-status="INVOICING"],.rec-cand-payment-track [data-status="INVOICING"]{background:#ede7ff;color:#512394;}
 .rec-cand-payment-badge[data-status="PAID"],.rec-cand-payment-track [data-status="PAID"]{background:#e3f7ec;color:#14583b;}
 .rec-cand-payment-badge[data-status="NOT_APPLICABLE"],.rec-cand-payment-track [data-status="NOT_APPLICABLE"]{background:#edf0f4;color:#49566a;}
-.rec-cand-row--with-payments .rec-cand-row-inner{display:grid;grid-template-columns:auto minmax(0,1.2fr) 1px minmax(0,1fr) 1px minmax(0,.65fr) 1px minmax(0,1fr) 1px minmax(0,1.2fr);gap:8px;}
+.rec-cand-row--with-payments .rec-cand-row-inner{display:grid;grid-template-columns:auto minmax(0,1.2fr) 1px minmax(0,1fr) 1px minmax(0,.65fr) 1px minmax(0,1fr) 1px minmax(0,1.4fr);gap:8px;}
 .rec-cand-row--with-payments .rec-cand-row-block--process{min-width:0;overflow-wrap:anywhere;}
-.rec-cand-row-block--payments{gap:4px;}
-.rec-cand-payment-label{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;color:#20202b;font-size:11px;font-weight:700;line-height:1.2;overflow-wrap:anywhere;}
+.rec-cand-payment-preview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid #b6d9d7;border-radius:8px;overflow:hidden;}
+.rec-cand-payment-preview-item{display:grid;grid-template-rows:subgrid;grid-row:span 2;min-width:0;text-align:center;}
+.rec-cand-payment-preview-item+.rec-cand-payment-preview-item{border-inline-start:1px solid #b6d9d7;}
+.rec-cand-payment-preview-label{display:grid;place-items:center;padding:4px;color:#163e3c;background:#b4efea;font-size:10px;font-weight:750;line-height:1.15;overflow-wrap:anywhere;}
+.rec-cand-payment-preview-status{display:grid;place-items:center;min-width:0;padding:4px;border-top:1px solid #b6d9d7;}
+.rec-cand-payment-preview .rec-cand-payment-badge[data-status]{justify-content:center;background:#f7df96;color:#604505;font-size:10px;text-align:center;}
 @media(max-width:960px){
   .rec-cand-row--with-payments .rec-cand-row-inner{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);}
   .rec-cand-row--with-payments :is(.rec-cand-avatar,.rec-cand-row-block--identity,.rec-cand-row-block--contact,.rec-cand-row-block--source){grid-column:1/-1;}
@@ -21090,7 +21094,8 @@ function recCandPaymentBadge(track,status){
 function recCandPaymentPreview(payments){
   return REC_CAND_PAYMENT_TRACKS.map(function(track){
     const badge=recCandPaymentBadge(track,payments[track.status]);
-    return badge?'<span class="rec-cand-payment-label"><span>'+track.label+'</span>'+badge+'</span>':'';
+    return badge?'<span class="rec-cand-payment-preview-item"><span class="rec-cand-payment-preview-label">'+track.label+'</span>'+
+      '<span class="rec-cand-payment-preview-status">'+badge+'</span></span>':'';
   }).join('');
 }
 function recCandRenderPayments(candidate,message){
@@ -21985,7 +21990,7 @@ function recCandBuildPortfolioRowHtml(c, st){
   const srcHtml=src&&src!=='—'
     ? '<span class="rec-cand-portfolio-source"><span class="rec-cand-portfolio-icon">'+recCandPortfolioIconSvg('link')+'</span><span class="rec-cand-row-line-text">'+tcEsc(src)+'</span></span>'
     : '<span class="rec-cand-portfolio-source"><span class="rec-cand-row-line-text">—</span></span>';
-  return '<button type="button" class="rec-cand-row'+arch+sel+(paymentPreview?' rec-cand-row--with-payments':'')+'" role="listitem" onclick="recCandOpenDetail(\''+c.id+'\')">'+
+  return '<button type="button" class="rec-cand-row'+arch+sel+(paymentPreview?' rec-cand-row--with-payments':'')+'" role="listitem" data-candidate-id="'+tcEsc(c.id)+'" onclick="recCandOpenDetail(\''+c.id+'\')">'+
     '<span class="rec-cand-row-inner">'+
     '<span class="rec-cand-avatar">'+tcEsc(recCandInitials(c.fullName))+'</span>'+
     '<span class="rec-cand-row-block rec-cand-row-block--identity">'+
@@ -22000,7 +22005,7 @@ function recCandBuildPortfolioRowHtml(c, st){
     '<span class="rec-cand-row-block rec-cand-row-block--source">'+srcHtml+'</span>'+
     '<span class="rec-cand-row-sep" aria-hidden="true"></span>'+
     recCandRowProcessHtml(c)+
-    (paymentPreview?'<span class="rec-cand-row-sep" aria-hidden="true"></span><span class="rec-cand-row-block rec-cand-row-block--payments">'+paymentPreview+'</span>':'')+
+    (paymentPreview?'<span class="rec-cand-row-sep" aria-hidden="true"></span><span class="rec-cand-row-block rec-cand-row-block--payments"><span class="rec-cand-payment-preview">'+paymentPreview+'</span></span>':'')+
     '</span></button>';
 }
 function recCandBindFilters(){
@@ -22050,28 +22055,54 @@ function recCandBindFilters(){
   });
   recCandUpdateFiltersUi();
 }
-async function recCandLoadList(append){
+async function recCandLoadList(append,preservePosition=false){
   const st=recEnsureState();
   recCandBindFilters();
-  if(append&&!st.candidatesNextCursor) return;
+  if(append&&(!st.candidatesNextCursor||st.candidatesLoading)) return;
   await Promise.all([
     recCandEnsureTagCatalog(),
     recCandEnsureStageCatalog(),
     recCandEnsureDirectoryCatalogs(),
   ]);
   if(!append) recCandPruneFiltersToCatalogs();
-  if(append&&!st.candidatesNextCursor) return;
+  if(append&&(!st.candidatesNextCursor||st.candidatesLoading)) return;
+  if(preservePosition&&st.candidatesLoading){
+    st.candListRefreshPending=true;
+    return;
+  }
   const seq=(st.candListSeq||0)+1;
   st.candListSeq=seq;
   st.candidatesLoading=true;
   st.candidatesError=null;
-  if(!append){ st.candidates=[]; st.candidatesNextCursor=null; st.candListTotal=null; recCandRenderList(true); }
+  if(!append&&!preservePosition){ st.candidates=[]; st.candidatesNextCursor=null; st.candListTotal=null; recCandRenderList(true); }
   const cursor=append?st.candidatesNextCursor:null;
+  let position=null;
   try{
     const qs=recCandBuildListQuery(st, cursor);
     const j=await apiJson('/api/org/recruitment/candidates?'+qs);
     if(seq!==st.candListSeq) return;
-    const rows=j.candidates||[];
+    let rows=j.candidates||[];
+    let nextCursor=j.nextCursor||null;
+    if(preservePosition){
+      const loaded=st.candidates.length;
+      const seen=new Set(rows.map(function(row){ return row.id; }));
+      while(nextCursor&&rows.length<loaded){
+        const query=new URLSearchParams(qs);
+        query.set('cursor',nextCursor);
+        const page=await apiJson('/api/org/recruitment/candidates?'+query);
+        if(seq!==st.candListSeq) return;
+        const additions=(page.candidates||[]).filter(function(row){
+          if(seen.has(row.id)) return false;
+          seen.add(row.id);
+          return true;
+        });
+        rows=rows.concat(additions);
+        if(nextCursor===page.nextCursor) break;
+        nextCursor=page.nextCursor||null;
+      }
+      if(qs!==recCandBuildListQuery(st,null)) return;
+      position=recCandCaptureListPosition();
+    }
     if(append){
       const seen={};
       st.candidates.forEach(function(row){ if(row&&row.id) seen[row.id]=1; });
@@ -22081,19 +22112,58 @@ async function recCandLoadList(append){
         st.candidates.push(row);
       });
     }else st.candidates=rows;
-    st.candidatesNextCursor=j.nextCursor||null;
+    st.candidatesNextCursor=nextCursor;
     st.candListTotal=Number.isFinite(Number(j.total))?Number(j.total):st.candidates.length;
   }catch(e){
     if(seq!==st.candListSeq) return;
+    if(preservePosition){
+      if(typeof toast==='function') toast('No se pudo actualizar la lista de candidatos.','error');
+      return;
+    }
     st.candidatesError=(e&&e.message)||'No se pudo cargar la cartera.';
     if(!append) st.candidates=[];
     st.candListTotal=null;
   }finally{
     if(seq===st.candListSeq){
       st.candidatesLoading=false;
-      recCandRenderList();
+      if(!preservePosition||position){
+        recCandRenderList();
+        if(position) recCandRestoreListPosition(position);
+      }
+      if(st.candListRefreshPending){
+        st.candListRefreshPending=false;
+        if(st.moduleTab==='candidates') void recCandLoadList(false,true);
+      }
     }
   }
+}
+function recCandCaptureListPosition(){
+  const pane=document.getElementById('rec-pane-candidates');
+  const top=pane.getBoundingClientRect().top;
+  const rows=Array.from(pane.querySelectorAll('#rec-cand-list [data-candidate-id]'));
+  const first=rows.findIndex(function(row){ return row.getBoundingClientRect().bottom>top; });
+  return {
+    top:pane.scrollTop,
+    bottom:pane.scrollHeight-pane.clientHeight-pane.scrollTop<=2,
+    anchors:first<0?[]:rows.slice(first,first+2).map(function(row){
+      return {id:row.dataset.candidateId,offset:row.getBoundingClientRect().top-top};
+    })
+  };
+}
+function recCandRestoreListPosition(position){
+  const pane=document.getElementById('rec-pane-candidates');
+  if(position.bottom){
+    pane.scrollTop=pane.scrollHeight;
+    return;
+  }
+  for(const anchor of position.anchors){
+    const row=pane.querySelector('[data-candidate-id="'+CSS.escape(anchor.id)+'"]');
+    if(row){
+      pane.scrollTop+=row.getBoundingClientRect().top-pane.getBoundingClientRect().top-anchor.offset;
+      return;
+    }
+  }
+  pane.scrollTop=position.top;
 }
 function recCandRenderList(loadingOnly){
   const st=recEnsureState();
@@ -22251,7 +22321,7 @@ async function recCandNavRefreshPipelineIfDirty(){
   const plan=recCandNavPlanPipelineReconcileOnClose(st);
   if(!plan.reconcile) return;
   try{
-    if(st.moduleTab==='candidates') await recCandLoadList(false);
+    if(st.moduleTab==='candidates') await recCandLoadList(false,true);
     else if(st.selectedId) await recKanbanSilentReconcile(st.selectedId);
   }catch(_e){}
 }

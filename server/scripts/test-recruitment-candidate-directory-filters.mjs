@@ -535,6 +535,87 @@ if (!executablePath) {
   check(!pages.firstUrl.includes('cursor=') && pages.firstUrl.includes('profiles=Ventas'), 'cambiar el filtro reinicia la paginación');
   check(pages.kicker === 'Talento registrado · 3', 'Talento registrado muestra el total filtrado del servidor');
   check(pages.ids.join('|') === 'a|b|c' && pages.callCount === 2 && pages.calls === 2 && pages.after.join('|') === 'a|b|c', 'la página siguiente no duplica candidatos y no consulta sin cursor');
+
+  for (const width of [1280, 390, 320]) {
+    await page.setViewport({ width, height: 800 });
+    const refresh = await page.evaluate(async () => {
+      const st = recEnsureState();
+      const pane = document.getElementById('rec-pane-candidates');
+      pane.style.height = '320px';
+      pane.style.flex = 'none';
+      st.moduleTab = 'candidates';
+      st.candFilters = recCandEmptyFilters();
+      st.candFilters.stageIds = ['teamStatus:PENDING'];
+      const candidates = Array.from({ length: 18 }, (_, i) => ({
+        id: 'payment-' + i,
+        fullName: 'Persona de prueba ' + i,
+        payments: { invoiceStatus: 'PAID', teamStatus: 'PENDING' },
+      }));
+      st.candidates = candidates.slice(0, 12);
+      st.candidatesNextCursor = '12';
+      st.candListTotal = candidates.length;
+      recCandRenderList();
+      const list = pane.querySelector('#rec-cand-list');
+      const payment = list.querySelector('.rec-cand-payment-preview');
+      const [invoice, team] = payment.children;
+      const header = getComputedStyle(invoice.firstElementChild).backgroundColor;
+      const badge = getComputedStyle(invoice.querySelector('.rec-cand-payment-badge')).backgroundColor;
+      const horizontal = invoice.getBoundingClientRect().left < team.getBoundingClientRect().left
+        && invoice.getBoundingClientRect().top === team.getBoundingClientRect().top
+        && payment.scrollWidth <= payment.clientWidth + 1;
+      pane.scrollTop += list.children[8].getBoundingClientRect().top - pane.getBoundingClientRect().top + 10;
+      const top = pane.scrollTop;
+      const anchor = list.children[9];
+      const anchorOffset = anchor.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+      const remaining = candidates.filter((candidate) => candidate.id !== 'payment-8').map((candidate) => (
+        candidate.id === 'payment-9' ? { ...candidate, payments: { ...candidate.payments, invoiceStatus: 'INVOICING' } } : candidate
+      ));
+      const calls = [];
+      let firstRequest;
+      let release;
+      window.apiJson = async (url) => {
+        const query = new URL(url, location.origin).searchParams;
+        calls.push(query);
+        if (calls.length === 1) {
+          await new Promise((resolve) => { release = resolve; firstRequest(); });
+        }
+        const cursor = Number(query.get('cursor') || 0);
+        return {
+          candidates: remaining.slice(cursor, cursor + 6),
+          total: remaining.length,
+          nextCursor: cursor + 6 < remaining.length ? String(cursor + 6) : null,
+        };
+      };
+      const firstNetwork = new Promise((resolve) => { firstRequest = resolve; });
+      recCandNavSaveScroll();
+      recCandNavMarkPipelineDirtyPreserveSnapshot(st);
+      recCandOnDetailModalClosed();
+      await firstNetwork;
+      const stable = list.children.length === 12 && Math.abs(pane.scrollTop - top) <= 1;
+      release();
+      await new Promise((resolve) => {
+        const waitForList = () => st.candidatesLoading ? requestAnimationFrame(waitForList) : resolve();
+        waitForList();
+      });
+      const after = list.querySelector('[data-candidate-id="payment-9"]');
+      const anchored = Math.abs(after.getBoundingClientRect().top - pane.getBoundingClientRect().top - anchorOffset) <= 1;
+      const rebuilt = list.children.length === 12 && !list.querySelector('[data-candidate-id="payment-8"]')
+        && !!after.querySelector('.rec-cand-payment-badge[data-status="INVOICING"]')
+        && st.candidatesNextCursor === '12' && st.candListTotal === remaining.length
+        && calls.length === 2 && calls.every((query) => query.get('teamPaymentStatuses') === 'PENDING');
+      pane.scrollTop = pane.scrollHeight;
+      await recCandLoadList(false, true);
+      const stayedAtBottom = pane.scrollHeight - pane.clientHeight - pane.scrollTop <= 1;
+      window.apiJson = async () => { throw new Error('Fuera de línea'); };
+      const beforeError = pane.scrollTop;
+      await recCandLoadList(false, true);
+      const survivedError = list.children.length === 12 && Math.abs(pane.scrollTop - beforeError) <= 1;
+      return { stable, anchored, rebuilt, stayedAtBottom, survivedError, horizontal, header, badge, scrolled: top > 0 };
+    });
+    check(refresh.stable && refresh.anchored && refresh.rebuilt && refresh.scrolled, width + ' px: refrescar conserva el filtro, las páginas y el candidato visible aunque salga un registro');
+    check(refresh.stayedAtBottom && refresh.survivedError, width + ' px: refrescar al final y un error de red conservan el scroll');
+    check(refresh.horizontal && refresh.header === 'rgb(180, 239, 234)' && refresh.badge === 'rgb(247, 223, 150)', width + ' px: las etiquetas de pagos están en columnas turquesa y mostaza');
+  }
   check(pageErrors.length === 0, 'la página no lanza errores: ' + pageErrors.join(' | '));
   await browser.close();
   server.close();
