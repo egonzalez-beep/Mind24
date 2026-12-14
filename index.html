@@ -953,6 +953,45 @@ button.rec-agenda-row-title{min-width:0;background:none;border:0;padding:0;color
 .rec-cand-row-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;}
 .rec-cand-tag-more{font-size:10px;font-weight:700;color:var(--slate-500);padding:2px 6px;}
 .rec-cand-observations-card{background:linear-gradient(180deg,rgba(255,253,245,.95),rgba(255,251,235,.55));border:1px solid rgba(234,179,8,.18);border-radius:14px;padding:14px 16px;box-shadow:0 1px 2px rgba(15,23,42,.03);}
+.rec-cand-payments{min-width:0;padding:12px;border:1px solid var(--purple-border);border-radius:14px;background:linear-gradient(145deg,#fff,#f9f5ff);}
+.rec-cand-payments-title{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer;}
+.rec-cand-payments-title .admin-nav-icon{width:18px;height:18px;color:var(--purple);}
+.rec-cand-payments-title strong{min-width:0;overflow-wrap:anywhere;font-size:13px;color:var(--purple-deep);}
+.rec-cand-payments-title .tc-ranking-setting-toggle{margin-inline-start:auto;padding:8px 2px;flex:none;}
+.rec-cand-payments-title input:checked+.tc-ranking-setting-track{background:#6d28d9;}
+.rec-cand-payments-title input:checked+.tc-ranking-setting-track::before{transform:translateX(14px);}
+.rec-cand-payments-title input:focus-visible+.tc-ranking-setting-track{outline:2px solid var(--purple-deep);outline-offset:3px;}
+.rec-cand-payment-tracks{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .2s,opacity .2s;}
+.rec-cand-payment-tracks[data-open]{grid-template-rows:1fr;opacity:1;}
+.rec-cand-payment-tracks>div{min-height:0;min-width:0;overflow:hidden;}
+.rec-cand-payment-track{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px;padding:9px;margin:7px 0;border:1px solid #ede5f6;border-radius:10px;background:#fff;}
+.rec-cand-payment-track label{display:block;margin:0 0 4px;color:var(--slate-700);font-size:11px;font-weight:750;}
+.rec-cand-payment-track .form-input{min-width:0;min-height:36px;font-size:12px;padding:5px 8px;}
+.rec-cand-payment-track .form-input span{min-width:0;overflow-wrap:anywhere;}
+.rec-cand-payment-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px;margin-top:6px;}
+.rec-cand-payment-actions[hidden]{display:none;}
+.rec-cand-payment-actions .form-submit{margin:0;padding:7px 12px;font-size:12px;}
+.rec-cand-payment-feedback{margin:6px 0 0;font-size:12px;color:var(--slate-700);}
+.rec-cand-payment-feedback[role="alert"]{color:#9f1239;}
+.rec-cand-payment-feedback:empty{margin:0;}
+.rec-cand-payment-history{margin-top:9px;border-top:1px solid var(--purple-border);padding-top:8px;}
+.rec-cand-payment-history summary{cursor:pointer;color:var(--purple-deep);font-size:12px;font-weight:750;}
+.rec-cand-payment-history ol{list-style:none;margin:7px 0;padding:0;}
+.rec-cand-payment-history li{padding:6px 0;border-bottom:1px solid var(--purple-border);font-size:11px;color:var(--slate-700);overflow-wrap:anywhere;}
+.rec-cand-payment-history li>p{margin:2px 0;}
+.rec-cand-payment-badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;}
+.rec-cand-payment-badge{display:inline-flex;max-width:100%;padding:3px 6px;border-radius:6px;font-size:11px;font-weight:700;line-height:1.25;overflow-wrap:anywhere;}
+.rec-cand-payment-badge[data-status="PENDING"],.rec-cand-payment-track [data-status="PENDING"]{background:#fff5db;color:#75450e;}
+.rec-cand-payment-badge[data-status="INVOICING"],.rec-cand-payment-track [data-status="INVOICING"]{background:#ede7ff;color:#512394;}
+.rec-cand-payment-badge[data-status="PAID"],.rec-cand-payment-track [data-status="PAID"]{background:#e3f7ec;color:#14583b;}
+.rec-cand-payment-badge[data-status="NOT_APPLICABLE"],.rec-cand-payment-track [data-status="NOT_APPLICABLE"]{background:#edf0f4;color:#49566a;}
+.rec-cand-payment-row{flex:0 0 100%;width:100%;margin:0;}
+@media(max-width:400px){
+  .rec-cand-payments{padding:9px;}
+  .rec-cand-payments-title .admin-nav-icon{display:none;}
+  .rec-cand-payment-track{grid-template-columns:minmax(0,1fr);}
+}
+@media(prefers-reduced-motion:reduce){.rec-cand-payment-tracks{transition:none;}}
 .rec-cand-observations-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;}
 .rec-cand-observations-head h4{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#92400E;margin:0;flex:1;}
 .rec-cand-obs-count{font-size:10px;font-weight:700;color:#B45309;background:rgba(254,243,199,.6);padding:2px 7px;border-radius:999px;}
@@ -21018,6 +21057,158 @@ function recCandToggleAsidePanel(btn){
   btn.setAttribute('aria-expanded',open?'true':'false');
   panel.classList.toggle('hidden',!open);
 }
+const REC_CAND_PAYMENT_LABELS={PENDING:'Pendiente',INVOICING:'En facturación',PAID:'Pagado',NOT_APPLICABLE:'No aplica pago'};
+const REC_CAND_PAYMENT_TRACKS=[
+  {label:'Facturación interna',status:'invoiceStatus',amount:'invoiceAmount',query:'invoiceStatuses',options:['PENDING','INVOICING','PAID','NOT_APPLICABLE']},
+  {label:'Pago al equipo',status:'teamStatus',amount:'teamAmount',query:'teamPaymentStatuses',options:['PENDING','PAID','NOT_APPLICABLE']}
+];
+function recCandPaymentBadges(payments,showAmounts){
+  return REC_CAND_PAYMENT_TRACKS.map(function(track){
+    const status=payments[track.status];
+    if(!track.options.includes(status)) return '';
+    const amount=payments[track.amount];
+    const money=showAmounts&&amount!=null?' · '+Number(amount).toLocaleString('es-MX',{style:'currency',currency:'MXN'})+' MXN':'';
+    return '<span class="rec-cand-payment-badge" data-status="'+status+'">'+track.label+' · '+REC_CAND_PAYMENT_LABELS[status]+money+'</span>';
+  }).join('');
+}
+function recCandRenderPayments(candidate,message){
+  const host=document.getElementById('rec-cand-payments-host');
+  if(!host||!candidate) return;
+  if(host.contains(recCandFormPickerSelect)) recCandFormClosePickers(false);
+  const payments=candidate.payments||{enabled:false,revision:0,invoiceStatus:'PENDING',teamStatus:'PENDING'};
+  const tracks=REC_CAND_PAYMENT_TRACKS.map(function(track){
+    const options=track.options.map(function(status){
+      return '<option value="'+status+'"'+(payments[track.status]===status?' selected':'')+'>'+REC_CAND_PAYMENT_LABELS[status]+'</option>';
+    }).join('');
+    return '<div class="rec-cand-payment-track"><div><label for="rec-payment-'+track.status+'">'+track.label+'</label>'+
+      '<select id="rec-payment-'+track.status+'" name="'+track.status+'" data-picker-no-search class="form-input">'+options+'</select></div>'+
+      '<div><label for="rec-payment-'+track.amount+'">Importe (MXN)</label><input class="form-input" id="rec-payment-'+track.amount+
+      '" name="'+track.amount+'" type="text" inputmode="decimal" maxlength="13" placeholder="Opcional" value="'+tcEsc(payments[track.amount]??'')+'"></div></div>';
+  }).join('');
+  host.innerHTML='<section class="rec-cand-payments" aria-labelledby="rec-payment-title">'+
+    '<form id="rec-cand-payment-form"><label class="rec-cand-payments-title" for="rec-payment-enabled">'+
+    '<svg class="admin-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18m-14 5h4"/></svg>'+
+    '<strong id="rec-payment-title">Seguimiento de pagos</strong><span class="tc-ranking-setting-toggle">'+
+    '<input class="visually-hidden" type="checkbox" id="rec-payment-enabled" name="enabled" role="switch" aria-controls="rec-payment-tracks"'+(payments.enabled?' checked':'')+'>'+
+    '<span class="tc-ranking-setting-track" aria-hidden="true"></span></span></label>'+
+    '<div class="rec-cand-payment-tracks" id="rec-payment-tracks"'+(payments.enabled?' data-open':' inert')+'><div>'+tracks+'</div></div>'+
+    '<div class="rec-cand-payment-actions" hidden><button type="button" class="rec-stages-ghost-btn">Cancelar</button>'+
+    '<button type="submit" class="form-submit form-submit-purple">Guardar</button></div>'+
+    '<p class="rec-cand-payment-feedback" role="status">'+tcEsc(message||'')+'</p></form>'+
+    (payments.revision?'<details class="rec-cand-payment-history"><summary>Histórico de pagos</summary><ol></ol>'+
+      '<p class="rec-cand-payment-feedback" role="status"></p><button type="button" class="rec-stages-ghost-btn" hidden>Ver anteriores</button></details>':'')+
+    '</section>';
+  const form=host.querySelector('form');
+  const toggle=form.elements.namedItem('enabled');
+  const panel=host.querySelector('#rec-payment-tracks');
+  const actions=host.querySelector('.rec-cand-payment-actions');
+  const feedback=form.querySelector('[role="status"]');
+  recCandFormBindPickers();
+  form.querySelectorAll('select').forEach(function(select){
+    recCandBindSelectPicker(select);
+    const paint=function(){ select.nextElementSibling.dataset.status=select.value; };
+    select.addEventListener('change',paint);
+    paint();
+  });
+  panel.classList.add('rec-cand-form--pickers');
+  function readDraft(){
+    const draft={enabled:toggle.checked,revision:payments.revision};
+    REC_CAND_PAYMENT_TRACKS.forEach(function(track){
+      draft[track.status]=form.elements.namedItem(track.status).value;
+      draft[track.amount]=form.elements.namedItem(track.amount).value.trim().replace(',','.')||null;
+    });
+    return draft;
+  }
+  function refresh(){
+    panel.inert=!toggle.checked;
+    panel.toggleAttribute('data-open',toggle.checked);
+    const draft=readDraft();
+    const dirty=Object.keys(draft).some(function(key){ return draft[key]!== (payments[key]??null); });
+    form.toggleAttribute('data-dirty',dirty);
+    actions.hidden=!dirty;
+    feedback.textContent='';
+  }
+  form.addEventListener('input',refresh);
+  form.addEventListener('change',refresh);
+  actions.querySelector('button').addEventListener('click',function(){
+    recCandRenderPayments(candidate);
+    document.getElementById(toggle.id).focus({preventScroll:true});
+  });
+  form.addEventListener('submit',async function(event){
+    event.preventDefault();
+    if(!form.hasAttribute('data-dirty')||form.hasAttribute('aria-busy')) return;
+    const draft=readDraft();
+    const invalid=REC_CAND_PAYMENT_TRACKS.find(function(track){
+      return draft[track.amount]!==null&&!/^\d{1,10}(?:\.\d{1,2})?$/.test(draft[track.amount]);
+    });
+    if(invalid){
+      feedback.setAttribute('role','alert');
+      feedback.textContent='Ingresa un importe válido con hasta dos decimales.';
+      if(toggle.checked) form.elements.namedItem(invalid.amount).focus();
+      return;
+    }
+    form.setAttribute('aria-busy','true');
+    form.querySelectorAll('input,button').forEach(function(control){ control.disabled=true; });
+    try{
+      const result=await apiJson(recCandPaymentUrl(candidate),{method:'PATCH',body:JSON.stringify(draft)});
+      candidate.payments=result.payments;
+      if(recEnsureState().moduleTab==='candidates') recCandNavMarkPipelineDirtyPreserveSnapshot(recEnsureState());
+      if(form.isConnected&&host.contains(form)){
+        recCandRenderPayments(candidate,'Cambios guardados.');
+        document.getElementById(toggle.id).focus({preventScroll:true});
+      }
+    }catch(error){
+      if(!host.contains(form)) return;
+      form.removeAttribute('aria-busy');
+      form.querySelectorAll('input,button').forEach(function(control){ control.disabled=false; });
+      feedback.setAttribute('role','alert');
+      feedback.textContent=error.message||'No se pudo guardar el seguimiento de pagos.';
+      actions.querySelector('[type="submit"]').focus({preventScroll:true});
+    }
+  });
+  const history=host.querySelector('details');
+  if(!history) return;
+  const more=history.querySelector('button');
+  const note=history.querySelector('[role="status"]');
+  const list=history.querySelector('ol');
+  let before=null;
+  let loaded=false;
+  async function loadHistory(){
+    if(history.hasAttribute('aria-busy')) return;
+    history.setAttribute('aria-busy','true');
+    more.disabled=true;
+    note.textContent='Cargando…';
+    try{
+      const url=recCandPaymentUrl(candidate)+'/history'+(before?'?before='+before:'');
+      const page=await apiJson(url);
+      const formatDate=new Intl.DateTimeFormat('es-MX',{
+        dateStyle:'medium',timeStyle:'short',timeZone:recEnsureState().recruitmentOrgTimeZone||'America/Mexico_City'
+      });
+      list.insertAdjacentHTML('beforeend',page.events.map(function(event){
+        return '<li><p>'+tcEsc(formatDate.format(new Date(event.createdAt)))+' · '+tcEsc(event.changedBy)+'</p>'+
+          (event.snapshot.enabled?'':'<p>Seguimiento desactivado</p>')+
+          '<div class="rec-cand-payment-badges">'+recCandPaymentBadges(event.snapshot,true)+'</div></li>';
+      }).join(''));
+      before=page.nextBefore;
+      loaded=true;
+      more.hidden=!before;
+      more.textContent='Ver anteriores';
+      note.textContent=list.childElementCount?'':'Sin cambios registrados.';
+    }catch(error){
+      note.textContent=error.message||'No se pudo cargar el histórico.';
+      more.textContent='Reintentar';
+      more.hidden=false;
+    }finally{
+      history.removeAttribute('aria-busy');
+      more.disabled=false;
+    }
+  }
+  history.addEventListener('toggle',function(){ if(history.open&&!loaded) loadHistory(); });
+  more.addEventListener('click',loadHistory);
+}
+function recCandPaymentUrl(candidate){
+  return '/api/org/recruitment/candidates/'+encodeURIComponent(candidate.id)+'/payments';
+}
 function recCandRenderAside(others,closedApps,sumLine){
   const aside=document.getElementById('rec-cand-body-aside');
   if(!aside) return;
@@ -21033,12 +21224,13 @@ function recCandRenderAside(others,closedApps,sumLine){
     html+='<div class="rec-cand-panel-card rec-cand-aside-card"><h4>Historial de procesos · '+closedApps.length+'</h4>'+
       recCandHistoryAsideHtml(closedApps)+'</div>';
   }
-  html+='<div id="rec-cand-observations-host"></div>';
+  html+='<div id="rec-cand-observations-host"></div><div id="rec-cand-payments-host"></div>';
   if(sumLine){
     html+='<p id="rec-cand-summary-meta" class="rec-cand-summary-meta rec-cand-summary-meta--aside">'+tcEsc(sumLine)+'</p>';
   }
   aside.innerHTML=html;
   recCandRenderObservationsCard(recEnsureState().detailNotes||[],false);
+  recCandRenderPayments(recEnsureState().detailCandidate);
 }
 async function recCandRenderPipelineSection(c){
   const host=document.getElementById('rec-cand-pipeline-host');
@@ -21265,7 +21457,11 @@ function recCandBuildListQuery(st, cursor){
   recCandAppendQueryList(qs,'profiles',f.profiles);
   recCandAppendQueryList(qs,'sources',f.sources);
   recCandAppendQueryList(qs,'tagIds',f.tagIds);
-  recCandAppendQueryList(qs,'stageIds',f.stageIds);
+  f.stageIds.forEach(function(value){
+    const payment=REC_CAND_PAYMENT_TRACKS.find(function(track){ return value.startsWith(track.status+':'); });
+    if(payment) qs.append(payment.query,value.slice(payment.status.length+1));
+    else qs.append('stageIds',value);
+  });
   recCandAppendQueryList(qs,'recruiterIds',f.recruiterIds);
   recCandAppendQueryList(qs,'vacancyIds',f.vacancyIds);
   if(f.archivedOnly) qs.set('archivedOnly','true');
@@ -21294,7 +21490,16 @@ function recCandFilterOptions(key){
   if(key==='profiles') return REC_CAND_PROFILE_OPTS.map(function(name){ return { value:name, label:name }; });
   if(key==='sources') return REC_CAND_SOURCE_OPTS.map(function(name){ return { value:name, label:name }; });
   if(key==='tagIds') return (st.candTagCatalog||[]).map(function(tag){ return { value:tag.id, label:tag.name||'Etiqueta' }; });
-  if(key==='stageIds') return (st.candStageCatalog||[]).map(function(stage){ return { value:stage.id, label:stage.name||stage.key||'Etapa' }; });
+  if(key==='stageIds'){
+    const stages=(st.candStageCatalog||[]).map(function(stage){
+      return { value:stage.id, label:stage.name||stage.key||'Etapa', group:'Etapas del proceso' };
+    });
+    return stages.concat(REC_CAND_PAYMENT_TRACKS.flatMap(function(track){
+      return track.options.map(function(status){
+        return { value:track.status+':'+status, label:REC_CAND_PAYMENT_LABELS[status], group:track.label, hint:track.label };
+      });
+    }));
+  }
   if(key==='recruiterIds'){
     const rows=(st.candRecruiterCatalog||[]).map(function(row){
       return { value:row.id, label:row.fullName||'Reclutador', hint:row.isActive===false?'Inactivo':'' };
@@ -21311,7 +21516,7 @@ function recCandFilterSummary(selected, options, allLabel){
   if(!selected.length) return allLabel;
   if(selected.length===1){
     const hit=options.find(function(option){ return option.value===selected[0]; });
-    return hit?hit.label:'1 seleccionado';
+    return hit?(hit.value.includes(':')&&hit.group?hit.group+' · ':'')+hit.label:'1 seleccionado';
   }
   return selected.length+' seleccionados';
 }
@@ -21408,11 +21613,16 @@ function recCandMsRender(){
   html+='<p id="rec-cand-ms-title" class="rec-cand-ms-kicker" style="margin:2px 8px 6px;">'+tcEsc(def.label)+'</p>';
   if(showSearch) html+='<input type="search" class="form-input rec-cand-ms-search" id="rec-cand-ms-search" placeholder="Buscar" aria-label="Buscar en '+tcEsc(def.label)+'" value="'+tcEsc(query)+'">';
   html+='<div class="rec-cand-ms-list" id="rec-cand-ms-list">';
-  html+='<label class="rec-cand-ms-all"><input type="checkbox" id="rec-cand-ms-all"'+(allChecked?' checked':'')+'><span>Seleccionar todo</span></label>';
+  if(def.key!=='stageIds') html+='<label class="rec-cand-ms-all"><input type="checkbox" id="rec-cand-ms-all"'+(allChecked?' checked':'')+'><span>Seleccionar todo</span></label>';
   if(!visible.length) html+='<p class="rec-cand-ms-empty">Sin opciones</p>';
+  let group=null;
   visible.forEach(function(option){
+    if(option.group&&option.group!==group){
+      group=option.group;
+      html+='<p class="rec-cand-ms-kicker" style="margin:8px 8px 4px;">'+tcEsc(group)+'</p>';
+    }
     const checked=draft.indexOf(option.value)>=0;
-    html+='<label class="rec-cand-ms-option"><input type="checkbox" data-rec-ms-value="'+tcEsc(option.value)+'"'+(checked?' checked':'')+'><span class="rec-cand-ms-option-copy"><span class="rec-cand-ms-option-label">'+tcEsc(option.label)+'</span>'+(option.hint?'<span class="rec-cand-ms-option-hint">'+tcEsc(option.hint)+'</span>':'')+'</span></label>';
+    html+='<label class="rec-cand-ms-option"><input type="checkbox" data-rec-ms-value="'+tcEsc(option.value)+'"'+(checked?' checked':'')+'><span class="rec-cand-ms-option-copy"><span class="rec-cand-ms-option-label">'+tcEsc(option.label)+'</span>'+(option.hint&&!option.group?'<span class="rec-cand-ms-option-hint">'+tcEsc(option.hint)+'</span>':'')+'</span></label>';
   });
   html+='</div><div class="rec-cand-ms-actions">';
   html+='<button type="button" id="rec-cand-ms-clear">Limpiar</button>';
@@ -21769,6 +21979,7 @@ function recCandBuildPortfolioRowHtml(c, st){
     '<span class="rec-cand-row-block rec-cand-row-block--source">'+srcHtml+'</span>'+
     '<span class="rec-cand-row-sep" aria-hidden="true"></span>'+
     recCandRowProcessHtml(c)+
+    (c.payments?'<span class="rec-cand-payment-badges rec-cand-payment-row">'+recCandPaymentBadges(c.payments,false)+'</span>':'')+
     '</span></button>';
 }
 function recCandBindFilters(){
@@ -22028,13 +22239,18 @@ function recCandDetailObsDirty(){
   const ta=document.getElementById('rec-cand-obs-composer-ta');
   return recCandNavIsObsComposerDirty(st.detailObsComposerOpen,ta&&ta.value);
 }
+function recCandDetailHasUnsavedEdits(){
+  return recCandDetailObsDirty()||!!document.querySelector('#rec-cand-payment-form[data-dirty]');
+}
 function recCandConfirmDiscardDetailEdits(cb){
   if(window.confirm('Tienes cambios sin guardar. ¿Deseas descartarlos?')) cb();
 }
 function recCandTryCloseDetailModal(){
-  if(recCandDetailObsDirty()){
+  if(document.querySelector('#rec-cand-payment-form[aria-busy]')) return false;
+  if(recCandDetailHasUnsavedEdits()){
     recCandConfirmDiscardDetailEdits(function(){
       recEnsureState().detailObsComposerOpen=false;
+      document.getElementById('rec-cand-payment-form')?.removeAttribute('data-dirty');
       closeModal('modal-rec-candidate-detail');
     });
     return false;
@@ -22194,10 +22410,11 @@ async function recCandLoadDetailCandidate(id,opts){
   }
 }
 function recCandNavigateDetail(delta){
-  if(!delta) return;
-  if(recCandDetailObsDirty()){
+  if(!delta||document.querySelector('#rec-cand-payment-form[aria-busy]')) return;
+  if(recCandDetailHasUnsavedEdits()){
     recCandConfirmDiscardDetailEdits(function(){
       recEnsureState().detailObsComposerOpen=false;
+      document.getElementById('rec-cand-payment-form')?.removeAttribute('data-dirty');
       recCandNavigateDetail(delta);
     });
     return;

@@ -12,6 +12,10 @@ import {
   updateRecruitmentCandidate,
 } from '../services/recruitmentCandidate.service.js';
 import {
+  listCandidatePaymentHistory,
+  updateCandidatePayments,
+} from '../services/recruitmentCandidatePayment.service.js';
+import {
   RECRUITMENT_CANDIDATE_RESUME_MAX_BYTES,
   assertRecruitmentCandidateResumeInOrg,
   deleteRecruitmentCandidateResume,
@@ -738,6 +742,8 @@ router.get('/candidates', async (req, res, next) => {
       tagIds: req.query.tagIds,
       stageId,
       stageIds: req.query.stageIds,
+      invoiceStatuses: req.query.invoiceStatuses,
+      teamPaymentStatuses: req.query.teamPaymentStatuses,
       recruiterIds: req.query.recruiterIds,
       vacancyIds: req.query.vacancyIds,
       limit: req.query.limit,
@@ -858,6 +864,33 @@ router.get('/candidate-tags', async (req, res, next) => {
     res.json({ tags });
   } catch (e) {
     next(e);
+  }
+});
+
+router.get('/candidates/:candidateId/payments/history', async (req, res, next) => {
+  try {
+    const user = await assertEmpresaAdmin(req.session.userId);
+    const before = z.coerce.number().int().positive().max(2147483647).optional().parse(req.query.before);
+    await assertRecruitmentCandidateInOrg(req.params.candidateId, user.organizationId);
+    const history = await listCandidatePaymentHistory(user.organizationId, req.params.candidateId, before);
+    res.json(history);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.patch('/candidates/:candidateId/payments', async (req, res, next) => {
+  try {
+    const user = await assertEmpresaAdmin(req.session.userId);
+    const payments = await updateCandidatePayments(
+      user.organizationId, req.params.candidateId, user.fullName, req.body,
+    );
+    res.json({ payments });
+  } catch (error) {
+    if (error.code === 'CANDIDATE_PAYMENT_CONFLICT') {
+      return res.status(409).json({ error: error.code, message: error.message });
+    }
+    next(error);
   }
 });
 

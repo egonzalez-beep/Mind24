@@ -73,6 +73,22 @@ const archived = buildCandidateListWhere('org-1', { archivedOnly: true, profile:
 check(archived.AND.some((item) => item.archivedAt && item.archivedAt.not === null) && !archived.AND.some((item) => item.archivedAt && item.archivedAt.equals === null), 'Archivados muestra exclusivamente archivados');
 check(buildCandidateListWhere('org-1', { stageId: 'legacy-stage' }).AND.some((item) => item.applications && item.applications.some.stageId.in[0] === 'legacy-stage'), 'el parámetro stageId anterior sigue vigente');
 
+const payments = buildCandidateListWhere('org-1', {
+  stageId: 'stage-hired',
+  invoiceStatuses: ['INVOICING', 'PAID'],
+  teamPaymentStatuses: ['PENDING'],
+}).AND;
+const paymentMatch = payments.find((item) => item.payments)?.payments.is;
+check(paymentMatch?.enabled === true
+  && paymentMatch.invoiceStatus.in.join('|') === 'INVOICING|PAID'
+  && paymentMatch.teamStatus.in[0] === 'PENDING'
+  && payments.some((item) => item.applications?.some.stageId.in[0] === 'stage-hired'),
+'los estados de pagos activos se combinan con la etapa real y conservan la selección múltiple');
+let invalidPayment = false;
+try { normalizeCandidateDirectoryFilters({ teamPaymentStatuses: 'INVOICING' }); }
+catch (err) { invalidPayment = err.code === 'VALIDATION_ERROR'; }
+check(invalidPayment, 'el pago al equipo no acepta estados exclusivos de facturación');
+
 let rejected = false;
 try { normalizeCandidateDirectoryFilters({ profiles: ['No existe'] }); } catch (err) { rejected = err.code === 'VALIDATION_ERROR'; }
 check(rejected, 'un perfil ajeno al catálogo se rechaza con 400');

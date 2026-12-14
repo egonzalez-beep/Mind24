@@ -1,5 +1,10 @@
 import { prisma } from '../db/client.js';
 import {
+  candidateInvoiceStatuses,
+  candidateTeamPaymentStatuses,
+  serializeCandidatePayments,
+} from './recruitmentCandidatePayment.service.js';
+import {
   assertCandidateCanBeArchived,
   classifyRecruitmentApplication,
   lockRecruitmentCandidateForProcessChange,
@@ -412,6 +417,12 @@ export function normalizeCandidateDirectoryFilters(options = {}) {
   const stageIds = directoryValueList([].concat(options.stageIds || [], options.stageId || []));
   const recruiterIds = directoryValueList(options.recruiterIds);
   const vacancyIds = directoryValueList(options.vacancyIds);
+  const invoiceStatuses = directoryValueList(options.invoiceStatuses);
+  const teamPaymentStatuses = directoryValueList(options.teamPaymentStatuses);
+  if (invoiceStatuses.some((status) => !candidateInvoiceStatuses.includes(status))
+    || teamPaymentStatuses.some((status) => !candidateTeamPaymentStatuses.includes(status))) {
+    throw directoryFilterError('Estado de pago no válido.');
+  }
   const groups = [profiles, sources, tagIds, stageIds, recruiterIds, vacancyIds];
   if (groups.some((group) => group.length > CANDIDATE_DIRECTORY_FILTER_LIMIT)) {
     throw directoryFilterError('Selecciona menos filtros a la vez.');
@@ -432,6 +443,8 @@ export function normalizeCandidateDirectoryFilters(options = {}) {
     stageIds,
     recruiterIds,
     vacancyIds,
+    ...(invoiceStatuses.length ? { invoiceStatuses } : {}),
+    ...(teamPaymentStatuses.length ? { teamPaymentStatuses } : {}),
   };
 }
 
@@ -708,6 +721,18 @@ export function buildCandidateListWhere(organizationId, options) {
     and.push({
       applications: {
         some: { organizationId, stageId: { in: filters.stageIds } },
+      },
+    });
+  }
+
+  if (filters.invoiceStatuses?.length || filters.teamPaymentStatuses?.length) {
+    and.push({
+      payments: {
+        is: {
+          enabled: true,
+          ...(filters.invoiceStatuses?.length ? { invoiceStatus: { in: filters.invoiceStatuses } } : {}),
+          ...(filters.teamPaymentStatuses?.length ? { teamStatus: { in: filters.teamPaymentStatuses } } : {}),
+        },
       },
     });
   }
@@ -1000,7 +1025,10 @@ export async function listRecruitmentCandidates(organizationId, options = {}) {
       where: pagedWhere,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
-      include: registeredByInclude,
+      include: {
+        ...registeredByInclude,
+        payments: { select: { enabled: true, invoiceStatus: true, teamStatus: true } },
+      },
     }),
     prisma.recruitmentCandidate.count({ where }),
   ]);
@@ -1029,7 +1057,7 @@ export async function listRecruitmentCandidates(organizationId, options = {}) {
   return {
     candidates: page.map((r) => {
       const tp = tagPreviewMap.get(r.id) || { tags: [], extraCount: 0 };
-      return serializeRecruitmentCandidate(r, {
+      const candidate = serializeRecruitmentCandidate(r, {
         applicationSummary: summaryMap.get(r.id),
         primaryActiveProcess: resolveCandidateListProcessPreview(
           previewMap.get(r.id),
@@ -1038,6 +1066,13 @@ export async function listRecruitmentCandidates(organizationId, options = {}) {
         tags: tp.tags,
         tagExtraCount: tp.extraCount,
       });
+      if (r.payments?.enabled) {
+        candidate.payments = {
+          invoiceStatus: r.payments.invoiceStatus,
+          teamStatus: r.payments.teamStatus,
+        };
+      }
+      return candidate;
     }),
     nextCursor,
     total,
@@ -1082,7 +1117,7 @@ export async function getRecruitmentCandidate(organizationId, candidateId) {
   const [candidateRow, applications, resumeRow] = await Promise.all([
     prisma.recruitmentCandidate.findFirst({
       where: { id: candidateId, organizationId },
-      include: registeredByInclude,
+      include: { ...registeredByInclude, payments: true },
     }),
     prisma.recruitmentApplication.findMany({
       where: { organizationId, candidateId },
@@ -1119,6 +1154,7 @@ export async function getRecruitmentCandidate(organizationId, candidateId) {
       applicationSummary: summaryMap.get(candidateId),
       assignedTags,
     }),
+    payments: serializeCandidatePayments(candidateRow.payments),
     resume: serializeResumeMetadata(resumeRow),
     applications: applications.map((row) => {
       const interviewEvents = interviewEventsByAppId.get(row.id) || [];

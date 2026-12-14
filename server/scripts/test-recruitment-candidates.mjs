@@ -497,7 +497,9 @@ check(/recCandDetailFetchSeq/.test(navLoadFn) && /AbortController/.test(navLoadF
 check(/httpStatus===404/.test(navLoadFn) && /recCandNavRemoveMissingId/.test(navLoadFn), '404 retira id del snapshot');
 check(/AbortError/.test(navLoadFn), 'ignora AbortError');
 const navUiFn = indexHtml.match(/function recCandNavigateDetail[\s\S]*?^function /m)?.[0] || '';
-check(/recCandDetailObsDirty/.test(navUiFn), 'bloqueo navegación con observación sin guardar');
+const detailDirtyFn = indexHtml.match(/function recCandDetailHasUnsavedEdits[\s\S]*?^function /m)?.[0] || '';
+check(/recCandDetailHasUnsavedEdits/.test(navUiFn) && /recCandDetailObsDirty/.test(detailDirtyFn)
+  && /rec-cand-payment-form\[data-dirty\]/.test(detailDirtyFn), 'bloqueo navegación con observación o pagos sin guardar');
 const navUiUpdate = indexHtml.match(/function recCandNavUpdateUi[\s\S]*?^function /m)?.[0] || '';
 const navPosFn = indexHtml.match(/function recCandNavComputePosition[\s\S]*?^function /m)?.[0] || '';
 const navBtnFn = indexHtml.match(/function recCandNavComputeButtonDisabled[\s\S]*?^function /m)?.[0] || '';

@@ -864,6 +864,7 @@ model RecruitmentCandidate {
   applications RecruitmentApplication[]
   resume       RecruitmentCandidateResume?
   notesRows    RecruitmentCandidateNote[]
+  payments     RecruitmentCandidatePayment?
   orgNotifications OrgNotification[]
   tagAssignments RecruitmentCandidateTagAssignment[]
   workforceRecruitmentNovedades WorkforceRecruitmentNovedad[]
@@ -878,6 +879,37 @@ model RecruitmentCandidate {
   @@index([organizationId, source])
   @@index([organizationId, createdAt])
   @@index([registeredByWorkforceEmployeeId])
+}
+
+enum RecruitmentCandidatePaymentStatus {
+  PENDING
+  INVOICING
+  PAID
+  NOT_APPLICABLE
+}
+
+/// Seguimiento informativo por candidato, independiente de sus postulaciones.
+model RecruitmentCandidatePayment {
+  candidateId    String @id
+  candidate      RecruitmentCandidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  enabled        Boolean
+  invoiceStatus  RecruitmentCandidatePaymentStatus
+  teamStatus     RecruitmentCandidatePaymentStatus
+  invoiceAmount  Decimal? @db.Decimal(12, 2)
+  teamAmount     Decimal? @db.Decimal(12, 2)
+  revision       Int
+  history        RecruitmentCandidatePaymentEvent[]
+}
+
+model RecruitmentCandidatePaymentEvent {
+  candidateId String
+  payment     RecruitmentCandidatePayment @relation(fields: [candidateId], references: [candidateId], onDelete: Cascade)
+  revision    Int
+  snapshot    Json
+  changedBy   String
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([candidateId, revision])
 }
 
 model RecruitmentCandidateNote {
