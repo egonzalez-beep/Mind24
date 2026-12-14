@@ -999,9 +999,10 @@ button.rec-agenda-row-title{min-width:0;background:none;border:0;padding:0;color
 .rec-cand-payment-preview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-inline-size:208px;border:1px solid #b6d9d7;border-radius:7px;overflow:hidden;}
 .rec-cand-payment-preview-item{display:grid;grid-template-rows:subgrid;grid-row:span 2;min-width:0;text-align:center;}
 .rec-cand-payment-preview-item+.rec-cand-payment-preview-item{border-inline-start:1px solid #b6d9d7;}
-.rec-cand-payment-preview-label{display:grid;place-items:center;padding:2px 3px;color:#163e3c;background:#b4efea;font-size:11px;font-weight:750;line-height:1.1;overflow-wrap:anywhere;}
+.rec-cand-payment-preview-label{display:grid;place-items:center;padding:2px 3px;color:#000;background:#b4efea;font-size:11px;font-weight:750;line-height:1.1;overflow-wrap:anywhere;}
 .rec-cand-payment-preview-status{display:grid;place-items:center;min-width:0;padding:2px 3px;border-top:1px solid #b6d9d7;}
 .rec-cand-payment-preview .rec-cand-payment-badge{justify-content:center;padding:1px 5px;font-size:10px;text-align:center;}
+.rec-cand-payment-preview .rec-cand-payment-badge[data-status="PAID"]{background:#78d99b;color:#103a24;}
 @media(max-width:960px){
   .rec-cand-row--with-payments .rec-cand-row-inner{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);}
   .rec-cand-row--with-payments :is(.rec-cand-avatar,.rec-cand-row-block--identity,.rec-cand-row-block--contact,.rec-cand-row-block--source){grid-column:1/-1;}

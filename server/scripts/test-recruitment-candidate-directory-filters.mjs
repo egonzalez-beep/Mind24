@@ -559,8 +559,11 @@ if (!executablePath) {
       const payment = list.querySelector('.rec-cand-payment-preview');
       const [invoice, team] = payment.children;
       const header = getComputedStyle(invoice.firstElementChild).backgroundColor;
+      const headerColors = [invoice, team].map((item) => getComputedStyle(item.firstElementChild).color);
       const labelSize = getComputedStyle(invoice.firstElementChild).fontSize;
-      const paid = getComputedStyle(invoice.querySelector('.rec-cand-payment-badge')).backgroundColor;
+      const paidStyle = getComputedStyle(invoice.querySelector('.rec-cand-payment-badge'));
+      const paid = paidStyle.backgroundColor;
+      const paidColor = paidStyle.color;
       const pending = getComputedStyle(team.querySelector('.rec-cand-payment-badge')).backgroundColor;
       const compact = payment.offsetWidth <= 208 && payment.offsetHeight <= 50;
       const horizontal = invoice.getBoundingClientRect().left < team.getBoundingClientRect().left
@@ -615,13 +618,13 @@ if (!executablePath) {
       const beforeError = pane.scrollTop;
       await recCandLoadList(false, true);
       const survivedError = list.children.length === 12 && Math.abs(pane.scrollTop - beforeError) <= 1;
-      return { stable, anchored, rebuilt, stayedAtBottom, survivedError, horizontal, header, labelSize, compact, paid, pending, invoicing, notApplicable, scrolled: top > 0 };
+      return { stable, anchored, rebuilt, stayedAtBottom, survivedError, horizontal, header, headerColors, labelSize, compact, paid, paidColor, pending, invoicing, notApplicable, scrolled: top > 0 };
     });
     check(refresh.stable && refresh.anchored && refresh.rebuilt && refresh.scrolled, width + ' px: refrescar conserva el filtro, las páginas y el candidato visible aunque salga un registro');
     check(refresh.stayedAtBottom && refresh.survivedError, width + ' px: refrescar al final y un error de red conservan el scroll');
-    check(refresh.horizontal && refresh.compact && refresh.labelSize === '11px'
+    check(refresh.horizontal && refresh.compact && refresh.labelSize === '11px' && refresh.headerColors.every((color) => color === 'rgb(0, 0, 0)')
       && refresh.header === 'rgb(180, 239, 234)', width + ' px: el preview de pagos es compacto y mantiene encabezados turquesa legibles');
-    check(refresh.paid === 'rgb(227, 247, 236)' && refresh.pending === 'rgb(255, 245, 219)'
+    check(refresh.paid === 'rgb(120, 217, 155)' && refresh.paidColor === 'rgb(16, 58, 36)' && refresh.pending === 'rgb(255, 245, 219)'
       && refresh.invoicing === 'rgb(237, 231, 255)' && refresh.notApplicable === 'rgb(237, 240, 244)',
     width + ' px: los cuatro estados de pago usan sus colores del producto');
   }
