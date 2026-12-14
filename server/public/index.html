@@ -976,20 +976,34 @@ button.rec-agenda-row-title{min-width:0;background:none;border:0;padding:0;color
 .rec-cand-payment-feedback:empty{margin:0;}
 .rec-cand-payment-history{margin-top:9px;border-top:1px solid var(--purple-border);padding-top:8px;}
 .rec-cand-payment-history summary{cursor:pointer;color:var(--purple-deep);font-size:12px;font-weight:750;}
-.rec-cand-payment-history ol{list-style:none;margin:7px 0;padding:0;}
-.rec-cand-payment-history li{padding:6px 0;border-bottom:1px solid var(--purple-border);font-size:11px;color:var(--slate-700);overflow-wrap:anywhere;}
-.rec-cand-payment-history li>p{margin:2px 0;}
-.rec-cand-payment-badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;}
+.rec-cand-payment-history table{width:100%;margin:8px 0;border:1px solid var(--purple-border);border-spacing:0;border-radius:8px;table-layout:fixed;text-align:left;color:var(--slate-700);font-size:11px;}
+.rec-cand-payment-history :is(th,td){padding:6px 5px;overflow-wrap:anywhere;}
+.rec-cand-payment-history th{background:#f2ebfc;color:var(--purple-deep);line-height:1.2;}
+.rec-cand-payment-history td{border-top:1px solid var(--purple-border);}
+.rec-cand-payment-history :is(th,td):last-child{width:66px;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.rec-cand-payment-history td[colspan]{font-style:italic;}
 .rec-cand-payment-badge{display:inline-flex;max-width:100%;padding:3px 6px;border-radius:6px;font-size:11px;font-weight:700;line-height:1.25;overflow-wrap:anywhere;}
 .rec-cand-payment-badge[data-status="PENDING"],.rec-cand-payment-track [data-status="PENDING"]{background:#fff5db;color:#75450e;}
 .rec-cand-payment-badge[data-status="INVOICING"],.rec-cand-payment-track [data-status="INVOICING"]{background:#ede7ff;color:#512394;}
 .rec-cand-payment-badge[data-status="PAID"],.rec-cand-payment-track [data-status="PAID"]{background:#e3f7ec;color:#14583b;}
 .rec-cand-payment-badge[data-status="NOT_APPLICABLE"],.rec-cand-payment-track [data-status="NOT_APPLICABLE"]{background:#edf0f4;color:#49566a;}
-.rec-cand-payment-row{flex:0 0 100%;width:100%;margin:0;}
+.rec-cand-row--with-payments .rec-cand-row-inner{display:grid;grid-template-columns:auto minmax(0,1.2fr) 1px minmax(0,1fr) 1px minmax(0,.65fr) 1px minmax(0,1fr) 1px minmax(0,1.2fr);gap:8px;}
+.rec-cand-row--with-payments .rec-cand-row-block--process{min-width:0;overflow-wrap:anywhere;}
+.rec-cand-row-block--payments{gap:4px;}
+.rec-cand-payment-label{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;color:#20202b;font-size:11px;font-weight:700;line-height:1.2;overflow-wrap:anywhere;}
+@media(max-width:960px){
+  .rec-cand-row--with-payments .rec-cand-row-inner{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);}
+  .rec-cand-row--with-payments :is(.rec-cand-avatar,.rec-cand-row-block--identity,.rec-cand-row-block--contact,.rec-cand-row-block--source){grid-column:1/-1;}
+  .rec-cand-row-block--payments{align-self:stretch;border-inline-start:1px solid var(--slate-200);padding-inline-start:8px;}
+}
 @media(max-width:400px){
   .rec-cand-payments{padding:9px;}
   .rec-cand-payments-title .admin-nav-icon{display:none;}
   .rec-cand-payment-track{grid-template-columns:minmax(0,1fr);}
+  .rec-cand-payment-history table{font-size:9px;}
+  .rec-cand-payment-history :is(th,td){padding:5px 2px;}
+  .rec-cand-payment-history :is(th,td):last-child{width:51px;}
+  .rec-cand-payment-history .rec-cand-payment-badge{padding:2px;font-size:9px;}
 }
 @media(prefers-reduced-motion:reduce){.rec-cand-payment-tracks{transition:none;}}
 .rec-cand-observations-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;}
@@ -21062,13 +21076,15 @@ const REC_CAND_PAYMENT_TRACKS=[
   {label:'Facturación interna',status:'invoiceStatus',amount:'invoiceAmount',query:'invoiceStatuses',options:['PENDING','INVOICING','PAID','NOT_APPLICABLE']},
   {label:'Pago al equipo',status:'teamStatus',amount:'teamAmount',query:'teamPaymentStatuses',options:['PENDING','PAID','NOT_APPLICABLE']}
 ];
-function recCandPaymentBadges(payments,showAmounts){
+function recCandPaymentBadge(track,status){
+  return track.options.includes(status)
+    ?'<span class="rec-cand-payment-badge" data-status="'+status+'">'+REC_CAND_PAYMENT_LABELS[status]+'</span>'
+    :'';
+}
+function recCandPaymentPreview(payments){
   return REC_CAND_PAYMENT_TRACKS.map(function(track){
-    const status=payments[track.status];
-    if(!track.options.includes(status)) return '';
-    const amount=payments[track.amount];
-    const money=showAmounts&&amount!=null?' · '+Number(amount).toLocaleString('es-MX',{style:'currency',currency:'MXN'})+' MXN':'';
-    return '<span class="rec-cand-payment-badge" data-status="'+status+'">'+track.label+' · '+REC_CAND_PAYMENT_LABELS[status]+money+'</span>';
+    const badge=recCandPaymentBadge(track,payments[track.status]);
+    return badge?'<span class="rec-cand-payment-label"><span>'+track.label+'</span>'+badge+'</span>':'';
   }).join('');
 }
 function recCandRenderPayments(candidate,message){
@@ -21095,7 +21111,10 @@ function recCandRenderPayments(candidate,message){
     '<div class="rec-cand-payment-actions" hidden><button type="button" class="rec-stages-ghost-btn">Cancelar</button>'+
     '<button type="submit" class="form-submit form-submit-purple">Guardar</button></div>'+
     '<p class="rec-cand-payment-feedback" role="status">'+tcEsc(message||'')+'</p></form>'+
-    (payments.revision?'<details class="rec-cand-payment-history"><summary>Histórico de pagos</summary><ol></ol>'+
+    (payments.revision?'<details class="rec-cand-payment-history"><summary id="rec-payment-history-title">Histórico de pagos</summary>'+
+      '<table aria-labelledby="rec-payment-history-title" hidden><thead><tr>'+
+      REC_CAND_PAYMENT_TRACKS.map(function(track){ return '<th scope="col">'+track.label+'</th>'; }).join('')+
+      '<th scope="col">Fecha</th></tr></thead><tbody></tbody></table>'+
       '<p class="rec-cand-payment-feedback" role="status"></p><button type="button" class="rec-stages-ghost-btn" hidden>Ver anteriores</button></details>':'')+
     '</section>';
   const form=host.querySelector('form');
@@ -21170,7 +21189,8 @@ function recCandRenderPayments(candidate,message){
   if(!history) return;
   const more=history.querySelector('button');
   const note=history.querySelector('[role="status"]');
-  const list=history.querySelector('ol');
+  const table=history.querySelector('table');
+  const rows=table.tBodies[0];
   let before=null;
   let loaded=false;
   async function loadHistory(){
@@ -21182,18 +21202,20 @@ function recCandRenderPayments(candidate,message){
       const url=recCandPaymentUrl(candidate)+'/history'+(before?'?before='+before:'');
       const page=await apiJson(url);
       const formatDate=new Intl.DateTimeFormat('es-MX',{
-        dateStyle:'medium',timeStyle:'short',timeZone:recEnsureState().recruitmentOrgTimeZone||'America/Mexico_City'
+        day:'2-digit',month:'2-digit',year:'numeric',timeZone:recEnsureState().recruitmentOrgTimeZone||'America/Mexico_City'
       });
-      list.insertAdjacentHTML('beforeend',page.events.map(function(event){
-        return '<li><p>'+tcEsc(formatDate.format(new Date(event.createdAt)))+' · '+tcEsc(event.changedBy)+'</p>'+
-          (event.snapshot.enabled?'':'<p>Seguimiento desactivado</p>')+
-          '<div class="rec-cand-payment-badges">'+recCandPaymentBadges(event.snapshot,true)+'</div></li>';
+      rows.insertAdjacentHTML('beforeend',page.events.map(function(event){
+        const statuses=event.snapshot.enabled
+          ?REC_CAND_PAYMENT_TRACKS.map(function(track){ return '<td>'+recCandPaymentBadge(track,event.snapshot[track.status])+'</td>'; }).join('')
+          :'<td colspan="2">Seguimiento desactivado</td>';
+        return '<tr>'+statuses+'<td>'+tcEsc(formatDate.format(new Date(event.createdAt)))+'</td></tr>';
       }).join(''));
+      table.hidden=!rows.childElementCount;
       before=page.nextBefore;
       loaded=true;
       more.hidden=!before;
       more.textContent='Ver anteriores';
-      note.textContent=list.childElementCount?'':'Sin cambios registrados.';
+      note.textContent=rows.childElementCount?'':'Sin cambios registrados.';
     }catch(error){
       note.textContent=error.message||'No se pudo cargar el histórico.';
       more.textContent='Reintentar';
@@ -21953,6 +21975,7 @@ function recCandBuildPortfolioRowHtml(c, st){
   const src=recCandSourceLabel(c);
   const arch=c.archivedAt?' rec-cand-row--archived':'';
   const sel=st.detailCandidateId===c.id?' rec-cand-row--selected':'';
+  const paymentPreview=c.payments?recCandPaymentPreview(c.payments):'';
   let contactHtml='';
   if(wa){
     contactHtml+='<div class="rec-cand-row-line"><span class="rec-cand-portfolio-icon rec-cand-portfolio-icon--wa">'+recCandPortfolioIconSvg('wa')+'</span><span class="rec-cand-row-line-text">'+tcEsc(wa)+'</span></div>';
@@ -21964,7 +21987,7 @@ function recCandBuildPortfolioRowHtml(c, st){
   const srcHtml=src&&src!=='—'
     ? '<span class="rec-cand-portfolio-source"><span class="rec-cand-portfolio-icon">'+recCandPortfolioIconSvg('link')+'</span><span class="rec-cand-row-line-text">'+tcEsc(src)+'</span></span>'
     : '<span class="rec-cand-portfolio-source"><span class="rec-cand-row-line-text">—</span></span>';
-  return '<button type="button" class="rec-cand-row'+arch+sel+'" role="listitem" onclick="recCandOpenDetail(\''+c.id+'\')">'+
+  return '<button type="button" class="rec-cand-row'+arch+sel+(paymentPreview?' rec-cand-row--with-payments':'')+'" role="listitem" onclick="recCandOpenDetail(\''+c.id+'\')">'+
     '<span class="rec-cand-row-inner">'+
     '<span class="rec-cand-avatar">'+tcEsc(recCandInitials(c.fullName))+'</span>'+
     '<span class="rec-cand-row-block rec-cand-row-block--identity">'+
@@ -21979,7 +22002,7 @@ function recCandBuildPortfolioRowHtml(c, st){
     '<span class="rec-cand-row-block rec-cand-row-block--source">'+srcHtml+'</span>'+
     '<span class="rec-cand-row-sep" aria-hidden="true"></span>'+
     recCandRowProcessHtml(c)+
-    (c.payments?'<span class="rec-cand-payment-badges rec-cand-payment-row">'+recCandPaymentBadges(c.payments,false)+'</span>':'')+
+    (paymentPreview?'<span class="rec-cand-row-sep" aria-hidden="true"></span><span class="rec-cand-row-block rec-cand-row-block--payments">'+paymentPreview+'</span>':'')+
     '</span></button>';
 }
 function recCandBindFilters(){
