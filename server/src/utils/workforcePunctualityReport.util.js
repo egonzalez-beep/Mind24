@@ -125,7 +125,7 @@ function personEvidenceHtml(person) {
   return `<section class="person-evidence"><h3>Evidencia fotográfica</h3>${groups || '<p class="note">Sin fotos disponibles en la semana.</p>'}</section>`;
 }
 
-function personHtml(person, { showMealColumn, showOvertimeColumn }) {
+function personHtml(person, { showMealColumn, showOvertimeColumn, useAttendancePunchLabels }) {
   const schedule = person.scheduleLabel || (person.schedule
     ? `${formatWeekdaySelection(person.schedule.weekdays)} · ${formatMinuteEsMx(person.schedule.startMinute)}–${formatMinuteEsMx(person.schedule.endMinute)}`
     : 'Sin horario aplicable en la semana');
@@ -141,9 +141,12 @@ function personHtml(person, { showMealColumn, showOvertimeColumn }) {
   const rows = person.days.map((day) => {
     const cells = day.cells || punctualityPdfDayCells(day, person.timeZone);
     const statusClass = /^[A-Z_]+$/.test(String(day.status || '')) ? ` class="status-${day.status}"` : '';
-    const meal = showMealColumn ? `<td>${timeCellHtml(cells.meal?.length ? cells.meal : '-')}</td>` : '';
+    const punchCell = (field, fallback) => day.punchDetails?.[field]?.length
+      ? day.punchDetails[field].map(punch => attendancePunchHtml(punch, day.dateKey)).join('')
+      : timeCellHtml(fallback);
+    const meal = showMealColumn ? `<td>${punchCell('meal', cells.meal?.length ? cells.meal : '-')}</td>` : '';
     const overtime = showOvertimeColumn ? `<td class="overtime-column">${timeCellHtml(cells.overtime)}</td>` : '';
-    return `<tr><td>${escapeReportHtml(cells.day)}</td><td>${timeCellHtml(cells.entry)}</td><td>${timeCellHtml(cells.exit)}</td><td>${escapeReportHtml(cells.worked)}</td><td>${escapeReportHtml(cells.late)}</td><td${statusClass}>${escapeReportHtml(cells.status)}</td>${overtime}${meal}</tr>`;
+    return `<tr><td>${escapeReportHtml(cells.day)}</td><td>${punchCell('entry', cells.entry)}</td><td>${punchCell('exit', cells.exit)}</td><td>${escapeReportHtml(cells.worked)}</td><td>${escapeReportHtml(cells.late)}</td><td${statusClass}>${escapeReportHtml(cells.status)}</td>${overtime}${meal}</tr>`;
   }).join('');
   const note = person.emptyReason === 'NO_EVALUABLE'
     ? '<p class="note">Aún no hay días evaluables en esta semana.</p>'
@@ -152,7 +155,23 @@ function personHtml(person, { showMealColumn, showOvertimeColumn }) {
   const tableClass = classes ? ` class="${classes}"` : '';
   const mealHeader = showMealColumn ? '<th scope="col">Comida</th>' : '';
   const overtimeHeader = showOvertimeColumn ? '<th scope="col" class="overtime-column">Tiempo extra</th>' : '';
-  return `<section class="person${person.includePhotos ? ' person-with-evidence' : ''}">${head}${note}<table${tableClass}><thead><tr><th scope="col">Día</th><th scope="col">Entrada real</th><th scope="col">Salida real</th><th scope="col">Tiempo trabajado</th><th scope="col">Retardo</th><th scope="col">Estado</th>${overtimeHeader}${mealHeader}</tr></thead><tbody>${rows}</tbody></table>${personEvidenceHtml(person)}</section>`;
+  const punchSuffix = useAttendancePunchLabels ? '' : ' real';
+  return `<section class="person${person.includePhotos ? ' person-with-evidence' : ''}">${head}${note}<table${tableClass}><thead><tr><th scope="col">Día</th><th scope="col">Entrada${punchSuffix}</th><th scope="col">Salida${punchSuffix}</th><th scope="col">Tiempo trabajado</th><th scope="col">Retardo</th><th scope="col">Estado</th>${overtimeHeader}${mealHeader}</tr></thead><tbody>${rows}</tbody></table>${personEvidenceHtml(person)}</section>`;
+}
+
+function attendancePunchHtml(punch, dateKey) {
+  const { label, time, original, manual, adjusted, reason } = punch;
+  const stamp = (value) => value.startsWith(`${dateKey} `) ? value.slice(dateKey.length + 1) : value;
+  if (!manual && !adjusted) return `<div>${escapeReportHtml(label ? `${label} ${time}` : time)}</div>`;
+
+  const lines = [
+    label,
+    manual ? 'Sin checada original' : `Registrada ${stamp(original)}`,
+    manual && `Agregada manualmente ${stamp(manual)}`,
+    adjusted && `Ajustada ${stamp(adjusted)}`,
+    reason && `Motivo del ajuste: ${reason}`,
+  ].filter(Boolean);
+  return `<div class="punch-adjustment">${timeCellHtml(lines)}</div>`;
 }
 
 function timeCellHtml(value) {
@@ -237,6 +256,8 @@ export function buildWeeklyPunctualityReportDocument(model) {
     td.status-INCOMPLETE,td.status-NO_SHIFT{color:#64748b;}
     td.status-COMPLETED,td.status-ON_TIME{color:#166534;font-weight:600;}
     td.status-ABSENT,td.status-LATE{color:#9a3412;font-weight:600;}
+    .punch-adjustment{border-left:2px solid #c4b5fd;padding-left:5px;font-size:10px;}
+    .punch-adjustment + div,td div + .punch-adjustment{margin-top:3px;}
     .person-with-evidence{break-inside:auto;}
     .person-with-evidence table{break-inside:avoid;}
     .person-evidence{margin:8px 0 0;}

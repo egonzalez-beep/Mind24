@@ -97,7 +97,7 @@ function dayStatus(attendance, owned, now, justified) {
   return { status, label: labels.join(' · ') };
 }
 
-function buildReportDay(window, attendance, otherPunches, justified, overtime, context) {
+function buildReportDay(window, attendance, otherPunches, justified, overtime, punchChanges, context) {
   const { timeZone, punchTime, now, captureEvidence } = context;
   const { dateKey, end } = window;
   const owned = attendance.punches;
@@ -108,15 +108,27 @@ function buildReportDay(window, attendance, otherPunches, justified, overtime, c
   const exit = [];
   const meal = [];
   const punches = [...owned, ...otherPunches].sort(kioskComparePunches);
-  for (const { type, recordedAt, originalRecordedAt, isManual } of punches) {
+  const punchDetails = { entry: [], exit: [], meal: [] };
+  const localStamp = (instant) => `${localDateKey(instant, timeZone)} ${punchTime.format(instant)}`;
+  for (const { type, ordinal, recordedAt, originalRecordedAt, isManual } of punches) {
     const annotation = (isManual ? ' (manual)' : '') + (originalRecordedAt ? ' (corregida)' : '');
-    const time = punchTime.format(recordedAt) + (recordedAt >= end ? ' (+1 día)' : '') + annotation;
+    const time = punchTime.format(recordedAt) + (recordedAt >= end ? ' (+1 día)' : '');
     switch (type) {
-      case 'CHECK_IN': entry.push(time); break;
-      case 'MEAL_IN': meal.push('Regreso ' + time); break;
-      case 'MEAL_OUT': meal.push('Salida ' + time); break;
-      case 'CHECK_OUT': exit.push(time); break;
+      case 'CHECK_IN': entry.push(time + annotation); break;
+      case 'MEAL_IN': meal.push('Regreso ' + time + annotation); break;
+      case 'MEAL_OUT': meal.push('Salida ' + time + annotation); break;
+      case 'CHECK_OUT': exit.push(time + annotation); break;
     }
+    const field = type === 'CHECK_IN' ? 'entry' : type === 'CHECK_OUT' ? 'exit' : 'meal';
+    const adjustment = punchChanges.get(ordinal);
+    punchDetails[field].push({
+      label: field === 'meal' ? punchLabels[type] : null,
+      time,
+      original: isManual ? null : localStamp(originalRecordedAt ?? recordedAt),
+      manual: isManual ? localStamp(originalRecordedAt ?? recordedAt) : null,
+      adjusted: originalRecordedAt ? localStamp(recordedAt) : null,
+      reason: adjustment?.recordedAt === recordedAt.toISOString() ? adjustment.reason : null,
+    });
   }
   const isOpen = last && last.type !== 'CHECK_OUT';
   const weekday = new Date(dateKey).getUTCDay() || 7;
@@ -155,6 +167,7 @@ function buildReportDay(window, attendance, otherPunches, justified, overtime, c
       .map((flag) => reportIncidentLabel(flag, attendance)),
     justifiedIncidents: [...justified].map(([flag, entry]) =>
       reportIncidentLabel(flag, attendance, entry) + (attendance.flags.includes(flag) ? '' : ' (historial)')),
+    punchDetails,
     ...(captureEvidence && { photoRefs }),
     onTime: attendance.flags.includes('ON_TIME'),
     late: attendance.flags.includes('LATE'),
@@ -183,7 +196,17 @@ function reportPerson(employee, windows, context) {
   const claimed = new Set(records.flatMap((attendance) => attendance.punches.map(({ ordinal }) => ordinal)));
   const justifications = new Map();
   const overtimeByDate = new Map();
+  const punchChanges = new Map();
   for (const adjustment of employee.attendanceAdjustments ?? []) {
+    if (adjustment.action === 'ADD_PUNCH' || adjustment.action === 'EDIT_PUNCH') {
+      for (const change of adjustment.changes ?? []) {
+        punchChanges.set(change.ordinal, {
+          reason: adjustment.isCatalogReason ? adjustment.reason : null,
+          recordedAt: change.recordedAt,
+        });
+      }
+      continue;
+    }
     const date = adjustment.date.toISOString().slice(0, 10);
     if (adjustment.action === 'SET_OVERTIME') {
       if (adjustment.overtimeRevision > (overtimeByDate.get(date)?.overtimeRevision ?? 0)) {
@@ -202,7 +225,7 @@ function reportPerson(employee, windows, context) {
     const overtime = overtimeByDate.get(window.dateKey);
     if (!attendance.punches.length && !otherPunches.length && !justified.size && !overtime?.overtimeMinutes &&
       (!employee.isActive || employee.createdAt >= window.end)) return [];
-    return [buildReportDay(window, attendance, otherPunches, justified, overtime, context)];
+    return [buildReportDay(window, attendance, otherPunches, justified, overtime, punchChanges, context)];
   });
   if (!days.length) return null;
   const hours = new Map();
@@ -358,9 +381,13 @@ export async function kioskAttendanceReportModel(organizationId, period, db, now
           : kioskAttendancePunchFields,
       },
       attendanceAdjustments: {
-        where: { action: { in: ['JUSTIFY', 'SET_OVERTIME'] }, date: { gte: new Date(from), lte: new Date(lastDate) }, createdAt: { lte: now } },
+        where: {
+          action: { in: ['JUSTIFY', 'SET_OVERTIME', 'ADD_PUNCH', 'EDIT_PUNCH'] },
+          date: { gte: new Date(windows[0].dateKey), lte: new Date(addDaysToDateKey(lastDate, 1)) },
+          createdAt: { lte: now },
+        },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-        select: { date: true, action: true, incident: true, reason: true, isCatalogReason: true, overtimeMinutes: true, overtimeRevision: true },
+        select: { date: true, action: true, incident: true, reason: true, isCatalogReason: true, overtimeMinutes: true, overtimeRevision: true, changes: true },
       },
     },
   });
@@ -447,8 +474,14 @@ async function exportModel(organizationId, period, db, now) {
 
 export async function prepareKioskWeekReport(organizationId, week, db = prisma, now = new Date(), options = {}) {
   const model = await exportModel(organizationId, { ...options, mode: 'week', date: week, format: 'pdf' }, db, now);
-  return { ...model, html: buildWeeklyPunctualityReportDocument(model), filename: `mind24-checadas-${model.from}.pdf` };
+  return { ...model, html: buildWeeklyPunctualityReportDocument({ ...model, useAttendancePunchLabels: true }), filename: `mind24-checadas-${model.from}.pdf` };
 }
+
+const csvPunchGroups = [['entry', 'Entrada'], ['exit', 'Salida'], ['meal', 'Comida']];
+const csvPunchFields = [
+  ['original', 'checada original'], ['adjusted', 'hora ajustada'],
+  ['manual', 'hora agregada manualmente'], ['reason', 'motivo del ajuste'],
+];
 
 function csvCell(value) {
   const raw = Array.isArray(value) ? value.join(' | ') : String(value ?? '');
@@ -463,6 +496,7 @@ export async function prepareKioskPeriodReport(organizationId, period, db = pris
   if (format === 'pdf') {
     const html = buildWeeklyPunctualityReportDocument({
       ...model,
+      useAttendancePunchLabels: true,
       title: 'Reporte de asistencia y puntualidad',
       weekLabel: model.rangeLabel,
       emptyLabel: 'No hay colaboradores para este periodo.',
@@ -473,6 +507,7 @@ export async function prepareKioskPeriodReport(organizationId, period, db = pris
     'Número de empleado', 'Colaborador', 'Fecha de jornada', 'Zona horaria', 'Turno previsto',
     'Entradas', 'Salidas', 'Comida', 'Minutos trabajados', 'Tiempo parcial', 'Minutos de retardo', 'Estado',
     'Incidencias pendientes', 'Incidencias justificadas', 'Minutos de tiempo extra', 'Etiqueta de tiempo extra',
+    ...csvPunchGroups.flatMap(([, label]) => csvPunchFields.map(([, field]) => `${label} - ${field}`)),
   ]];
   for (const person of model.people) {
     for (const day of person.days) {
@@ -481,6 +516,13 @@ export async function prepareKioskPeriodReport(organizationId, period, db = pris
         day.cells.entry === '—' ? '' : day.cells.entry, day.cells.exit === '—' ? '' : day.cells.exit,
         day.cells.meal, day.workedMinutes, day.isOpen ? 'Sí' : '', day.lateMinutes, day.cells.status,
         day.pendingIncidents, day.justifiedIncidents, day.overtimeMinutes, day.overtimeReason,
+        ...csvPunchGroups.flatMap(([group]) => csvPunchFields.map(([field]) =>
+          (day.punchDetails?.[group] ?? []).flatMap((punch, index, punches) => {
+            const value = field === 'original' && punch.manual ? 'Sin checada original' : punch[field];
+            if (!value) return [];
+            const label = [punch.label, punches.length > 1 ? index + 1 : null].filter(Boolean).join(' ');
+            return [label ? `${label}: ${value}` : value];
+          }))),
       ]);
     }
   }

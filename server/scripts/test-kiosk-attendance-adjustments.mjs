@@ -208,6 +208,9 @@ const period = { mode: 'range', from: '2026-11-24', to: '2026-11-25', format: 'c
 const pending = await prepareKioskPeriodReport('org', period, db, now());
 assert.match(pending.buffer.toString(), /"Incidencias pendientes","Incidencias justificadas"/);
 assert.match(pending.buffer.toString(), /"Salida anticipada \(5 min\)",""/);
+assert.match(pending.buffer.toString(), /"Entrada - checada original","Entrada - hora ajustada","Entrada - hora agregada manualmente","Entrada - motivo del ajuste"/);
+assert.match(pending.buffer.toString(), /"2026-11-25 08:15","2026-11-25 08:05","","Permiso autorizado"/);
+assert.match(pending.buffer.toString(), /"Sin checada original","2026-11-24 16:55","2026-11-24 17:00","Permiso autorizado"/);
 
 const previous = kioskClock.incidentReasons;
 await assert.rejects(updateKioskIncidentReasons('org', previous, ['Permiso', ' permiso '], db), { code: 'VALIDATION_ERROR' });
@@ -224,9 +227,9 @@ assert.match(justified.buffer.toString(), /"","Salida anticipada justificada \(5
 assert.match(justified.buffer.toString(), /Retardo justificado · Incapacidad \(historial\)/);
 assert.doesNotMatch(justified.buffer.toString(), /Motivo de prueba privado|Permiso personal/);
 const report = await prepareKioskWeekReport('org', '2026-11-23', db, now());
-assert.match(report.html, /\(manual\)/);
-assert.match(report.html, /\(corregida\)/);
-assert.match(report.html, /\(manual\) \(corregida\)/);
+assert.match(report.html, /Sin checada original<\/div><div>Agregada manualmente 08:00<\/div><div>Motivo del ajuste: Permiso autorizado/);
+assert.match(report.html, /Registrada 08:15<\/div><div>Ajustada 08:05<\/div><div>Motivo del ajuste: Permiso autorizado/);
+assert.match(report.html, /Sin checada original<\/div><div>Agregada manualmente 17:00<\/div><div>Ajustada 16:55<\/div><div>Motivo del ajuste: Permiso autorizado/);
 assert.match(report.html, /Salida anticipada justificada \(5 min\) · Permiso autorizado/);
 assert.doesNotMatch(report.html, /Motivo de prueba privado/);
 
@@ -291,6 +294,7 @@ assert.equal((await reviewKioskAttendancePeriod('org', longReview, db, now())).o
 await assert.rejects(changePeriod({ ...longReview, action: 'close', acceptIncidents: true }), /ya está cerrado/);
 const frozenPeriod = { ...closeRange, mode: 'range', format: 'csv' };
 const frozen = await prepareKioskPeriodReport('org', frozenPeriod, db, now());
+assert.match(frozen.buffer.toString(), /"Sin checada original","2026-11-24 17:30","2026-11-24 17:00","Permiso personal"/);
 const previousName = employee.fullName;
 const previousCode = employee.code;
 employee.fullName = 'Nuevo nombre visible';

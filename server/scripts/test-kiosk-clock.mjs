@@ -501,6 +501,10 @@ reportEmployees.forEach(employee => {
 reportEvidence.originalRecordedAt = new Date('2026-03-09T10:09:00Z');
 reportEvidence.photoStatus = 'CAPTURED';
 reportEvidence.photo = { jpeg: Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]) };
+reportEmployees[1].attendanceAdjustments = [{
+  action: 'EDIT_PUNCH', isCatalogReason: true, reason: 'Falla de conexión <tableta>',
+  changes: [{ ordinal: reportEvidence.ordinal, recordedAt: reportEvidence.recordedAt.toISOString() }],
+}];
 reportEmployees[0].punches[0].photoStatus = 'CAPTURED';
 reportEmployees[0].punches[1].photoStatus = 'DELETED';
 let photoBudgetOverride;
@@ -554,7 +558,7 @@ const reportDb = {
       assert.equal(photo, undefined);
       assert.equal(id, photoStatus);
       assert.deepEqual(Object.keys(select.attendanceAdjustments.select), [
-        'date', 'action', 'incident', 'reason', 'isCatalogReason', 'overtimeMinutes', 'overtimeRevision',
+        'date', 'action', 'incident', 'reason', 'isCatalogReason', 'overtimeMinutes', 'overtimeRevision', 'changes',
       ]);
       assert.equal(select.punchKeyDigest, undefined);
       return reportEmployees.filter(employee => !where.id || where.id.in.includes(employee.id)).map((employee) => ({
@@ -571,8 +575,8 @@ assert.match(report.html, /Ana &lt;Prueba&gt;/);
 assert.match(report.html, /01:50/);
 assert.match(report.html, /03:10/);
 assert.doesNotMatch(report.html, /GMT[+-]|01:50:00|03:10:00/);
-assert.match(report.html, /Entrada real/);
-assert.match(report.html, /06:07 \(\+1 día\)/);
+assert.match(report.html, /<th scope="col">Entrada<\/th><th scope="col">Salida<\/th>/);
+assert.match(report.html, /Registrada 2026-03-09 06:09<\/div><div>Ajustada 2026-03-09 06:07<\/div><div>Motivo del ajuste: Falla de conexión &lt;tableta&gt;/);
 assert.doesNotMatch(report.html, /data:image\/jpeg|Evidencia fotográfica/);
 const withPhotos = await prepareKioskWeekReport('org-report', '2026-03-08', reportDb, reportNow, { includePhotos: true });
 const nightPhotos = withPhotos.people.find(({ code }) => code === '0002').days.find(({ dateKey }) => dateKey === '2026-03-08').photos;
