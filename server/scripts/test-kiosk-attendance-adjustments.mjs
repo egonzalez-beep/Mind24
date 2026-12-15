@@ -5,6 +5,7 @@ import { saveKioskAttendanceAdjustment } from '../src/services/kioskAttendanceAd
 import { prepareKioskPeriodReport, prepareKioskWeekReport } from '../src/services/kioskClockReport.service.js';
 import { changeKioskAttendancePeriod, reviewKioskAttendancePeriod } from '../src/services/kioskAttendancePeriod.service.js';
 import { kioskComparePunches } from '../src/utils/kioskAttendance.util.js';
+import { buildWeeklyPunctualityReportDocument } from '../src/utils/workforcePunctualityReport.util.js';
 
 process.env.SESSION_SECRET = 'fixture';
 const publicKey = 'X'.repeat(32);
@@ -232,8 +233,30 @@ const report = await prepareKioskWeekReport('org', '2026-11-23', db, now());
 assert.match(report.html, /Sin checada original<\/div><div>Agregada manualmente 08:00<\/div><div>Motivo del ajuste: Permiso autorizado/);
 assert.match(report.html, /Registrada 08:15<\/div><div>Ajustada 08:05<\/div><div>Motivo del ajuste: Permiso autorizado/);
 assert.match(report.html, /Sin checada original<\/div><div>Agregada manualmente 17:00<\/div><div>Ajustada 16:55<\/div><div>Motivo del ajuste: Permiso autorizado/);
-assert.match(report.html, /Salida anticipada justificada \(5 min\) · Permiso autorizado/);
+assert.match(report.html, /<strong>SAJ \(5 min\)<\/strong><span>Permiso autorizado<\/span>/);
+assert.match(report.html, /<dt>SAJ<\/dt><dd>Salida anticipada justificada<\/dd>/);
+assert.doesNotMatch(report.html, /<dt>RJ<\/dt>/);
 assert.doesNotMatch(report.html, /Motivo de prueba privado/);
+
+const sharedReason = 'Permiso autorizado · Operación <A>';
+const savedLabels = [`Retardo justificado · ${sharedReason}`, `Salida anticipada justificada (47 min) · ${sharedReason}`];
+const pendingLabel = 'Checada incompleta';
+const testStatus = (labels) => buildWeeklyPunctualityReportDocument({
+  ...report, useAttendancePunchLabels: true,
+  people: [{ ...report.people[0], days: [{
+    justifiedIncidents: labels, pendingIncidents: [pendingLabel], status: 'LATE',
+    cells: { day: 'Jue 26 nov', status: [...labels, pendingLabel].join(' · ') },
+  }] }],
+});
+const grouped = testStatus(savedLabels);
+assert.match(grouped, /<strong>RJ · SAJ \(47 min\)<\/strong><span>Permiso autorizado · Operación &lt;A&gt;<\/span>/);
+assert.equal(grouped.split('Permiso autorizado').length, 2);
+assert.match(grouped, /<span class="kiosk-status-pending">Checada incompleta<\/span>/);
+assert.match(grouped, /<dt>RJ<\/dt><dd>Retardo justificado<\/dd>/);
+assert.doesNotMatch(grouped, /<dt>CIJ<\/dt>/);
+const distinct = testStatus([savedLabels[0], 'Salida anticipada justificada (47 min) · Falla del sistema']);
+assert.match(distinct, /<strong>RJ<\/strong><span>Permiso autorizado · Operación &lt;A&gt;<\/span>.*<strong>SAJ \(47 min\)<\/strong><span>Falla del sistema<\/span>/);
+assert.doesNotMatch(testStatus([]), /id="kiosk-status-legend-title"/);
 
 await save(input('2026-11-24', 'EDIT_PUNCH', {
   ordinal: manualExit.ordinal, previousAt: manualExit.recordedAt.toISOString(), time: '17:30', nextDay: false,

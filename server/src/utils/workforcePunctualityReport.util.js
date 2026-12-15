@@ -9,6 +9,14 @@ import { formatDurationEs, formatTimeEs } from './workforcePunctuality.util.js';
 
 const DOW = ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const kioskJustificationCodes = new Map([
+  ['Falta justificada', 'FJ'],
+  ['Retardo justificado', 'RJ'],
+  ['Checada incompleta justificada', 'CIJ'],
+  ['Salida anticipada justificada', 'SAJ'],
+  ['Salida posterior justificada', 'SPJ'],
+  ['Checada en descanso justificada', 'CDJ'],
+]);
 
 /** Márgenes del área imprimible (mm). Única fuente: coinciden con Puppeteer. */
 export const PUNCTUALITY_PDF_MARGINS_MM = {
@@ -125,7 +133,41 @@ function personEvidenceHtml(person) {
   return `<section class="person-evidence"><h3>Evidencia fotográfica</h3>${groups || '<p class="note">Sin fotos disponibles en la semana.</p>'}</section>`;
 }
 
-function personHtml(person, { showMealColumn, showOvertimeColumn, useAttendancePunchLabels }) {
+function kioskStatusHtml(day, status, legend) {
+  const separator = ' · ';
+  const pending = new Set(day.pendingIncidents ?? []);
+  if (day.hasUnlinkedPunches) pending.add('Checada sin entrada identificada');
+  // Match complete saved labels so the motives and previously closed cuts keep their original wording.
+  const justifications = [...(day.justifiedIncidents ?? [])].sort((a, b) => b.length - a.length);
+  const groups = new Map();
+  const labels = [];
+  let remaining = status;
+  while (remaining) {
+    const justification = justifications.find(label => remaining === label || remaining.startsWith(label + separator));
+    if (justification) {
+      const [summary, ...motives] = justification.split(separator);
+      const [name, duration] = summary.split(/ (?=\()/);
+      const code = kioskJustificationCodes.get(name);
+      if (code) {
+        const motive = motives.join(separator);
+        if (!groups.has(motive)) groups.set(motive, []);
+        groups.get(motive).push(duration ? `${code} ${duration}` : code);
+        legend.set(code, name);
+        remaining = remaining.slice(justification.length + separator.length);
+        continue;
+      }
+    }
+    const length = remaining.indexOf(separator);
+    const label = length < 0 ? remaining : remaining.slice(0, length);
+    const safeLabel = escapeReportHtml(label);
+    labels.push(pending.has(label) ? `<span class="kiosk-status-pending">${safeLabel}</span>` : safeLabel);
+    remaining = length < 0 ? '' : remaining.slice(length + separator.length);
+  }
+  const details = [...groups].map(([motive, codes]) => `<div class="kiosk-status-justified"><strong>${escapeReportHtml(codes.join(separator))}</strong>${motive ? `<span>${escapeReportHtml(motive)}</span>` : ''}</div>`);
+  return `<td class="kiosk-status">${labels.length ? `<div>${labels.join(separator)}</div>` : ''}${details.join('')}</td>`;
+}
+
+function personHtml(person, { showMealColumn, showOvertimeColumn, useAttendancePunchLabels }, legend) {
   const schedule = person.scheduleLabel || (person.schedule
     ? `${formatWeekdaySelection(person.schedule.weekdays)} · ${formatMinuteEsMx(person.schedule.startMinute)}–${formatMinuteEsMx(person.schedule.endMinute)}`
     : 'Sin horario aplicable en la semana');
@@ -146,7 +188,9 @@ function personHtml(person, { showMealColumn, showOvertimeColumn, useAttendanceP
       : timeCellHtml(fallback);
     const meal = showMealColumn ? `<td>${punchCell('meal', cells.meal?.length ? cells.meal : '-')}</td>` : '';
     const overtime = showOvertimeColumn ? `<td class="overtime-column">${timeCellHtml(cells.overtime)}</td>` : '';
-    return `<tr><td>${escapeReportHtml(cells.day)}</td><td>${punchCell('entry', cells.entry)}</td><td>${punchCell('exit', cells.exit)}</td><td>${escapeReportHtml(cells.worked)}</td><td>${escapeReportHtml(cells.late)}</td><td${statusClass}>${escapeReportHtml(cells.status)}</td>${overtime}${meal}</tr>`;
+    const status = useAttendancePunchLabels ? kioskStatusHtml(day, cells.status, legend)
+      : `<td${statusClass}>${escapeReportHtml(cells.status)}</td>`;
+    return `<tr><td>${escapeReportHtml(cells.day)}</td><td>${punchCell('entry', cells.entry)}</td><td>${punchCell('exit', cells.exit)}</td><td>${escapeReportHtml(cells.worked)}</td><td>${escapeReportHtml(cells.late)}</td>${status}${overtime}${meal}</tr>`;
   }).join('');
   const note = person.emptyReason === 'NO_EVALUABLE'
     ? '<p class="note">Aún no hay días evaluables en esta semana.</p>'
@@ -209,8 +253,10 @@ export function buildWeeklyPunctualityReportDocument(model) {
   const title = escapeReportHtml(model.title || 'Reporte semanal de horarios y puntualidad');
   const mast = `<header class="mast"><p class="org">${escapeReportHtml(model.organizationName)}</p><h1>${title}</h1><p class="meta">${escapeReportHtml(model.weekLabel)} · Generado ${escapeReportHtml(model.generatedAtLabel)}</p></header>${summaryHtml(model.summary)}`;
   const summaryNote = model.summaryNote ? `<p class="note summary-note">${escapeReportHtml(model.summaryNote)}</p>` : '';
-  const people = (model.people || []).map((person) => personHtml(person, model)).join('') ||
+  const legend = new Map();
+  const people = (model.people || []).map((person) => personHtml(person, model, legend)).join('') ||
     `<p class="note">${escapeReportHtml(model.emptyLabel || 'No hay colaboradores para esta semana.')}</p>`;
+  const legendHtml = legend.size ? `<section class="kiosk-status-legend" aria-labelledby="kiosk-status-legend-title"><h2 id="kiosk-status-legend-title">Abreviaturas de incidencias</h2><dl>${[...legend].map(([code, name]) => `<div><dt>${escapeReportHtml(code)}</dt><dd>${escapeReportHtml(name)}</dd></div>`).join('')}</dl></section>` : '';
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${title}</title><style>
     @page{size:A4 landscape;}
     *{box-sizing:border-box;}
@@ -256,6 +302,17 @@ export function buildWeeklyPunctualityReportDocument(model) {
     td.status-INCOMPLETE,td.status-NO_SHIFT{color:#64748b;}
     td.status-COMPLETED,td.status-ON_TIME{color:#166534;font-weight:600;}
     td.status-ABSENT,td.status-LATE{color:#9a3412;font-weight:600;}
+    .kiosk-status{color:#334155;}
+    .kiosk-status-pending{color:#92400e;font-weight:600;}
+    .kiosk-status-justified{font-size:10px;line-height:1.3;}
+    .kiosk-status-justified span{display:block;}
+    .kiosk-status > div + .kiosk-status-justified{margin-top:3px;}
+    .kiosk-status-legend{margin-top:12px;padding-top:6px;border-top:1px solid #e2e8f0;break-inside:avoid;}
+    .kiosk-status-legend h2{font-size:10px;color:#334155;}
+    .kiosk-status-legend dl{display:flex;flex-wrap:wrap;gap:3px 14px;margin:4px 0 0;font-size:9px;color:#475569;}
+    .kiosk-status-legend dl div{display:flex;gap:4px;}
+    .kiosk-status-legend dt{font-weight:700;}
+    .kiosk-status-legend dd{margin:0;}
     .punch-adjustment{border-left:2px solid #c4b5fd;padding-left:5px;font-size:10px;}
     .punch-adjustment + div,td div + .punch-adjustment{margin-top:3px;}
     .person-with-evidence{break-inside:auto;}
@@ -268,7 +325,7 @@ export function buildWeeklyPunctualityReportDocument(model) {
     .person-evidence figure{display:inline-block;vertical-align:top;width:108px;margin:0 8px 4px 0;break-inside:avoid;}
     .person-evidence img{display:block;width:108px;height:72px;object-fit:contain;background:#f5f3ff;border-radius:5px;}
     .person-evidence figcaption{font-size:9px;margin-top:2px;}
-  </style></head><body>${mast}${summaryNote}${people}</body></html>`;
+  </style></head><body>${mast}${summaryNote}${people}${legendHtml}</body></html>`;
 }
 
 export function formatReportGeneratedAt(now, timeZone) {
