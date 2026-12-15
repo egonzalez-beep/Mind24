@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { prepareKioskPeriodReport, prepareKioskWeekReport } from '../src/services/kioskClockReport.service.js';
+import { exportKioskPeriodReport, exportKioskWeekPdf, kioskAttendanceReportModel, prepareKioskPeriodReport, prepareKioskWeekReport } from '../src/services/kioskClockReport.service.js';
 import { deleteKioskPunchPhoto, getKioskPunchPhoto } from '../src/services/kioskPunchPhoto.service.js';
 import {
   createKioskEmployee, getKioskClock, getKioskDailyAttendance, getKioskPunchLocation, getKioskPunchMapUrl, getPublicKioskContext, identifyKioskEmployee, recordKioskPunch,
@@ -494,12 +494,39 @@ let reportEmployees = [{
   ),
 }];
 const reportEvidence = reportEmployees[1].punches[1];
+reportEmployees.forEach(employee => {
+  employee.id = 'report-' + employee.code;
+  employee.punches.forEach(punch => { punch.id = employee.id + '-' + punch.ordinal; });
+});
 reportEvidence.originalRecordedAt = new Date('2026-03-09T10:09:00Z');
 reportEvidence.photoStatus = 'CAPTURED';
 reportEvidence.photo = { jpeg: Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]) };
 reportEmployees[0].punches[0].photoStatus = 'CAPTURED';
 reportEmployees[0].punches[1].photoStatus = 'DELETED';
+let photoBudgetOverride;
+let reportPhotoLoads = 0;
+let reportPreflights = 0;
 const reportDb = {
+  async $queryRaw(strings, pairs, organizationId, limit) {
+    assert.match(strings.join(''), /octet_length/);
+    assert.equal(organizationId, 'org-report');
+    assert.equal(limit, 251);
+    reportPreflights++;
+    const selection = new Map(JSON.parse(pairs).map(({ punchId, employeeId }) => [punchId, employeeId]));
+    const rows = reportEmployees.flatMap(employee => employee.punches.filter(punch =>
+      punch.photo?.jpeg && selection.get(punch.id) === employee.id));
+    return [photoBudgetOverride ?? { count: rows.length, bytes: rows.reduce((sum, punch) => sum + punch.photo.jpeg.length, 0), ids: rows.map(punch => punch.id) }];
+  },
+  kioskPunchPhoto: {
+    async findMany({ where }) {
+      reportPhotoLoads++;
+      const selection = new Map(where.OR.map(({ punchId, punch }) => [punchId, punch.employeeId]));
+      assert.equal(where.punch.employee.clock.organizationId, 'org-report');
+      return reportEmployees.flatMap(employee => employee.punches
+        .filter(punch => punch.photo?.jpeg && selection.get(punch.id) === employee.id)
+        .map(punch => ({ punchId: punch.id, jpeg: punch.photo.jpeg })));
+    },
+  },
   kioskAttendancePeriod: { findFirst: async () => null },
   kioskClock: {
     async updateMany({ where, data }) {
@@ -515,17 +542,22 @@ const reportDb = {
     },
   },
   kioskEmployee: {
+    async count({ where }) {
+      assert.equal(where.clockId, 'clock-report');
+      return reportEmployees.filter(employee => where.id.in.includes(employee.id)).length;
+    },
     async findMany({ where, select }) {
       assert.equal(where.clockId, 'clock-report');
       const { gte, lt, lte } = select.punches.where.recordedAt;
-      const { photo, photoStatus, ...punchFields } = select.punches.select;
+      const { id, photo, photoStatus, ...punchFields } = select.punches.select;
       assert.deepEqual(Object.keys(punchFields), ['type', 'recordedAt', 'ordinal', 'originalRecordedAt', 'isManual']);
-      assert.deepEqual(photo, photoStatus ? { select: { jpeg: true } } : undefined);
+      assert.equal(photo, undefined);
+      assert.equal(id, photoStatus);
       assert.deepEqual(Object.keys(select.attendanceAdjustments.select), [
         'date', 'action', 'incident', 'reason', 'isCatalogReason', 'overtimeMinutes', 'overtimeRevision',
       ]);
       assert.equal(select.punchKeyDigest, undefined);
-      return reportEmployees.map((employee) => ({
+      return reportEmployees.filter(employee => !where.id || where.id.in.includes(employee.id)).map((employee) => ({
         ...employee,
         punches: employee.punches.filter(({ recordedAt }) => recordedAt >= gte && recordedAt < lt && recordedAt <= lte),
       }));
@@ -585,6 +617,75 @@ reportEmployees[0].fullName = '=1+1, "Prueba"';
 const escapedCsv = await prepareKioskPeriodReport('org-report', { ...overnightPeriod, format: 'csv' }, reportDb, reportNow);
 assert.ok(escapedCsv.buffer.toString().includes('"\'=1+1, ""Prueba"""'));
 reportEmployees[0].fullName = formulaName;
+const one = await prepareKioskPeriodReport('org-report', {
+  ...overnightPeriod, format: 'csv', employeeIds: ['report-0001'],
+}, reportDb, reportNow);
+assert.match(one.buffer.toString(), /Ana <Prueba>/); // Inactiva, con historial.
+assert.doesNotMatch(one.buffer.toString(), /Carlos|Daniela/);
+const group = await prepareKioskWeekReport('org-report', '2026-03-08', reportDb, reportNow, {
+  employeeIds: ['report-0001', 'report-0002'], includePhotos: true,
+});
+assert.deepEqual(group.people.map(person => person.code), ['0001', '0002']);
+assert.equal(group.summary.collaborators, 2);
+assert.match(group.html, /data:image\/jpeg/);
+await assert.rejects(prepareKioskPeriodReport('org-report', {
+  ...overnightPeriod, format: 'csv', employeeIds: ['report-0001', 'foreign'],
+}, reportDb, reportNow), /no pertenecen/);
+
+for (const format of ['csv', 'pdf']) {
+  await prepareKioskPeriodReport('org-report', { mode: 'range', from: '2026-01-10', to: '2026-03-10', format }, reportDb, reportNow);
+  await assert.rejects(prepareKioskPeriodReport('org-report', {
+    mode: 'range', from: '2026-01-09', to: '2026-03-10', format,
+  }, reportDb, reportNow), /60 días/);
+}
+const pdfPhotos = { ...overnightPeriod, format: 'pdf', includePhotos: true };
+await prepareKioskPeriodReport('org-report', { ...pdfPhotos, from: '2026-02-09', to: '2026-03-10' }, reportDb, reportNow);
+const preflightsBefore = reportPreflights;
+await assert.rejects(prepareKioskPeriodReport('org-report', {
+  ...pdfPhotos, from: '2026-02-08', to: '2026-03-10',
+}, reportDb, reportNow), /30 días/);
+assert.equal(reportPreflights, preflightsBefore);
+photoBudgetOverride = { count: 250, bytes: 25 * 1024 * 1024, ids: [reportEvidence.id] };
+await prepareKioskPeriodReport('org-report', pdfPhotos, reportDb, reportNow);
+const binaryLoadsBefore = reportPhotoLoads;
+let renderCalls = 0;
+const renderPdf = async () => { renderCalls++; return Buffer.from('PDF'); };
+photoBudgetOverride = { count: 251, bytes: 100, ids: [] };
+await assert.rejects(exportKioskPeriodReport('org-report', pdfPhotos, reportDb, reportNow, renderPdf), /250 fotos/);
+await assert.rejects(exportKioskWeekPdf('org-report', '2026-03-08', { includePhotos: true }, reportDb, reportNow, renderPdf), /250 fotos/);
+photoBudgetOverride = { count: 250, bytes: 25 * 1024 * 1024 + 1, ids: [] };
+await assert.rejects(exportKioskPeriodReport('org-report', pdfPhotos, reportDb, reportNow, renderPdf), /25 MiB/);
+assert.equal(reportPhotoLoads, binaryLoadsBefore);
+assert.equal(renderCalls, 0);
+photoBudgetOverride = undefined;
+const pdfPeriod = { ...overnightPeriod, format: 'pdf' };
+let unlock;
+let startedRender;
+const renderStarted = new Promise(resolve => { startedRender = resolve; });
+const active = exportKioskPeriodReport('org-report', pdfPeriod, reportDb, reportNow, async () => {
+  startedRender();
+  return new Promise(resolve => { unlock = resolve; });
+});
+await renderStarted;
+await assert.rejects(exportKioskWeekPdf('org-report', '2026-03-08', {}, reportDb, reportNow, renderPdf), { code: 'RATE_LIMIT' });
+await assert.rejects(exportKioskPeriodReport('otra', pdfPeriod, reportDb, reportNow, renderPdf), { code: 'RATE_LIMIT' });
+await exportKioskPeriodReport('org-report', { ...pdfPeriod, format: 'csv' }, reportDb, reportNow);
+unlock(Buffer.from('PDF'));
+await active;
+await assert.rejects(exportKioskPeriodReport('org-report', pdfPeriod, reportDb, reportNow, async () => { throw new Error('Chromium'); }), /Chromium/);
+await exportKioskWeekPdf('org-report', '2026-03-08', {}, reportDb, reportNow, renderPdf);
+const snapshot = await kioskAttendanceReportModel('org-report', { mode: 'week', date: '2026-03-08' }, reportDb, reportNow, {
+  useClosed: false, captureEvidence: true,
+});
+const closedDb = { ...reportDb, kioskAttendancePeriod: { findFirst: async () => ({ snapshot }) } };
+const selectedClosed = await prepareKioskWeekReport('org-report', '2026-03-08', closedDb, reportNow, {
+  employeeIds: ['report-0001', 'report-0002'], includePhotos: true,
+});
+assert.deepEqual(selectedClosed.summary, group.summary);
+assert.deepEqual(selectedClosed.people.map(person => person.employeeId), ['report-0001', 'report-0002']);
+assert.match(selectedClosed.html, /data:image\/jpeg/);
+assert.doesNotMatch(selectedClosed.html, /Daniela|<th scope="col">Comida/);
+console.log('Exportación protegida: máximos inclusivos, cupos, binarios diferidos y selección de colaboradores OK (base simulada).');
 await assert.rejects(prepareKioskPeriodReport('other-org', payroll, reportDb, reportNow), { code: 'NOT_FOUND' });
 for (const [from, to] of [['2026-02-31', '2026-03-02'], ['2026-03-08', '2026-03-02'], ['2026-03-08', '2026-03-11']]) {
   await assert.rejects(prepareKioskPeriodReport('org-report', { mode: 'range', from, to, format: 'csv' }, reportDb, reportNow), { code: 'VALIDATION_ERROR' });

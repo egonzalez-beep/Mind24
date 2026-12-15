@@ -61,6 +61,7 @@ const db = {
     },
   },
   kioskEmployee: {
+    count: async ({ where }) => where.clockId === kioskClock.id && where.id.in.includes(employee.id) ? 1 : 0,
     findFirst: async ({ where }) => employee.punchKeyDigest === where.punchKeyDigest && where.clock.publicKey === publicKey ? employee : null,
     findMany: async ({ where, select }) => {
       if (where.id && (typeof where.id === 'string' ? where.id !== employee.id : !where.id.in.includes(employee.id))) return [];
@@ -75,6 +76,11 @@ const db = {
         }).map(row => project(row, select.attendanceAdjustments.select)),
       }];
     },
+  },
+  kioskPunchPhoto: {
+    findMany: async ({ where }) => records.filter(row => row.photo?.jpeg &&
+      where.OR.some(filter => filter.punchId === row.id && filter.punch.employeeId === employee.id))
+      .map(row => ({ punchId: row.id, jpeg: row.photo.jpeg })),
   },
   kioskPunch: {
     findFirst: async ({ where, select, orderBy }) => {
@@ -101,6 +107,11 @@ const db = {
   },
   async $queryRaw(strings, first, second) {
     const sql = strings.join('');
+    if (sql.includes('octet_length')) {
+      const selection = new Map(JSON.parse(first).map(({ punchId, employeeId }) => [punchId, employeeId]));
+      const photos = second === 'org' ? records.filter(row => row.photo?.jpeg && selection.get(row.id) === employee.id) : [];
+      return [{ count: photos.length, bytes: photos.reduce((sum, row) => sum + row.photo.jpeg.length, 0), ids: photos.map(row => row.id) }];
+    }
     if (sql.includes('FOR UPDATE OF employee')) {
       return first === employeeId && second === 'org'
         ? [{ createdAt: employee.createdAt, clockId: kioskClock.id, timeZone: kioskClock.timeZone, incidentReasons: kioskClock.incidentReasons }]
@@ -264,6 +275,10 @@ await assert.rejects(changePeriod({ ...closeInput, to: '2026-11-25' }), { code: 
 await assert.rejects(changeKioskAttendancePeriod({ ...admin, organizationId: 'otra' }, closeInput, db, now), { code: 'NOT_FOUND' });
 await assert.rejects(changeKioskAttendancePeriod(admin, { ...closeInput, from: '2026-11-25', to: '2026-11-25' },
   db, () => new Date('2026-11-26T22:00:00Z')), /jornadas abiertas/);
+const photoPunch = records.find(row => row.ordinal === 1);
+photoPunch.id = 'photo-original';
+photoPunch.photoStatus = 'CAPTURED';
+photoPunch.photo = { jpeg: Buffer.from([1, 2, 3]) };
 const attempts = await Promise.allSettled([changePeriod(closeInput), changePeriod(closeInput)]);
 assert.equal(attempts.filter(result => result.status === 'fulfilled').length, 1);
 assert.equal(attempts.find(result => result.status === 'rejected').reason.code, 'CONFLICT');
@@ -271,13 +286,13 @@ const closed = attempts.find(result => result.status === 'fulfilled').value;
 assert.equal(closed.history[0].actorName, admin.fullName);
 await assert.rejects(changePeriod({ ...closeInput, from: '2026-11-23' }), /ya está cerrado/);
 assert.equal((await reviewKioskAttendancePeriod('org', { ...closeRange, from: '2026-11-23' }, db, now())).overlap.from, closeRange.from);
+const longReview = { ...closeRange, from: '2026-09-01' };
+assert.equal((await reviewKioskAttendancePeriod('org', longReview, db, now())).overlap.from, closeRange.from);
+await assert.rejects(changePeriod({ ...longReview, action: 'close', acceptIncidents: true }), /ya está cerrado/);
 const frozenPeriod = { ...closeRange, mode: 'range', format: 'csv' };
 const frozen = await prepareKioskPeriodReport('org', frozenPeriod, db, now());
 const previousName = employee.fullName;
 const previousCode = employee.code;
-const photoPunch = records.find(row => row.ordinal === 1);
-photoPunch.photoStatus = 'CAPTURED';
-photoPunch.photo = { jpeg: Buffer.from([1, 2, 3]) };
 employee.fullName = 'Nuevo nombre visible';
 employee.code = '002';
 assert.deepEqual((await prepareKioskPeriodReport('org', frozenPeriod, db, now())).buffer, frozen.buffer);
@@ -286,6 +301,12 @@ assert.match(frozenPdf.html, /Corte cerrado\./);
 assert.doesNotMatch(frozenPdf.html, /Nuevo nombre visible/);
 assert.match(frozenPdf.html, /data:image\/jpeg;base64,AQID/);
 const savedPerson = periods[0].snapshot.people[0];
+const filteredFrozen = await prepareKioskPeriodReport('org', { ...frozenPeriod, employeeIds: [employeeId] }, db, now());
+assert.deepEqual(filteredFrozen.buffer, frozen.buffer);
+assert.ok(savedPerson.days.some(day => day.photoRefs.some(ref => ref.punchId === 'photo-original')));
+for (const day of savedPerson.days) delete day.photoRefs;
+const legacyIdentified = await prepareKioskPeriodReport('org', { ...frozenPeriod, format: 'pdf', includePhotos: true }, db, now());
+assert.match(legacyIdentified.html, /data:image\/jpeg;base64,AQID/);
 delete savedPerson.employeeId;
 employee.id = 'persona-distinta';
 employee.code = previousCode;
@@ -293,6 +314,9 @@ const legacyPdf = await prepareKioskPeriodReport('org', { ...frozenPeriod, forma
 assert.match(legacyPdf.html, /Se omitieron fotos de registros antiguos/);
 assert.doesNotMatch(legacyPdf.html, /data:image\/jpeg;base64,/);
 assert.deepEqual((await prepareKioskPeriodReport('org', frozenPeriod, db, now())).buffer, frozen.buffer);
+assert.doesNotMatch((await prepareKioskPeriodReport('org', {
+  ...frozenPeriod, employeeIds: ['persona-distinta'],
+}, db, now())).buffer.toString(), /Nuevo nombre visible|2026-11-24/);
 employee.id = employeeId;
 savedPerson.employeeId = employeeId;
 employee.code = previousCode;

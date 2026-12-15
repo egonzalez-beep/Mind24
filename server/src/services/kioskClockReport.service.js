@@ -10,6 +10,7 @@ import {
   summarizePunctualityReports, weeklyPunctualityPdfOptions,
 } from '../utils/workforcePunctualityReport.util.js';
 import { renderHtmlToPdfBuffer } from './pdf.service.js';
+import { KIOSK_EXPORT_LIMITS, withKioskPdfSlot } from '../utils/kioskExportLimits.js';
 
 const statusLabels = {
   ON_TIME: 'A tiempo',
@@ -97,7 +98,7 @@ function dayStatus(attendance, owned, now, justified) {
 }
 
 function buildReportDay(window, attendance, otherPunches, justified, overtime, context) {
-  const { timeZone, punchTime, now, includePhotos } = context;
+  const { timeZone, punchTime, now, captureEvidence } = context;
   const { dateKey, end } = window;
   const owned = attendance.punches;
   const last = owned.at(-1);
@@ -128,8 +129,8 @@ function buildReportDay(window, attendance, otherPunches, justified, overtime, c
     ? formatTimeEs(attendance.startAt, timeZone) + '–' + formatTimeEs(attendance.endAt, timeZone) +
       (attendance.endAt >= end ? ' (+1 día)' : '')
     : null;
-  const photos = includePhotos ? punches.flatMap((punch) => {
-    if (punch.photoStatus !== 'CAPTURED' || !punch.photo?.jpeg?.length) return [];
+  const photoRefs = captureEvidence ? punches.flatMap((punch) => {
+    if (punch.photoStatus !== 'CAPTURED' || !punch.id) return [];
     const capturedAt = punch.originalRecordedAt ?? punch.recordedAt;
     const time = punchTime.format(capturedAt);
     const date = localDateKey(capturedAt, timeZone);
@@ -138,7 +139,7 @@ function buildReportDay(window, attendance, otherPunches, justified, overtime, c
       : date + ' · ' + time;
     return [{
       label: punchLabels[punch.type] + ' · ' + captureLabel,
-      jpegBase64: Buffer.from(punch.photo.jpeg).toString('base64'),
+      punchId: punch.id,
     }];
   }) : null;
   return {
@@ -154,7 +155,7 @@ function buildReportDay(window, attendance, otherPunches, justified, overtime, c
       .map((flag) => reportIncidentLabel(flag, attendance)),
     justifiedIncidents: [...justified].map(([flag, entry]) =>
       reportIncidentLabel(flag, attendance, entry) + (attendance.flags.includes(flag) ? '' : ' (historial)')),
-    ...(includePhotos && { photos }),
+    ...(captureEvidence && { photoRefs }),
     onTime: attendance.flags.includes('ON_TIME'),
     late: attendance.flags.includes('LATE'),
     absent: attendance.flags.includes('ABSENT'),
@@ -219,7 +220,6 @@ function reportPerson(employee, windows, context) {
     timeZone: context.timeZone,
     scheduleLabel: [...hours].map(([time, weekdays]) => `${formatWeekdaySelection(weekdays)} · ${time}`).join(' | '),
     days,
-    ...(context.includePhotos && { includePhotos: true }),
     summary: {
       punctualityPct: evaluated.length ? Math.round(100 * evaluated.filter((day) => day.onTime).length / evaluated.length) : null,
       expectedCoveragePct: coverage.length ? Math.round(100 * coverage.reduce((sum, day) => sum + day.coverage, 0) / coverage.length) : null,
@@ -245,9 +245,6 @@ function resolveReportPeriod(period, clock, now) {
     if (!validCivilDate(from) || !validCivilDate(to) || from > to || to > today) {
       throw invalidPeriod('Elige un rango válido hasta hoy.');
     }
-    if (+new Date(to) - +new Date(from) >= 366 * 86_400_000) {
-      throw invalidPeriod('Elige un periodo de hasta 366 días.');
-    }
     return { from, to };
   }
   if (!validCivilDate(period.date)) throw invalidPeriod('Selecciona una fecha válida.');
@@ -263,9 +260,21 @@ function resolveReportPeriod(period, clock, now) {
   return { from: weekStart, to: weekEnd < today ? weekEnd : today, week: true };
 }
 
+function reportSnapshot(snapshot, employeeIds) {
+  if (!employeeIds) return snapshot;
+  const selected = new Set(employeeIds);
+  const people = snapshot.people.filter(({ employeeId }) => selected.has(employeeId));
+  return {
+    ...snapshot,
+    people,
+    summary: summarizePunctualityReports(people),
+    showMealColumn: snapshot.showMealColumn && people.some(({ days }) => days.some(({ cells }) => cells.meal?.length)),
+  };
+}
+
 function mergeClosedReportPhotos(snapshot, people = []) {
   const evidence = new Map(people.map(({ employeeId, days }) =>
-    [employeeId, new Map(days.map(day => [day.dateKey, day.photos]))]));
+    [employeeId, new Map(days.map(day => [day.dateKey, day.photoRefs]))]));
   const hasUnidentifiedPeople = snapshot.people.some(person => !person.employeeId);
   return {
     ...snapshot,
@@ -277,16 +286,17 @@ function mergeClosedReportPhotos(snapshot, people = []) {
     }),
     people: snapshot.people.map(person => ({
       ...person,
-      includePhotos: Boolean(person.employeeId),
       days: person.days.map(day => ({
         ...day,
-        photos: person.employeeId ? evidence.get(person.employeeId)?.get(day.dateKey) ?? [] : [],
+        photoRefs: person.employeeId ? day.photoRefs ?? evidence.get(person.employeeId)?.get(day.dateKey) ?? [] : [],
       })),
     })),
   };
 }
 
-export async function kioskAttendanceReportModel(organizationId, period, db, now, includePhotos = false, useClosed = true) {
+export async function kioskAttendanceReportModel(organizationId, period, db, now, {
+  captureEvidence = false, useClosed = true, exportFormat, employeeIds,
+} = {}) {
   const clock = await db.kioskClock.findUnique({
     where: { organizationId },
     select: { id: true, timeZone: true, payrollWeekEnd: true, organization: { select: { name: true } } },
@@ -296,14 +306,34 @@ export async function kioskAttendanceReportModel(organizationId, period, db, now
   }
   const { timeZone } = clock;
   const { from, to, week } = resolveReportPeriod(period, clock, now);
+  const dayCount = (+new Date(to) - +new Date(from)) / 86_400_000 + 1;
+  if (!exportFormat && dayCount > 366) throw invalidPeriod('Elige un periodo de hasta 366 días.');
+  if (exportFormat) {
+    const maxDays = exportFormat === 'csv' ? KIOSK_EXPORT_LIMITS.csvDays
+      : captureEvidence ? KIOSK_EXPORT_LIMITS.photoDays : KIOSK_EXPORT_LIMITS.pdfDays;
+    if (dayCount > maxDays) {
+      throw invalidPeriod(captureEvidence
+        ? `Los reportes con fotografías admiten un máximo de ${maxDays} días. Reduce el periodo o desactiva las fotografías.`
+        : `El periodo no puede superar ${maxDays} días. Selecciona un rango más corto.`);
+    }
+    if (employeeIds) {
+      employeeIds = [...new Set(employeeIds)];
+      const matching = await db.kioskEmployee.count({ where: { clockId: clock.id, id: { in: employeeIds } } });
+      if (!employeeIds.length || matching !== employeeIds.length) {
+        throw invalidPeriod('La selección contiene colaboradores que no pertenecen a este reloj.');
+      }
+    }
+  }
   const closed = useClosed && await db.kioskAttendancePeriod.findFirst({
     where: { clockId: clock.id, from: new Date(from), to: new Date(to), closedAt: { not: null } },
     select: { snapshot: true },
   });
-  if (closed && !includePhotos) return closed.snapshot;
-  const closedEmployeeIds = closed ? closed.snapshot.people.map(person => person.employeeId).filter(Boolean) : null;
-  if (closedEmployeeIds?.length === 0) return mergeClosedReportPhotos(closed.snapshot);
-  const dayCount = (+new Date(to) - +new Date(from)) / 86_400_000 + 1;
+  const snapshot = closed ? reportSnapshot(closed.snapshot, employeeIds) : null;
+  if (snapshot && !captureEvidence) return snapshot;
+  const legacyIds = snapshot?.people.filter(person =>
+    person.employeeId && person.days.some(day => !Array.isArray(day.photoRefs))).map(person => person.employeeId);
+  if (legacyIds?.length === 0) return mergeClosedReportPhotos(snapshot);
+  const scopedIds = legacyIds ?? employeeIds;
   const boundaries = Array.from({ length: dayCount + 3 }, (_, index) => {
     const dateKey = addDaysToDateKey(from, index - 1);
     return { dateKey, start: localMidnightUtc(dateKey, timeZone) };
@@ -314,7 +344,7 @@ export async function kioskAttendanceReportModel(organizationId, period, db, now
   const employees = await db.kioskEmployee.findMany({
     where: {
       clockId: clock.id, createdAt: { lt: end, lte: now },
-      ...(closedEmployeeIds && { id: { in: closedEmployeeIds } }),
+      ...(scopedIds && { id: { in: scopedIds } }),
     },
     orderBy: [{ fullName: 'asc' }, { code: 'asc' }],
     select: {
@@ -323,8 +353,8 @@ export async function kioskAttendanceReportModel(organizationId, period, db, now
       punches: {
         where: { recordedAt: { gte: windows[0].start, lt: followingEnd, lte: now } },
         orderBy: kioskPunchOrder,
-        select: includePhotos
-          ? { ...kioskAttendancePunchFields, photoStatus: true, photo: { select: { jpeg: true } } }
+        select: captureEvidence
+          ? { ...kioskAttendancePunchFields, id: true, photoStatus: true }
           : kioskAttendancePunchFields,
       },
       attendanceAdjustments: {
@@ -337,7 +367,7 @@ export async function kioskAttendanceReportModel(organizationId, period, db, now
   const punchTime = new Intl.DateTimeFormat('es-MX', {
     timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   });
-  const context = { timeZone, punchTime, now, includePhotos, atMinute: kioskMinuteLookup(timeZone) };
+  const context = { timeZone, punchTime, now, captureEvidence, atMinute: kioskMinuteLookup(timeZone) };
   const people = employees.map((employee) => reportPerson(employee, windows, context)).filter(Boolean);
   const dateFormat = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeZone: 'UTC' });
   const rangeLabel = from === to ? dateFormat.format(new Date(from)) : dateFormat.formatRange(new Date(from), new Date(to));
@@ -352,11 +382,71 @@ export async function kioskAttendanceReportModel(organizationId, period, db, now
     showOvertimeColumn: true,
     people,
   };
-  return closed ? mergeClosedReportPhotos(closed.snapshot, people) : model;
+  return snapshot ? mergeClosedReportPhotos(snapshot, people) : model;
 }
 
-export async function prepareKioskWeekReport(organizationId, week, db = prisma, now = new Date(), { includePhotos = false } = {}) {
-  const model = await kioskAttendanceReportModel(organizationId, { mode: 'week', date: week }, db, now, includePhotos);
+async function loadReportPhotos(organizationId, model, db) {
+  const requested = new Map();
+  for (const { employeeId, days } of model.people) {
+    if (!employeeId) continue;
+    for (const day of days) {
+      for (const { punchId } of day.photoRefs ?? []) requested.set(punchId, employeeId);
+    }
+  }
+  const photos = new Map();
+  if (requested.size) {
+    const pairs = JSON.stringify([...requested].map(([punchId, employeeId]) => ({ punchId, employeeId })));
+    const { photoCount, photoBytes } = KIOSK_EXPORT_LIMITS;
+    const [budget] = await db.$queryRaw`
+      SELECT count(*) AS "count", COALESCE(sum(sized.bytes), 0) AS "bytes", array_agg(sized.id) AS "ids"
+      FROM (
+        SELECT punch.id, octet_length(photo."jpeg") AS bytes
+        FROM jsonb_to_recordset(${pairs}::jsonb) AS req("punchId" text, "employeeId" text)
+        JOIN "KioskPunch" punch ON punch.id = req."punchId" AND punch."employeeId" = req."employeeId"
+        JOIN "KioskEmployee" employee ON employee.id = punch."employeeId"
+        JOIN "KioskClock" clock ON clock.id = employee."clockId"
+        JOIN "KioskPunchPhoto" photo ON photo."punchId" = punch.id
+        WHERE clock."organizationId" = ${organizationId} AND punch."photoStatus" = 'CAPTURED'
+        LIMIT ${photoCount + 1}
+      ) AS sized
+    `;
+    if (Number(budget.count) > photoCount || Number(budget.bytes) > photoBytes) {
+      throw invalidPeriod(`El reporte supera el límite de fotografías (${photoCount} fotos o ${photoBytes / (1024 * 1024)} MiB). Reduce el periodo o selecciona menos colaboradores.`);
+    }
+    // Photo bytes are immutable after the punch is created. Deleted photos can only reduce this budget.
+    const rows = budget.ids?.length ? await db.kioskPunchPhoto.findMany({
+      where: {
+        punch: { photoStatus: 'CAPTURED', employee: { clock: { organizationId } } },
+        OR: budget.ids.map(punchId => ({ punchId, punch: { employeeId: requested.get(punchId) } })),
+      },
+      select: { punchId: true, jpeg: true },
+    }) : [];
+    for (const { punchId, jpeg } of rows) photos.set(punchId, Buffer.from(jpeg).toString('base64'));
+  }
+  return {
+    ...model,
+    people: model.people.map(person => ({
+      ...person,
+      includePhotos: Boolean(person.employeeId),
+      days: person.days.map(day => ({
+        ...day,
+        photos: person.employeeId ? (day.photoRefs ?? []).flatMap(({ punchId, label }) =>
+          requested.get(punchId) === person.employeeId && photos.has(punchId) ? [{ label, jpegBase64: photos.get(punchId) }] : []) : [],
+      })),
+    })),
+  };
+}
+
+async function exportModel(organizationId, period, db, now) {
+  const captureEvidence = period.format === 'pdf' && period.includePhotos === true;
+  const model = await kioskAttendanceReportModel(organizationId, period, db, now, {
+    captureEvidence, exportFormat: period.format, employeeIds: period.employeeIds,
+  });
+  return captureEvidence ? loadReportPhotos(organizationId, model, db) : model;
+}
+
+export async function prepareKioskWeekReport(organizationId, week, db = prisma, now = new Date(), options = {}) {
+  const model = await exportModel(organizationId, { ...options, mode: 'week', date: week, format: 'pdf' }, db, now);
   return { ...model, html: buildWeeklyPunctualityReportDocument(model), filename: `mind24-checadas-${model.from}.pdf` };
 }
 
@@ -367,8 +457,8 @@ function csvCell(value) {
 }
 
 export async function prepareKioskPeriodReport(organizationId, period, db = prisma, now = new Date()) {
-  const { format, includePhotos = false } = period;
-  const model = await kioskAttendanceReportModel(organizationId, period, db, now, format === 'pdf' && includePhotos);
+  const { format } = period;
+  const model = await exportModel(organizationId, period, db, now);
   const filename = `mind24-checadas-${model.from}-${model.to}.${format}`;
   if (format === 'pdf') {
     const html = buildWeeklyPunctualityReportDocument({
@@ -398,13 +488,17 @@ export async function prepareKioskPeriodReport(organizationId, period, db = pris
   return { filename, buffer };
 }
 
-export async function exportKioskPeriodReport(organizationId, period) {
-  const { filename, buffer, html } = await prepareKioskPeriodReport(organizationId, period);
-  return { filename, buffer: buffer ?? await renderHtmlToPdfBuffer(html, weeklyPunctualityPdfOptions()) };
+export async function exportKioskPeriodReport(organizationId, period, db = prisma, now = new Date(), render = renderHtmlToPdfBuffer) {
+  if (period.format === 'csv') return prepareKioskPeriodReport(organizationId, period, db, now);
+  return withKioskPdfSlot(organizationId, async () => {
+    const { filename, html } = await prepareKioskPeriodReport(organizationId, period, db, now);
+    return { filename, buffer: await render(html, weeklyPunctualityPdfOptions()) };
+  });
 }
 
-export async function exportKioskWeekPdf(organizationId, week, options) {
-  const { html, filename } = await prepareKioskWeekReport(organizationId, week, prisma, new Date(), options);
-  const buffer = await renderHtmlToPdfBuffer(html, weeklyPunctualityPdfOptions());
-  return { buffer, filename };
+export async function exportKioskWeekPdf(organizationId, week, options, db = prisma, now = new Date(), render = renderHtmlToPdfBuffer) {
+  return withKioskPdfSlot(organizationId, async () => {
+    const { html, filename } = await prepareKioskWeekReport(organizationId, week, db, now, options);
+    return { filename, buffer: await render(html, weeklyPunctualityPdfOptions()) };
+  });
 }

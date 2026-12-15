@@ -4,6 +4,7 @@ import { prisma } from '../db/client.js';
 import { resolveOrganizationIanaTimezone } from './organizationTimezone.service.js';
 import { kioskPunchPhotoData, requiresKioskPunchPhoto } from './kioskPunchPhoto.service.js';
 import { addDaysToDateKey, localDateKey, utcRangeForLocalDateInclusive } from './remoteWorkSessionHistory.service.js';
+import { KIOSK_EXPORT_LIMITS } from '../utils/kioskExportLimits.js';
 import {
   KIOSK_INCIDENT_REASONS_LIMIT, KIOSK_INCIDENT_REASON_MAX_LENGTH, KIOSK_NEXT_PUNCH,
   kioskAdjustmentFields, kioskAttendanceForDay, kioskAttendancePunchFields,
@@ -251,6 +252,7 @@ export async function getKioskClock(organizationId, db = prisma, now = new Date(
   return {
     ...clock,
     today,
+    exportLimits: KIOSK_EXPORT_LIMITS,
     employees: clock.employees.map(({ punches, schedules, restDates, ...employee }) => {
       const versions = schedules.filter((schedule, index) => !sameKioskSchedule(schedule, schedules[index + 1])).map(kioskScheduleDto);
       const current = versions.find((version) => version.effectiveOn <= today) ?? null;

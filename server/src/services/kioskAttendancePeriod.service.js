@@ -94,7 +94,9 @@ export async function changeKioskAttendancePeriod(admin, input, db = prisma, now
     if (input.to >= localDateKey(current, clock.timeZone)) {
       throw periodError('CONFLICT', 'Solo se pueden cerrar periodos que ya terminaron.');
     }
-    const model = await kioskAttendanceReportModel(admin.organizationId, { mode: 'range', from: input.from, to: input.to }, tx, current, false, false);
+    const model = await kioskAttendanceReportModel(admin.organizationId, { mode: 'range', from: input.from, to: input.to }, tx, current, {
+      useClosed: false, captureEvidence: true,
+    });
     if (await findOverlap(tx, clock.id, range)) {
       throw periodError('CONFLICT', 'El rango coincide con un periodo que ya está cerrado.');
     }

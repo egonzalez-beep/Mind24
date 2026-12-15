@@ -403,6 +403,16 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-export-field :is(input,select,.rec-cand-form-picker-trigger){min-width:0;width:100%;}
 .kiosk-export-dialog:not(.rec-cand-form--pickers) [data-rec-form-date]{display:none;}
 .kiosk-export-period{margin:0;padding:8px 10px;border-radius:8px;background:#f4ebfc;color:#59238c;font-size:12px;font-weight:700;}
+.kiosk-export-limits{margin:-5px 0 0;color:var(--kiosk-muted);font-size:12px;}
+.kiosk-export-limits[data-over-limit]{color:#9b3324;}
+.kiosk-export-employees{min-width:0;border:1px solid var(--kiosk-line);border-radius:9px;padding:5px 8px;}
+.kiosk-export-employees summary{width:100%;min-height:34px;justify-content:space-between;flex-wrap:wrap;}
+.kiosk-export-employees summary [data-selected]{margin-inline-start:auto;color:var(--kiosk-muted);font-weight:500;}
+.kiosk-export-employees-body{display:grid;gap:6px;min-width:0;margin:0;padding:5px 0;border:0;}
+.kiosk-export-employee-list{max-height:min(180px,30dvh);overflow:auto;scrollbar-width:thin;scrollbar-color:var(--purple-border) transparent;}
+.kiosk-export-employee-list label{display:flex;align-items:center;gap:8px;padding:6px 4px;border-radius:6px;overflow-wrap:anywhere;font-size:12px;cursor:pointer;}
+.kiosk-export-employee-list label:hover{background:var(--purple-light);}
+.kiosk-export-employee-list input{flex:none;accent-color:var(--kiosk-accent);}
 .kiosk-export-actions{display:inline-flex;align-items:stretch;}
 .kiosk-export-actions .kiosk-primary{border-radius:10px 0 0 10px;}
 .kiosk-export-actions .kiosk-export-photos{width:42px;border-radius:0 10px 10px 0;border-inline-start:0;}
@@ -6028,6 +6038,14 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                   </div>
                 </div>
                 <p class="kiosk-export-period" id="kiosk-export-period" aria-live="polite"></p>
+                <p class="kiosk-export-limits" id="kiosk-export-limits" role="status"></p>
+                <details class="kiosk-export-employees kiosk-fold" id="kiosk-export-employees" onkeydown="kioskExportEmployeesKey(event)">
+                  <summary><span>Colaboradores</span><span data-selected>Todos los colaboradores</span><svg class="kiosk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+                  <fieldset class="kiosk-export-employees-body" aria-label="Colaboradores para la descarga">
+                    <input type="search" id="kiosk-export-employee-search" class="form-input" placeholder="Buscar por nombre o número" aria-label="Buscar por nombre o número" oninput="kioskRenderExportEmployees()">
+                    <div class="kiosk-export-employee-list" id="kiosk-export-employee-list" onchange="kioskSelectExportEmployee(event)"></div>
+                  </fieldset>
+                </details>
                 <details class="kiosk-period-review kiosk-fold" id="kiosk-period-review">
                   <summary>Incidencias pendientes <span class="kiosk-period-count" id="kiosk-period-count" hidden></span><svg class="kiosk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
                   <div class="kiosk-adjustment-fold-content">
@@ -8231,6 +8249,9 @@ let kioskIncidentReasons=[];
 let kioskIncidentReasonsSaving=false;
 let kioskCalendarMonth='';
 let kioskExportRequest=null;
+let kioskExportLimits=null;
+let kioskExportEmployees=[];
+const kioskExportEmployeeIds=new Set();
 let kioskPayrollWeekEnd=null;
 let kioskPayrollSaving=false;
 let kioskPeriodReview=null;
@@ -8363,6 +8384,48 @@ function kioskExportPeriod(form){
   return {mode,date,from:tcMetricsAddDaysYmd(end,-6),to:end<kioskDayToday?end:kioskDayToday};
 }
 
+function kioskExportEmployeesKey(event){
+  const details=event.currentTarget;
+  if(event.key==='Escape'&&details.open){
+    event.preventDefault();
+    event.stopPropagation();
+    details.open=false;
+    details.querySelector('summary').focus({preventScroll:true});
+  }
+}
+
+function kioskUpdateExportEmployeeSummary(){
+  const selected=kioskExportEmployeeIds.size;
+  const details=document.getElementById('kiosk-export-employees');
+  details.querySelector('[data-selected]').textContent=selected===0?'Todos los colaboradores'
+    :selected===1?'1 seleccionado':selected+' seleccionados';
+  details.querySelector('[data-all]').checked=selected===0;
+}
+
+function kioskRenderExportEmployees(){
+  const list=document.getElementById('kiosk-export-employee-list');
+  const normalize=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const query=normalize(document.getElementById('kiosk-export-employee-search').value.trim());
+  const matches=kioskExportEmployees.filter(person=>normalize(person.fullName).includes(query)||normalize(person.code).includes(query));
+  list.innerHTML='<label><input type="checkbox" data-all>Todos los colaboradores</label>'+
+    (matches.map(person=>'<label><input type="checkbox" data-id="'+tcEsc(person.id)+'"'+
+      (kioskExportEmployeeIds.has(person.id)?' checked':'')+'><span>'+tcEsc(person.fullName)+' · '+tcEsc(person.code)+
+      (!person.isActive?' · Inactivo':'')+'</span></label>').join('')||'<p class="rec-cand-ms-empty">Sin coincidencias</p>');
+  kioskUpdateExportEmployeeSummary();
+}
+
+function kioskSelectExportEmployee(event){
+  const input=event.target;
+  if(input.hasAttribute('data-all')){
+    kioskExportEmployeeIds.clear();
+    event.currentTarget.querySelectorAll('[data-id]').forEach(box=>{box.checked=false;});
+  }else if(input.dataset.id){
+    if(input.checked) kioskExportEmployeeIds.add(input.dataset.id);
+    else kioskExportEmployeeIds.delete(input.dataset.id);
+  }
+  kioskUpdateExportEmployeeSummary();
+}
+
 function kioskOpenExport(){
   const date=document.getElementById('kiosk-day-date').value;
   if(!date||kioskExportRequest) return;
@@ -8371,6 +8434,9 @@ function kioskOpenExport(){
   const form=dialog.querySelector('form');
   recCandFormConfigurePickers(dialog,typeof HTMLElement.prototype.showPopover==='function');
   form.reset();
+  kioskExportEmployeeIds.clear();
+  document.getElementById('kiosk-export-employees').open=false;
+  kioskRenderExportEmployees();
   form.elements.period.value=kioskPayrollWeekEnd?'payroll':'week';
   form.elements.from.value=tcMetricsWeekStartYmd(date);
   form.elements.to.value=date;
@@ -8437,6 +8503,7 @@ function kioskSyncExport(){
   const photos=document.getElementById('kiosk-export-photos');
   if(!pdf) photos.setAttribute('aria-pressed','false');
   photos.disabled=busy;
+  document.querySelector('#kiosk-export-employees fieldset').disabled=busy;
   const period=kioskExportPeriod(form);
   const caption=document.getElementById('kiosk-export-period');
   const valid=period?.from&&period.to&&period.from<=period.to&&period.to<=kioskDayToday;
@@ -8452,7 +8519,16 @@ function kioskSyncExport(){
     caption.textContent='Selecciona un rango válido hasta hoy.';
   }
   const download=document.getElementById('kiosk-export-download');
-  download.disabled=busy||!valid;
+  const includePhotos=pdf&&photos.getAttribute('aria-pressed')==='true';
+  const maxDays=kioskExportLimits?.[includePhotos?'photoDays':pdf?'pdfDays':'csvDays'];
+  const days=valid?(Date.parse(period.to)-Date.parse(period.from))/86400000+1:0;
+  const overLimit=Boolean(maxDays&&days>maxDays);
+  const limits=document.getElementById('kiosk-export-limits');
+  limits.toggleAttribute('data-over-limit',overLimit);
+  limits.textContent=!maxDays?'No se pudieron cargar los límites de descarga.'
+    :overLimit?('Máximo '+maxDays+' días. Reduce el periodo'+(includePhotos?' o desactiva las fotografías.':'.'))
+    :'Hasta '+maxDays+' días'+(includePhotos?' · '+kioskExportLimits.photoCount+' fotos y '+kioskExportLimits.photoBytes/(1024*1024)+' MiB.':'.');
+  download.disabled=busy||!valid||!maxDays||overLimit;
   download.textContent=kioskExportRequest?'Descargando…':pdf?'Descargar PDF':'Descargar CSV';
   kioskSyncPeriodReview();
 }
@@ -8660,6 +8736,7 @@ async function kioskDownloadAttendance(event){
   const {mode,date,from,to}=kioskExportPeriod(form);
   const format=form.elements.format.value;
   const query=new URLSearchParams(mode==='range'?{mode,from,to,format}:{mode,date,format});
+  for(const id of kioskExportEmployeeIds) query.append('employeeIds',id);
   if(format==='pdf'&&document.getElementById('kiosk-export-photos').getAttribute('aria-pressed')==='true') query.set('includePhotos','1');
   const errorBox=document.getElementById('kiosk-export-error');
   const controller=new AbortController();
@@ -8766,6 +8843,9 @@ function kioskOnShow(){
   document.getElementById('kiosk-day').removeAttribute('aria-busy');
   kioskDayToday='';
   kioskPayrollWeekEnd=null;
+  kioskExportLimits=null;
+  kioskExportEmployees=[];
+  kioskExportEmployeeIds.clear();
   kioskIncidentReasons=[];
   kioskSyncDayControls();
   kioskRefresh();
@@ -8846,6 +8926,8 @@ function kioskRender(clock){
   if(!clock) return;
   kioskClockToday=clock.today??kioskDayToday;
   kioskPayrollWeekEnd=clock.payrollWeekEnd??null;
+  kioskExportLimits=clock.exportLimits??null;
+  kioskExportEmployees=clock.employees;
   kioskIncidentReasons=clock.incidentReasons??[];
   const url=new URL('/reloj-checador',location.origin);
   url.hash=clock.publicKey;

@@ -83,9 +83,14 @@ const punchTime = {
   time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
   nextDay: z.boolean(),
 };
+const exportEmployeeIds = z.preprocess(
+  value => typeof value === 'string' ? [value] : value,
+  z.array(z.string().trim().min(1).max(64)).nonempty().optional(),
+);
 const exportOptions = z.object({
   format: z.enum(['csv', 'pdf']),
   includePhotos: z.enum(['0', '1']).optional(),
+  employeeIds: exportEmployeeIds,
 });
 const civilDate = z.string().length(10);
 const attendancePeriodRange = z.object({
@@ -208,11 +213,12 @@ kioskClockOrgRoutes.delete('/punches/:id/photo', async (req, res, next) => {
 
 kioskClockOrgRoutes.get('/weekly/export', async (req, res, next) => {
   try {
-    const { week, includePhotos } = z.object({
+    const { week, includePhotos, employeeIds } = z.object({
       week: z.string().length(10),
       includePhotos: z.enum(['0', '1']).optional(),
+      employeeIds: exportEmployeeIds,
     }).parse(req.query);
-    const { buffer, filename } = await exportKioskWeekPdf(req.kioskOrganizationId, week, { includePhotos: includePhotos === '1' });
+    const { buffer, filename } = await exportKioskWeekPdf(req.kioskOrganizationId, week, { includePhotos: includePhotos === '1', employeeIds });
     res.type('pdf').attachment(filename).send(buffer);
   } catch (error) {
     next(error);
