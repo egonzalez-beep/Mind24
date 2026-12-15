@@ -301,7 +301,10 @@ console.log('\n=== Fecha terminal del historial ===\n');
       && !/changedBy|fromStage|novedad|notes|candidate|vacancy|application/.test(eventSelect),
     'los eventos del expediente solo traen id, instante y clave de etapa',
   );
-  check(!/stageEvents/.test(serializeFn) && (detailFn.match(/stageEvents:/g) || []).length === 1, 'el JSON no expone stageEvents y no hay una consulta por postulación');
+  const serializedFields = serializeFn.slice(serializeFn.indexOf('return {'));
+  check(!/stageEvents/.test(serializedFields) && /historyHiredAt/.test(serializedFields)
+    && (detailFn.match(/stageEvents:/g) || []).length === 1,
+  'el expediente expone la fecha de contratación previa sin exponer stageEvents ni consultar por postulación');
 }
 
 function createMemoryDb({ locking = false } = {}) {
@@ -1417,6 +1420,7 @@ check(!/lockRecruitmentCandidateForProcessChange/.test(candidateCreateSvc), 'el 
 check(/recKanbanPlaceDeclinedApplication\(applicationId/.test(indexHtml) && !/recKanbanLoad\(/.test(indexHtml.slice(indexHtml.indexOf('async function recCandConfirmDecline'), indexHtml.indexOf('function recCandOpenArchiveDialog'))), 'declinar mueve la tarjeta a Declinó sin recargar el tablero');
 const historyAside = indexHtml.slice(indexHtml.indexOf('function recCandHistoryAsideHtml'), indexHtml.indexOf('function recCandFmtEmploymentStart'));
 check(historyAside.includes("declined?app.closedAt:(app.terminalOutcomeAt||app.closedAt)")
+  && historyAside.includes("isExit?app.historyHiredAt:terminal")
   && historyAside.includes("declined?'Fecha de cierre':isHired?'Fecha de contratación':'Fecha de última etapa'"),
 'Declinó conserva su cierre y Contratado o Descartado muestran su propia fecha de etapa');
 check(

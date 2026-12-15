@@ -211,8 +211,8 @@ check(
   'editar ingreso permitido también en Baja',
 );
 check(
-  /isExit\?'Baja'/.test(indexHtml)
-    && /Contratación previa/.test(indexHtml)
+  /data-history-kind="exit"/.test(indexHtml)
+    && /isExit\?'Contratado'/.test(indexHtml)
     && /EMPLOYMENT_EXIT/.test(indexHtml),
   'historial muestra Baja con antecedente de contratación',
 );
@@ -540,11 +540,11 @@ if (!executablePath) {
     });
     await Promise.all([p1, p2]);
     const blockA = document.querySelector('[data-app-id="app-a"]');
-    const historyItemA = blockA?.closest('.rec-cand-history-item');
+    const exitCard = blockA?.closest('.rec-cand-history-content')?.querySelector('[data-history-kind="exit"]');
     const afterSave = {
       exitClosed: !exitModal || exitModal.classList.contains('hidden'),
       fichaAfterSave: !detail.classList.contains('hidden'),
-      hasExitDetails: historyItemA?.querySelector('.rec-hire-exit-details time')?.dateTime === '2026-11-20',
+      hasExitDetails: exitCard?.querySelector('.rec-hire-exit-details time')?.dateTime === '2026-11-20',
       noExitBtn: !!(blockA && !blockA.querySelector('.rec-hire-exit-btn')),
       appBUntouched: !st.detailCandidate.applications[1].employmentExit,
       appAHasExit: !!st.detailCandidate.applications[0].employmentExit,

@@ -86,6 +86,7 @@ function candidate() {
         applicationId: 'app-exit',
         appliedAt: '2026-08-02T15:00:00.000Z',
         terminalOutcomeAt: '2026-11-14T18:00:00.000Z',
+        historyHiredAt: '2026-08-11T16:00:00.000Z',
         employmentStartDate: '2026-08-11',
         employmentExit: { exitDate: '2026-11-12', reason: 'Fin de contrato', underWarranty: false },
         closureOutcome: null,
@@ -251,7 +252,7 @@ if (!executablePath) {
     });
     check(
       history.declinedOutcome === 'Declinó'
-        && history.declinedPeriod === 'Inicio: 03/10/2026'
+        && history.declinedPeriod === 'Fecha de inicio: 03/10/2026'
         && history.declinedDate === 'Fecha de cierre: 09/11/2026'
         && history.declinedStage === 'Última etapa: Finalista'
         && history.declinedReason === 'Motivo: Otro'
@@ -260,7 +261,7 @@ if (!executablePath) {
     );
     check(
       history.rejectedOutcome === 'Descartado'
-        && history.rejectedPeriod === 'Inicio: 02/10/2026'
+        && history.rejectedPeriod === 'Fecha de inicio: 02/10/2026'
         && history.rejectedStage === 'Última etapa: Descartado'
         && history.rejectedReason === 0,
       'un histórico sin closedAt no inventa cierre ni motivo',
@@ -276,10 +277,21 @@ if (!executablePath) {
       host.style.width = '320px';
       host.innerHTML = recCandHistoryAsideHtml(closed);
       document.body.appendChild(host);
+      const content = host.querySelector('.rec-cand-history-content');
+      const earlier = content.querySelector('.rec-cand-history-earlier');
+      const onlyLatestVisible = !earlier.open && content.firstElementChild.dataset.historyKind === 'exit'
+        && earlier.querySelector('.rec-cand-history-item').getClientRects().length === 0;
+      const summary = earlier.querySelector('summary');
+      summary.click();
+      const expanded = earlier.open && earlier.querySelector('.rec-cand-history-item').getClientRects().length > 0;
+      summary.click();
+      const collapsed = !earlier.open;
+      summary.click();
       const item = (title) => [...host.querySelectorAll('.rec-cand-history-item')].find((node) => node.textContent.includes(title));
       const hired = item('Coordinación');
       const rejected = item('Fecha de última etapa: 09/11/2026');
-      const exit = item('Técnico');
+      const exit = content.querySelector('[data-history-kind="exit"]');
+      const employment = [...content.querySelectorAll('[data-history-kind="process"]')].find((node) => node.textContent.includes('Técnico'));
       const hiredOutcome = hired.querySelector('.rec-cand-history-outcome');
       const rejectedOutcome = rejected.querySelector('.rec-cand-history-outcome');
       const hiredTime = hired.querySelector('.rec-cand-history-date time');
@@ -304,12 +316,16 @@ if (!executablePath) {
         midnightBefore: recCandFmtTerminalDate('2026-11-09T05:30:00.000Z', 'America/Mexico_City'),
         midnightAfter: recCandFmtTerminalDate('2026-11-09T06:30:00.000Z', 'America/Mexico_City'),
         repeated: (hired.textContent.match(/08\/11\/2026/g) || []).length,
-        startKept: hired.querySelector('.rec-cand-history-period').textContent.startsWith('Inicio: '),
+        startKept: hired.querySelector('.rec-cand-history-period').textContent.startsWith('Fecha de inicio: '),
         vacancyTitles: [...host.querySelectorAll('.rec-cand-aside-row-title')].map((node) => node.textContent),
         exitOrder: [...exit.children].map((node) => node.textContent),
         exitDate: exit.querySelector('.rec-hire-exit-details time').getAttribute('datetime'),
+        employment: employment.textContent,
+        onlyLatestVisible, expanded, collapsed,
+        historyOrder: [...content.querySelectorAll('.rec-cand-history-item')].slice(0, 2).map((card) => card.querySelector('.rec-cand-aside-row-title').textContent),
         interviewsKept: dateBeforeInterviews && opened && toggle.getAttribute('aria-expanded') === 'false'
-          && !interviews.querySelector('.rec-cand-interviews-add'),
+          && !!toggle.querySelector('svg') && !interviews.querySelector('.rec-cand-interviews-add')
+          && hired.querySelector('.rec-cand-history-interviews-empty').textContent === 'Sin entrevistas',
         companyKept: hired.textContent.includes('Coordinación de almacén'),
         activeTimes: (recCandHistoryAsideHtml(recCandPartitionApplications([{
           applicationId: 'open-1',
@@ -329,10 +345,13 @@ if (!executablePath) {
       && dates.startKept && dates.companyKept && dates.activeTimes === 0
       && dates.vacancyTitles.filter((title) => title === 'Auxiliar de patio').length === 2,
     'la fecha es secundaria y la vacante repetida conserva dos procesos sin duplicar fechas en el título');
-    check(dates.exitOrder[1].startsWith('Inicio: ') && dates.exitOrder[2] === 'Contratación previa'
-      && dates.exitOrder[3].includes('Fecha de ingreso:') && dates.exitOrder[4] === 'Última etapa: Baja'
-      && dates.exitOrder[5].includes('Motivo: Fin de contrato') && dates.exitDate === '2026-11-12',
-    'Baja muestra el ingreso, la última etapa y la fecha efectiva con su motivo');
+    check(dates.exitOrder[1] === 'Movimiento: Baja' && dates.exitOrder[2].includes('Motivo: Fin de contrato')
+      && dates.exitDate === '2026-11-12' && dates.employment.includes('Último estatus: Contratado')
+      && dates.employment.includes('Fecha de ingreso:') && !dates.employment.includes('Fecha de baja:'),
+    'Baja conserva la fecha efectiva y el motivo en una tarjeta separada de Contratado');
+    check(dates.onlyLatestVisible && dates.expanded && dates.collapsed
+      && dates.historyOrder.join('|') === 'Técnico de planta|Auxiliar de patio',
+    'el movimiento más reciente queda visible y los anteriores se despliegan y contraen');
     check(dates.interviewsKept, 'Entrevistas queda debajo de la fecha y se puede abrir y cerrar en el historial');
 
     const widths = {};
@@ -340,7 +359,7 @@ if (!executablePath) {
       await page.setViewport({ width, height: 800 });
       widths[width] = await page.evaluate((viewport) => {
         const host = document.getElementById('rec-hist-dates');
-        host.style.width = `${Math.max(280, viewport - 32)}px`;
+        host.style.width = `${Math.min(360, viewport - 168)}px`;
         const card = host.getBoundingClientRect();
         const item = host.querySelector('.rec-cand-history-item');
         return {

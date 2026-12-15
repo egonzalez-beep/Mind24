@@ -150,6 +150,9 @@ function serializeCandidateApplicationEmploymentExit(row) {
 
 function serializeCandidateApplicationProcess(row) {
   const employmentStartDate = serializeEmploymentStartDateValue(row.employmentStartDate);
+  const historyHiredAt = row.stage.key === 'EMPLOYMENT_EXIT'
+    ? row.stageEvents?.findLast((event) => event.toStage?.key === 'HIRED')?.createdAt
+    : null;
   return {
     applicationId: row.id,
     appliedAt: row.appliedAt.toISOString(),
@@ -160,6 +163,7 @@ function serializeCandidateApplicationProcess(row) {
       : null,
     interviewTimeSpecified: row.interviewTimeSpecified !== false,
     hiredStageEnteredAt: row.hiredStageEnteredAt ? row.hiredStageEnteredAt.toISOString() : null,
+    ...(historyHiredAt ? { historyHiredAt: historyHiredAt.toISOString() } : {}),
     employmentStartDate,
     scheduledEmploymentStartDate: serializeEmploymentStartDateValue(row.scheduledEmploymentStartDate),
     employmentExit: serializeCandidateApplicationEmploymentExit(row),

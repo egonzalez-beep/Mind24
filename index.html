@@ -1118,12 +1118,27 @@ button.rec-agenda-row-title{min-width:0;background:none;border:0;padding:0;color
 .rec-cand-history-outcome--rej{color:#b91c1c;}
 .rec-cand-history-outcome--dec{color:#9A3412;}
 .rec-cand-history-terminal-date{font-variant-numeric:tabular-nums;}
-.rec-cand-history-item>.rec-cand-aside-row-title{margin-bottom:2px;overflow-wrap:anywhere;}
-.rec-cand-history-item{display:flex;flex-direction:column;gap:3px;padding:8px 0;min-width:0;border-bottom:1px solid var(--slate-100);}
-.rec-cand-history-item:last-child{border-bottom:none;padding-bottom:0;}
+.rec-cand-history-item>.rec-cand-aside-row-title{margin:0 0 2px;overflow-wrap:anywhere;}
+.rec-cand-history-item{display:flex;flex-direction:column;gap:4px;padding:9px 10px;min-width:0;border:1px solid var(--purple-border);border-radius:10px;background:#fbf9ff;}
+.rec-cand-history-item[data-history-kind="exit"]{border-inline-start:3px solid #e6a16a;background:#fffaf5;}
+.rec-cand-history-earlier{margin-top:7px;}
+.rec-cand-history-earlier>summary{display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:36px;padding:4px 8px;border-radius:8px;color:var(--purple-dark);font-size:12px;font-weight:700;cursor:pointer;}
+.rec-cand-history-earlier>summary:hover{background:var(--purple-light);}
+.rec-cand-history-earlier>summary:focus-visible{outline:2px solid var(--purple);outline-offset:2px;}
+.rec-cand-history-earlier>summary::-webkit-details-marker{display:none;}
+.rec-cand-history-earlier>summary svg{width:14px;height:14px;flex:none;}
+.rec-cand-history-earlier[open]>summary svg{transform:rotate(180deg);}
+.rec-cand-history-earlier-items{display:grid;gap:7px;padding-top:4px;}
+.rec-cand-history-earlier:not([open])>.rec-cand-history-earlier-items{display:none;}
 .rec-cand-history-period,.rec-cand-history-stage,.rec-cand-history-reason,.rec-cand-history-note{margin:0;font-size:12px;line-height:1.35;color:var(--slate-600);overflow-wrap:anywhere;}
 .rec-cand-history-date{margin:0;font-size:12px;line-height:1.35;color:var(--slate-600);}
 .rec-cand-history-note{color:var(--slate-500);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.rec-cand-history-item .rec-hire-start-block,.rec-cand-history-item .rec-hire-exit-details{margin:0;padding:0;border:0;}
+.rec-cand-history-interviews-empty{margin:4px 0 0;color:var(--slate-500);font-size:11px;}
+.rec-cand-interviews--compact{margin-top:3px;}
+.rec-cand-interviews--compact .rec-cand-interviews-toggle{flex:0 1 auto;min-height:32px;padding:3px 6px;border-radius:6px;color:var(--purple-dark);background:var(--purple-light);}
+.rec-cand-interviews--compact .admin-nav-icon{width:14px;height:14px;flex:none;}
+.rec-cand-interviews--compact .rec-cand-interviews-kicker{color:inherit;text-transform:none;letter-spacing:normal;}
 .rec-cand-interviews{margin-top:8px;min-width:0;}
 .rec-cand-interviews-head{display:flex;align-items:center;gap:8px;min-width:0;}
 .rec-cand-interviews-toggle{display:flex;align-items:center;gap:6px;flex:1;min-width:0;border:0;background:transparent;padding:0;font:inherit;text-align:left;cursor:pointer;color:var(--slate-700);}
@@ -19623,13 +19638,14 @@ function recCandInterviewsBlockHtml(app, opts){
   const readonly=!!opts.readonly||recCandAppIsClosed(app)||archived;
   const rows=recCandInterviewRows(app);
   const ordered=recCandOrderInterviews(rows);
-  if(readonly&&!rows.length) return '';
+  if(readonly&&!rows.length) return opts.compact?'<p class="rec-cand-history-interviews-empty">Sin entrevistas</p>':'';
   const next=ordered.upcoming[0];
   const nextText=next?((recCandFormatInterviewScheduledAt(next.scheduledAt,next.scheduledTimeSpecified!==false)||'')):'';
   const panelId='rec-cand-interviews-panel-'+appId;
-  let html='<section class="rec-cand-interviews'+(readonly?' rec-cand-interviews--readonly':'')+'" data-app-id="'+tcEsc(appId)+'" data-readonly="'+(readonly?'1':'0')+'">'+
+  let html='<section class="rec-cand-interviews'+(readonly?' rec-cand-interviews--readonly':'')+(opts.compact?' rec-cand-interviews--compact':'')+'" data-app-id="'+tcEsc(appId)+'" data-readonly="'+(readonly?'1':'0')+'">'+
     '<div class="rec-cand-interviews-head">'+
     '<button type="button" class="rec-cand-interviews-toggle" aria-expanded="false" aria-controls="'+tcEsc(panelId)+'" onclick="recCandToggleInterviews(this)">'+
+    (opts.compact?'<svg class="admin-nav-icon" aria-hidden="true"><use href="#admin-icon-calendar"/></svg>':'')+
     '<span class="rec-cand-interviews-kicker">Entrevistas · '+ordered.total+'</span>'+
     (nextText?'<span class="rec-cand-interviews-next">Próxima: '+tcEsc(nextText)+'</span>':'')+
     '<span class="rec-cand-interviews-chevron" aria-hidden="true">▾</span></button>';
@@ -20639,36 +20655,55 @@ function recCandHistoryDateHtml(label,dateKey,cls){
   const date=recCandFmtEmploymentStart(dateKey);
   return date?'<p class="'+cls+'">'+label+': <time class="rec-cand-history-terminal-date" datetime="'+tcEsc(dateKey)+'">'+tcEsc(date)+'</time></p>':'';
 }
-function recCandHistoryAsideHtml(closedApps){
+function recCandHistoryAsideHtml(closedApps,showEarlier=false){
   const tz=recEnsureState().recruitmentOrgTimeZone||'America/Mexico_City';
-  return closedApps.map(function(app){
+  const cards=[];
+  closedApps.forEach(function(app){
     const stageKey=recCandAppStageKey(app);
     const declined=app.closureOutcome==='DECLINED';
-    const isHired=stageKey==='HIRED'&&!declined;
     const isExit=stageKey==='EMPLOYMENT_EXIT'&&!declined;
+    const isHired=(stageKey==='HIRED'||isExit)&&!declined;
     const rejected=stageKey==='REJECTED'||app.closureOutcome==='REJECTED';
-    const stage=app.stage?.name||(isExit?'Baja':isHired?'Contratado':rejected?'Rechazado':'');
-    const stageTone=isExit?'exit':isHired?'hired':stageKey==='REJECTED'&&!declined?'rej':'';
+    const stage=isExit?'Contratado':app.stage?.name||(isHired?'Contratado':rejected?'Rechazado':'');
+    const stageTone=isHired?'hired':stageKey==='REJECTED'&&!declined?'rej':'';
     const stageText=stageTone?'<span class="rec-cand-history-outcome rec-cand-history-outcome--'+stageTone+'">'+tcEsc(stage)+'</span>':tcEsc(stage);
     const result=declined?'Declinó':rejected&&stageKey!=='REJECTED'?'Rechazado':'';
-    const dateKey=recCandTerminalDateKey(declined?app.closedAt:(app.terminalOutcomeAt||app.closedAt),tz);
+    const started=recCandTerminalDateKey(app.appliedAt,tz);
+    const terminal=declined?app.closedAt:(app.terminalOutcomeAt||app.closedAt);
+    const eventAt=isExit?app.historyHiredAt:terminal;
+    const dateKey=recCandTerminalDateKey(eventAt,tz);
     const dateLabel=declined?'Fecha de cierre':isHired?'Fecha de contratación':'Fecha de última etapa';
     const reason=app.closureReason?recCandDeclineReasonLabel(app.closureReason):'';
     const note=app.closureReason==='OTHER'?app.closureNote:'';
     const exit=app.employmentExit;
-    return '<div class="rec-cand-history-item">'+
-      '<p class="rec-cand-aside-row-title">'+tcEsc(app.vacancy?.title||'—')+'</p>'+
-      recCandHistoryDateHtml('Inicio',recCandTerminalDateKey(app.appliedAt,tz),'rec-cand-history-period')+
-      (isExit?'<p class="rec-cand-history-stage">Contratación previa</p>'+recCandEmploymentStartHtml(app):'')+
-      (stage?'<p class="rec-cand-history-stage">Última etapa: '+stageText+'</p>':'')+
+    const title='<p class="rec-cand-aside-row-title">'+tcEsc(app.vacancy?.title||'—')+'</p>';
+    const date=dateKey||(isHired&&app.employmentStartDate)||started;
+    cards.push({date,instant:Date.parse(eventAt||app.appliedAt)||0,html:
+      '<article class="rec-cand-history-item" data-history-kind="process">'+title+
+      recCandHistoryDateHtml('Fecha de inicio',started,'rec-cand-history-period')+
+      (stage?'<p class="rec-cand-history-stage">'+(isHired?'Último estatus: ':'Última etapa: ')+stageText+'</p>':'')+
       (result?'<p class="rec-cand-history-stage">Resultado: <span class="rec-cand-history-outcome rec-cand-history-outcome--'+(declined?'dec':'rej')+'">'+tcEsc(result)+'</span></p>':'')+
-      (isExit&&exit?.exitDate?recCandEmploymentExitDetailsHtml(exit):recCandHistoryDateHtml(dateLabel,dateKey,'rec-cand-history-date'))+
+      (!isHired||!app.employmentStartDate?recCandHistoryDateHtml(dateLabel,dateKey,'rec-cand-history-date'):'')+
       (isHired?recCandEmploymentStartHtml(app):'')+
       (reason?'<p class="rec-cand-history-reason">Motivo: '+tcEsc(reason)+'</p>':'')+
       (note?'<p class="rec-cand-history-note" title="'+tcEsc(note)+'">'+tcEsc(note)+'</p>':'')+
-      recCandInterviewsBlockHtml(app,{ readonly:true })+
-      '</div>';
-  }).join('');
+      recCandInterviewsBlockHtml(app,{ readonly:true,compact:true })+'</article>'});
+    if(isExit){
+      const exitDate=exit?.exitDate||recCandTerminalDateKey(terminal,tz);
+      const exitAt=exit?.registeredAt||terminal;
+      cards.push({date:recCandTerminalDateKey(exitAt,tz)||exitDate||date,instant:Date.parse(exitAt)||0,exit:true,html:
+        '<article class="rec-cand-history-item" data-history-kind="exit">'+title+
+        '<p class="rec-cand-history-stage">Movimiento: <span class="rec-cand-history-outcome rec-cand-history-outcome--exit">Baja</span></p>'+
+        (exit?.exitDate?recCandEmploymentExitDetailsHtml(exit):recCandHistoryDateHtml('Fecha del registro',exitDate,'rec-cand-history-date'))+
+        '</article>'});
+    }
+  });
+  cards.sort(function(a,b){ return (b.date||'').localeCompare(a.date||'')||b.instant-a.instant||Number(!!b.exit)-Number(!!a.exit); });
+  if(!cards.length) return '';
+  const earlier=cards.length>1?'<details class="rec-cand-history-earlier"'+(showEarlier?' open':'')+'><summary>'+
+    'Movimientos anteriores · '+(cards.length-1)+'<svg class="admin-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>'+
+    '<div class="rec-cand-history-earlier-items">'+cards.slice(1).map(function(card){ return card.html; }).join('')+'</div></details>':'';
+  return '<div class="rec-cand-history-content">'+cards[0].html+earlier+'</div>';
 }
 function recCandFmtEmploymentStart(dateKey){
   if(!dateKey) return '';
@@ -20695,7 +20730,7 @@ function recCandEmploymentStartHtml(a){
   const label=hasDate?recCandFmtEmploymentStart(raw):'Sin registrar';
   const valueCls='rec-hire-start-value '+(hasDate?'rec-hire-start-value--set':'rec-hire-start-value--empty');
   const exit=a&&a.employmentExit?a.employmentExit:null;
-  const canRegister=!exit;
+  const canRegister=!exit&&recCandAppStageKey(a)!=='EMPLOYMENT_EXIT';
   return '<div class="rec-hire-start-block" data-app-id="'+tcEsc(appId)+'" id="rec-hire-start-'+safeId+'">'+
     '<div class="rec-hire-start-row" data-hire-start-view="1">'+
     '<span class="rec-hire-start-label">Fecha de ingreso:</span>'+
@@ -21009,9 +21044,12 @@ async function recCandConfirmEmploymentExit(){
     if(cand&&cand.applications){
       cand.applications=cand.applications.map(function(a){
         if(recCandGetAppId(a)!==applicationId) return a;
+        const exit=(out&&out.employmentExit)||a.employmentExit;
         return Object.assign({}, a, {
           employmentStartDate:(out&&out.employmentStartDate)!=null?out.employmentStartDate:a.employmentStartDate,
-          employmentExit:(out&&out.employmentExit)||a.employmentExit,
+          employmentExit:exit,
+          historyHiredAt:a.historyHiredAt||a.terminalOutcomeAt||a.hiredStageEnteredAt,
+          terminalOutcomeAt:exit?.registeredAt||null,
           stageId:serverApp&&serverApp.stageId?serverApp.stageId:a.stageId,
           stage:serverApp&&serverApp.stage
             ? serverApp.stage
@@ -21031,9 +21069,8 @@ async function recCandConfirmEmploymentExit(){
       }catch(_e){ /* fallback abajo */ }
     }
     if(!renderedFresh){
-      const app=(cand&&cand.applications||[]).find(function(a){ return recCandGetAppId(a)===applicationId; });
-      const item=recCandHireStartHost(applicationId)?.closest('.rec-cand-history-item');
-      if(item&&app) item.outerHTML=recCandHistoryAsideHtml([app]);
+      const history=recCandHireStartHost(applicationId)?.closest('.rec-cand-history-content');
+      if(history&&cand) history.outerHTML=recCandHistoryAsideHtml(recCandPartitionApplications(cand.applications).closed,!!history.querySelector('.rec-cand-history-earlier[open]'));
       else if(cand&&typeof recCandRenderDetail==='function'&&st.detailCandidateId===candidateId){
         try{ await recCandRenderDetail(cand,false); }catch(_e2){}
       }
@@ -21222,6 +21259,8 @@ function recCandPaymentUrl(candidate){
 function recCandRenderAside(others,closedApps,sumLine){
   const aside=document.getElementById('rec-cand-body-aside');
   if(!aside) return;
+  const candidateId=recEnsureState().detailCandidate?.id||'';
+  const showEarlier=aside.dataset.historyCandidateId===candidateId&&!!aside.querySelector('.rec-cand-history-earlier[open]');
   let html='';
   if(others&&others.length){
     html+='<div class="rec-cand-panel-card rec-cand-aside-card">'+
@@ -21232,13 +21271,14 @@ function recCandRenderAside(others,closedApps,sumLine){
   }
   if(closedApps&&closedApps.length){
     html+='<div class="rec-cand-panel-card rec-cand-aside-card"><h4>Historial de procesos · '+closedApps.length+'</h4>'+
-      recCandHistoryAsideHtml(closedApps)+'</div>';
+      recCandHistoryAsideHtml(closedApps,showEarlier)+'</div>';
   }
   html+='<div id="rec-cand-observations-host"></div><div id="rec-cand-payments-host"></div>';
   if(sumLine){
     html+='<p id="rec-cand-summary-meta" class="rec-cand-summary-meta rec-cand-summary-meta--aside">'+tcEsc(sumLine)+'</p>';
   }
   aside.innerHTML=html;
+  aside.dataset.historyCandidateId=candidateId;
   recCandRenderObservationsCard(recEnsureState().detailNotes||[],false);
   recCandRenderPayments(recEnsureState().detailCandidate);
 }
