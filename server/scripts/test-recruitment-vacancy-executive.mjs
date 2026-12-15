@@ -64,10 +64,16 @@ check(/rec-detail-edit-text-btn/.test(indexHtml) && /> Editar</.test(indexHtml.m
 check(/rec-detail-toolbar/.test(indexHtml), 'toolbar separada de cierre');
 check(/rec-exec-kpis/.test(indexHtml), 'micro-KPIs');
 check(/rec-kpi-coverage-bar/.test(indexHtml), 'barra cobertura');
-check(/rec-detail-funnel/.test(indexHtml), 'distribución funnel');
+const stageRail = indexHtml.slice(indexHtml.indexOf('function recStagesRenderRail'), indexHtml.indexOf('function recStagesSetProcessViewVisible'));
+check(/stageDistribution/.test(stageRail) && /rec-process-rail-count/.test(stageRail)
+  && /count\/max\*100/.test(stageRail), 'el conteo de cada etapa se muestra en el mismo recorrido con su barra proporcional');
+check(!/rec-detail-funnel|Resumen del pipeline/.test(indexHtml), 'la ficha presenta una sola distribución del proceso');
 check(/rec-detail-jd-trigger/.test(indexHtml), 'acordeón JD');
 check(/recDetailResetAccordions/.test(indexHtml), 'JD cerrado al abrir');
 check(/buildStageDistributionForVacancy|stageDistribution/.test(vacancySvc), 'backend stage distribution');
+const distribution = vacancySvc.slice(vacancySvc.indexOf('async function buildStageDistributionForVacancy'), vacancySvc.indexOf('async function buildApplicationSummariesByVacancyId'));
+check(/OR: \[\{ closureOutcome: null \}, \{ closureOutcome: \{ not: 'DECLINED' \} \}\]/.test(distribution),
+  'la distribución cuenta postulaciones abiertas y excluye las declinadas');
 check(/buildExecutiveSnapshot/.test(vacancySvc), 'backend executive snapshot');
 check(/rejected/.test(vacancySvc.match(/emptyApplicationSummary[\s\S]*?}/)?.[0] || ''), 'summary rejected');
 check(/groupBy/.test(vacancySvc), 'agregación groupBy sin N+1 por KPI');

@@ -401,7 +401,7 @@ async function buildStageDistributionForVacancy(organizationId, vacancyId) {
       where: {
         organizationId,
         vacancyId,
-        NOT: { closureOutcome: 'DECLINED' },
+        OR: [{ closureOutcome: null }, { closureOutcome: { not: 'DECLINED' } }],
       },
       _count: { _all: true },
     }),
