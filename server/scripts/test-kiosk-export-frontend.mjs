@@ -28,7 +28,17 @@ try {
         {id:'c',fullName:'Sara',code:'C03',isActive:true},
       ];
       document.getElementById('kiosk-day-date').value='2026-10-19';
-      window.apiJson=async ()=>({issues:[],ended:true});
+      const issues=[
+        {name:'Luz Pineda',code:'A01',date:'2026-10-19',labels:['Salida anticipada (47 min)','Checada incompleta']},
+        {name:'Sara',code:'C03',date:'2026-10-20',labels:['Salida posterior al horario','Retardo (12 min)']},
+      ];
+      window.apiJson=async url=>{
+        if(url.includes('/daily')){
+          const date=new URLSearchParams(url.split('?')[1]).get('date')??kioskDayToday;
+          return {date,today:kioskDayToday,people:[]};
+        }
+        return {issues,ended:true};
+      };
       const target=document.getElementById('kiosk-export-dialog');
       for(let parent=target.parentElement;parent;parent=parent.parentElement) parent.classList.remove('hidden');
       kioskOpenExport();
@@ -39,6 +49,20 @@ try {
       const list=document.getElementById('kiosk-export-employee-list');
       const download=document.getElementById('kiosk-export-download');
       const state={defaults:people.querySelector('[data-all]').checked&&form.elements.period.value==='payroll'};
+      await Promise.resolve();
+      const review=document.getElementById('kiosk-period-review');
+      review.querySelector('summary').click();
+      state.issueCount=document.getElementById('kiosk-period-count').textContent==='4'&&
+        document.getElementById('kiosk-period-status').textContent==='4 incidencias en 2 jornadas.'&&
+        review.querySelectorAll('#kiosk-period-issues > li').length===2&&
+        review.querySelectorAll('.kiosk-period-issue-labels li').length===4;
+      const closed={action:'close',actorName:'Admin de prueba',at:'2026-10-22T16:00:00Z'};
+      Object.assign(kioskPeriodReview.result,{period:{closedAt:closed.at,history:[closed]},timeZone:'America/Mexico_City'});
+      kioskRenderPeriodReview();
+      state.closedReview=review.querySelectorAll('#kiosk-period-issues time').length===2&&
+        !review.querySelector('#kiosk-period-issues button')&&
+        document.getElementById('kiosk-period-change').textContent==='Reabrir periodo';
+      review.querySelector('summary').click();
       people.querySelector('summary').click();
       search.value='Nicolas';
       search.dispatchEvent(new Event('input',{bubbles:true}));
@@ -84,6 +108,23 @@ try {
       state.sent=window.selection;
       people.querySelector('[data-all]').click();
       state.reset=kioskExportEmployeeIds.size===0;
+      dialog.close();
+      const field=document.getElementById('kiosk-day-date');
+      const previous=document.querySelector('[data-day-step="-1"]');
+      const next=document.querySelector('[data-day-step="1"]');
+      await kioskLoadDay('2026-12-01');
+      previous.focus();
+      previous.click();
+      await Promise.resolve();
+      state.previousDay=field.value==='2026-11-30'&&document.activeElement===previous;
+      next.click();
+      await Promise.resolve();
+      state.nextDay=field.value==='2026-12-01';
+      await kioskLoadDay();
+      next.click();
+      state.noFuture=field.value==='2026-12-15'&&next.getAttribute('aria-disabled')==='true';
+      const tools=document.querySelector('.kiosk-day-tools');
+      state.navigationFits=tools.scrollWidth<=tools.clientWidth+1;
       return state;
     },KIOSK_EXPORT_LIMITS);
     assert.deepEqual(states.sent,['b','c']);

@@ -389,6 +389,9 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-day-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin-bottom:10px;}
 .kiosk-day-title-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .kiosk-day-tools{align-items:flex-end;}
+.kiosk-day-navigation{display:inline-flex;align-items:center;gap:3px;}
+.kiosk-day-navigation .kiosk-ghost{display:inline-grid;place-items:center;width:34px;min-height:36px;padding:0;}
+.kiosk-day-navigation .kiosk-ghost[aria-disabled="true"]{opacity:.45;cursor:default;background:transparent;}
 .kiosk-export-btn,.kiosk-export-photos{display:inline-grid;place-items:center;width:38px;min-height:36px;padding:0;border:1px solid var(--kiosk-line);border-radius:9px;color:var(--kiosk-accent);}
 .kiosk-export-photos{color:#964014;background:#fff7ed;}
 .kiosk-export-photos:hover:enabled{background:#ffedd5;}
@@ -402,13 +405,16 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-export-field{display:grid;gap:4px;font-size:12px;font-weight:700;min-width:0;}
 .kiosk-export-field :is(input,select,.rec-cand-form-picker-trigger){min-width:0;width:100%;}
 .kiosk-export-dialog:not(.rec-cand-form--pickers) [data-rec-form-date]{display:none;}
+.kiosk-export-scope{display:flex;align-items:flex-start;flex-wrap:wrap;gap:6px 10px;}
+.kiosk-export-scope .kiosk-export-period{flex:1 1 220px;}
 .kiosk-export-period{margin:0;padding:8px 10px;border-radius:8px;background:#f4ebfc;color:#59238c;font-size:12px;font-weight:700;}
 .kiosk-export-limits{margin:-5px 0 0;color:var(--kiosk-muted);font-size:12px;}
 .kiosk-export-limits[data-over-limit]{color:#9b3324;}
-.kiosk-export-employees{min-width:0;border:1px solid var(--kiosk-line);border-radius:9px;padding:5px 8px;}
-.kiosk-export-employees summary{width:100%;min-height:34px;justify-content:space-between;flex-wrap:wrap;}
-.kiosk-export-employees summary [data-selected]{margin-inline-start:auto;color:var(--kiosk-muted);font-weight:500;}
+.kiosk-export-employees{min-width:0;max-width:100%;border:1px solid var(--kiosk-line);border-radius:8px;padding:0 8px;}
+.kiosk-export-employees.kiosk-fold summary{min-height:32px;max-width:100%;font-size:12px;}
+.kiosk-export-employees summary .kiosk-icon{flex:none;}
 .kiosk-export-employees-body{display:grid;gap:6px;min-width:0;margin:0;padding:5px 0;border:0;}
+.kiosk-export-employees-body .form-input{min-width:0;min-height:32px;padding:5px 8px;font-size:12px;}
 .kiosk-export-employee-list{max-height:min(180px,30dvh);overflow:auto;scrollbar-width:thin;scrollbar-color:var(--purple-border) transparent;}
 .kiosk-export-employee-list label{display:flex;align-items:center;gap:8px;padding:6px 4px;border-radius:6px;overflow-wrap:anywhere;font-size:12px;cursor:pointer;}
 .kiosk-export-employee-list label:hover{background:var(--purple-light);}
@@ -428,8 +434,8 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-period-review p{font-size:12px;color:var(--kiosk-muted);}
 .kiosk-period-review ul{list-style:none;padding:0;font-size:12px;}
 .kiosk-period-issues{max-height:min(28dvh,230px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--purple-border) transparent;}
-.kiosk-period-issues li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;padding:6px 0;border-bottom:1px solid var(--kiosk-line);}
-.kiosk-period-issues li span{display:block;color:var(--kiosk-muted);}
+.kiosk-period-issues > li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;padding:6px 0;border-bottom:1px solid var(--kiosk-line);}
+.kiosk-period-issues .kiosk-period-issue-labels{list-style:disc;padding-inline-start:16px;color:var(--kiosk-muted);}
 .kiosk-period-review .kiosk-period-accept{display:flex;align-items:flex-start;gap:6px;}
 .kiosk-period-review textarea{resize:vertical;}
 .kiosk-period-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;}
@@ -5986,6 +5992,14 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                   <span id="kiosk-day-date-value">Elegir fecha</span><svg class="kiosk-icon" aria-hidden="true"><use href="#kiosk-icon-calendar"/></svg>
                 </button>
               </div>
+              <div class="kiosk-day-navigation" role="group" aria-label="Navegar por día">
+                <button type="button" class="kiosk-ghost" data-day-step="-1" aria-label="Día anterior" title="Día anterior" aria-disabled="true" onclick="kioskStepDay(this)">
+                  <svg class="kiosk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+                </button>
+                <button type="button" class="kiosk-ghost" data-day-step="1" aria-label="Día siguiente" title="Día siguiente" aria-disabled="true" onclick="kioskStepDay(this)">
+                  <svg class="kiosk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </button>
+              </div>
               <button type="button" class="kiosk-ghost" onclick="kioskLoadDay()">Hoy</button>
               <button type="button" id="kiosk-export-open" class="kiosk-ghost kiosk-export-btn" aria-label="Exportar asistencia" aria-haspopup="dialog" title="Exportar asistencia" onclick="kioskOpenExport()" disabled>
                 <svg class="kiosk-icon" aria-hidden="true"><use href="#kiosk-icon-download"/></svg>
@@ -6037,21 +6051,23 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                     <button type="button" id="kiosk-export-to-trigger" class="form-input rec-cand-form-picker-trigger" data-rec-form-date aria-labelledby="kiosk-export-to-label kiosk-export-to-trigger" aria-controls="rec-cand-form-date-picker" aria-haspopup="dialog" aria-expanded="false"><span></span><svg class="kiosk-icon" aria-hidden="true"><use href="#kiosk-icon-calendar"/></svg></button>
                   </div>
                 </div>
-                <p class="kiosk-export-period" id="kiosk-export-period" aria-live="polite"></p>
+                <div class="kiosk-export-scope">
+                  <p class="kiosk-export-period" id="kiosk-export-period" aria-live="polite"></p>
+                  <details class="kiosk-export-employees kiosk-fold" id="kiosk-export-employees" onkeydown="kioskExportEmployeesKey(event)">
+                    <summary><span data-selected>Todos los colaboradores</span><svg class="kiosk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+                    <fieldset class="kiosk-export-employees-body" aria-label="Colaboradores para la descarga">
+                      <input type="search" id="kiosk-export-employee-search" class="form-input" placeholder="Nombre o número de empleado" aria-label="Buscar por nombre o número de empleado" oninput="kioskRenderExportEmployees()">
+                      <div class="kiosk-export-employee-list" id="kiosk-export-employee-list" onchange="kioskSelectExportEmployee(event)"></div>
+                    </fieldset>
+                  </details>
+                </div>
                 <p class="kiosk-export-limits" id="kiosk-export-limits" role="status"></p>
-                <details class="kiosk-export-employees kiosk-fold" id="kiosk-export-employees" onkeydown="kioskExportEmployeesKey(event)">
-                  <summary><span>Colaboradores</span><span data-selected>Todos los colaboradores</span><svg class="kiosk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
-                  <fieldset class="kiosk-export-employees-body" aria-label="Colaboradores para la descarga">
-                    <input type="search" id="kiosk-export-employee-search" class="form-input" placeholder="Buscar por nombre o número" aria-label="Buscar por nombre o número" oninput="kioskRenderExportEmployees()">
-                    <div class="kiosk-export-employee-list" id="kiosk-export-employee-list" onchange="kioskSelectExportEmployee(event)"></div>
-                  </fieldset>
-                </details>
                 <details class="kiosk-period-review kiosk-fold" id="kiosk-period-review">
                   <summary>Incidencias pendientes <span class="kiosk-period-count" id="kiosk-period-count" hidden></span><svg class="kiosk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
                   <div class="kiosk-adjustment-fold-content">
                     <p id="kiosk-period-status" role="status"></p>
                     <ul id="kiosk-period-issues" class="kiosk-period-issues" aria-label="Jornadas por revisar"></ul>
-                    <label id="kiosk-period-accept-label" class="kiosk-period-accept hidden"><input id="kiosk-period-accept" type="checkbox" onchange="kioskRenderPeriodReview()"> Conservar las incidencias tal como están registradas.</label>
+                    <label id="kiosk-period-accept-label" class="kiosk-period-accept hidden"><input id="kiosk-period-accept" type="checkbox" onchange="kioskRenderPeriodReview()"> Cerrar el periodo con las incidencias pendientes.</label>
                     <label id="kiosk-period-reason-label" class="hidden">Motivo de reapertura<textarea id="kiosk-period-reason" class="create-input" rows="2" maxlength="500"></textarea></label>
                     <ul id="kiosk-period-history" aria-label="Historial de cierres"></ul>
                     <p id="kiosk-period-error" role="alert"></p>
@@ -8264,12 +8280,23 @@ let kioskShiftDraft=null;
 function kioskSyncDayControls(){
   const date=document.getElementById('kiosk-day-date').value;
   const trigger=document.getElementById('kiosk-day-date-trigger');
+  const busy=document.getElementById('kiosk-day').getAttribute('aria-busy')==='true';
   trigger.disabled=!date;
   document.getElementById('kiosk-day-date-value').textContent=date
     ? new Intl.DateTimeFormat('es-MX',{timeZone:'UTC',dateStyle:'medium'}).format(new Date(date+'T12:00:00Z'))
     : 'Elegir fecha';
   const button=document.getElementById('kiosk-export-open');
-  button.disabled=!date||Boolean(kioskExportRequest)||document.getElementById('kiosk-day').getAttribute('aria-busy')==='true';
+  button.disabled=!date||Boolean(kioskExportRequest)||busy;
+  for(const step of document.querySelectorAll('#kiosk-day [data-day-step]')){
+    const blocked=step.dataset.dayStep==='1'?date>=kioskDayToday:date<='1900-01-01';
+    step.setAttribute('aria-disabled',String(!date||!kioskDayToday||busy||blocked));
+  }
+}
+
+function kioskStepDay(button){
+  if(button.getAttribute('aria-disabled')==='true') return;
+  const date=document.getElementById('kiosk-day-date').value;
+  return kioskLoadDay(tcMetricsAddDaysYmd(date,Number(button.dataset.dayStep)));
 }
 
 function kioskCalendarState(event){
@@ -8398,7 +8425,7 @@ function kioskUpdateExportEmployeeSummary(){
   const selected=kioskExportEmployeeIds.size;
   const details=document.getElementById('kiosk-export-employees');
   details.querySelector('[data-selected]').textContent=selected===0?'Todos los colaboradores'
-    :selected===1?'1 seleccionado':selected+' seleccionados';
+    :selected===1?'1 colaborador':selected+' colaboradores';
   details.querySelector('[data-all]').checked=selected===0;
 }
 
@@ -8573,36 +8600,52 @@ async function kioskLoadPeriodReview(state){
 function kioskRenderPeriodReview(){
   const state=kioskPeriodReview;
   const result=state?.result;
+  const issueRows=result?.issues??[];
+  const total=issueRows.reduce((count,issue)=>count+issue.labels.length,0);
+  const tally=total?`${total} ${total===1?'incidencia':'incidencias'} en ${issueRows.length} ${issueRows.length===1?'jornada':'jornadas'}.`
+    :'Sin incidencias pendientes.';
   const count=document.getElementById('kiosk-period-count');
   count.hidden=!state?.busy&&!result;
-  count.textContent=state?.busy?'…':result?.issues.reduce((total,issue)=>total+issue.labels.length,0)??'';
+  count.textContent=state?.busy?'…':result?total:'';
   const closed=result?.period?.closedAt;
   const status=document.getElementById('kiosk-period-status');
   status.textContent=state?.busy?'Consultando jornadas…':!state?.key?'Selecciona un periodo válido.'
-    :closed?'Cerrado. La descarga de este rango corresponde al corte guardado.'
-    :result?.overlap?'Este rango incluye otro periodo cerrado.':!result?''
-    :result.open?'Hay jornadas abiertas. Complétalas antes de cerrar.'
-    :!result.ended?'El periodo aún está en curso.'
-    :result.issues.length===1?'1 jornada con incidencias.':result.issues.length?result.issues.length+' jornadas con incidencias.':'Sin incidencias pendientes.';
+    :closed?'Corte guardado. Reabre el periodo para hacer ajustes. '+tally
+    :result?.overlap?'Este rango incluye otro periodo cerrado. '+tally:!result?''
+    :result.open?'Hay jornadas abiertas. Complétalas antes de cerrar. '+tally
+    :!result.ended?'El periodo aún está en curso. '+tally:tally;
   const issues=document.getElementById('kiosk-period-issues');
-  issues.replaceChildren(...(result?.issues??[]).map(issue=>{
+  issues.replaceChildren(...issueRows.map(issue=>{
     const row=document.createElement('li');
     const info=document.createElement('div');
     const name=document.createElement('strong');
     name.textContent=issue.name+' · '+issue.code;
-    const labels=document.createElement('span');
-    labels.textContent=issue.labels.join(' · ');
+    const labels=document.createElement('ul');
+    labels.className='kiosk-period-issue-labels';
+    for(const label of issue.labels){
+      const item=document.createElement('li');
+      item.textContent=label;
+      labels.append(item);
+    }
     info.append(name,labels);
+    const dateLabel=recAgendaDateLabel(issue.date,{day:'numeric',month:'short'});
+    row.append(info);
+    if(closed){
+      const date=document.createElement('time');
+      date.dateTime=issue.date;
+      date.textContent=dateLabel;
+      row.append(date);
+      return row;
+    }
     const date=document.createElement('button');
     date.type='button';
     date.className='kiosk-ghost';
-    date.textContent=recAgendaDateLabel(issue.date,{day:'numeric',month:'short'});
+    date.textContent=dateLabel;
     date.setAttribute('aria-label','Gestionar jornada de '+issue.name+' el '+issue.date);
     date.setAttribute('aria-haspopup','dialog');
     date.disabled=kioskPeriodSaving||state.busy;
     date.onclick=()=>kioskOpenPeriodAdjustment(state,issue,date);
-    row.append(info);
-    if(!closed) row.append(date);
+    row.append(date);
     return row;
   }));
   document.getElementById('kiosk-period-history').replaceChildren(...(result?.period?.history??[]).map(entry=>{
