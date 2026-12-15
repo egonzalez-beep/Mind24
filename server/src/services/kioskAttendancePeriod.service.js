@@ -39,12 +39,12 @@ function findPeriod(db, clockId, range) {
   });
 }
 
-function findOverlap(db, clockId, range) {
-  return db.kioskAttendancePeriod.findFirst({
+function overlapQuery(clockId, range) {
+  return {
     where: { clockId, from: { lte: range.to }, to: { gte: range.from }, closedAt: { not: null } },
     orderBy: { from: 'asc' },
     select: { from: true, to: true, closedAt: true, history: true },
-  });
+  };
 }
 
 export async function getClosedKioskAttendancePeriod(organizationId, date, db = prisma) {
@@ -61,13 +61,26 @@ export async function reviewKioskAttendancePeriod(organizationId, period, db = p
   if (!clock) throw periodError('NOT_FOUND', 'Activa primero el reloj checador.');
   const model = await kioskAttendanceReportModel(organizationId, { mode: 'range', ...period }, db, now);
   const range = dates(period);
-  const [entry, overlap] = await Promise.all([findPeriod(db, clock.id, range), findOverlap(db, clock.id, range)]);
+  const [entry, overlaps] = await Promise.all([
+    findPeriod(db, clock.id, range),
+    db.kioskAttendancePeriod.findMany(overlapQuery(clock.id, range)),
+  ]);
+  const closedRanges = overlaps.map(periodState);
+  const issues = [];
+  let settledCount = 0;
+  for (const issue of summarize(model).issues) {
+    if (entry?.closedAt || closedRanges.some(({ from, to }) => from <= issue.date && issue.date <= to)) {
+      settledCount += issue.labels.length;
+    } else {
+      issues.push(issue);
+    }
+  }
   return {
-    ...summarize(model), rangeLabel: model.rangeLabel,
+    issues, settledCount, open: issues.some(issue => issue.open), rangeLabel: model.rangeLabel,
     timeZone: clock.timeZone,
     ended: period.to < localDateKey(now, clock.timeZone),
     period: periodState(entry),
-    overlap: entry?.closedAt ? null : periodState(overlap),
+    overlap: entry?.closedAt ? null : closedRanges[0] ?? null,
   };
 }
 
@@ -97,7 +110,7 @@ export async function changeKioskAttendancePeriod(admin, input, db = prisma, now
     const model = await kioskAttendanceReportModel(admin.organizationId, { mode: 'range', from: input.from, to: input.to }, tx, current, {
       useClosed: false, captureEvidence: true,
     });
-    if (await findOverlap(tx, clock.id, range)) {
+    if (await tx.kioskAttendancePeriod.findFirst(overlapQuery(clock.id, range))) {
       throw periodError('CONFLICT', 'El rango coincide con un periodo que ya está cerrado.');
     }
     const { issues, open } = summarize(model);

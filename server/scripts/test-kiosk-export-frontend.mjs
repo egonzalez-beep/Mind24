@@ -48,7 +48,8 @@ try {
       const search=document.getElementById('kiosk-export-employee-search');
       const list=document.getElementById('kiosk-export-employee-list');
       const download=document.getElementById('kiosk-export-download');
-      const state={defaults:people.querySelector('[data-all]').checked&&form.elements.period.value==='payroll'};
+      const state={defaults:people.querySelector('[data-all]').checked&&form.elements.period.value==='payroll'&&
+        form.elements.format.value==='pdf'&&download.textContent==='Descargar PDF'};
       await Promise.resolve();
       const review=document.getElementById('kiosk-period-review');
       review.querySelector('summary').click();
@@ -57,13 +58,27 @@ try {
         review.querySelectorAll('#kiosk-period-issues > li').length===2&&
         review.querySelectorAll('.kiosk-period-issue-labels li').length===4;
       const closed={action:'close',actorName:'Admin de prueba',at:'2026-10-22T16:00:00Z'};
-      Object.assign(kioskPeriodReview.result,{period:{closedAt:closed.at,history:[closed]},timeZone:'America/Mexico_City'});
+      Object.assign(kioskPeriodReview.result,{issues:[],settledCount:4,period:{closedAt:closed.at,history:[closed]},timeZone:'America/Mexico_City'});
       kioskRenderPeriodReview();
-      state.closedReview=review.querySelectorAll('#kiosk-period-issues time').length===2&&
-        !review.querySelector('#kiosk-period-issues button')&&
-        document.getElementById('kiosk-period-change').textContent==='Reabrir periodo';
+      state.closedReview=review.querySelector('#kiosk-period-issues').childElementCount===0&&
+        document.getElementById('kiosk-period-label').textContent==='Incidencias asentadas'&&
+        document.getElementById('kiosk-period-count').textContent==='4'&&
+        document.getElementById('kiosk-period-change').textContent==='Reabrir corte';
+      const settings=document.getElementById('kiosk-period-settings');
+      const history=document.getElementById('kiosk-period-history-fold');
+      state.historyCollapsed=!settings.open&&!history.open&&!history.hidden;
+      Object.assign(kioskPeriodReview.result,{issues:[issues[1]],settledCount:2,period:null,overlap:{from:'2026-10-19',to:'2026-10-19'}});
+      kioskRenderPeriodReview();
+      state.overlap=review.querySelectorAll('#kiosk-period-issues button').length===1&&
+        document.getElementById('kiosk-period-change').hidden&&
+        document.getElementById('kiosk-period-status').textContent.includes('2 incidencias asentadas');
       review.querySelector('summary').click();
+      const summaryTop=people.querySelector('summary').getBoundingClientRect().top;
       people.querySelector('summary').click();
+      const periodRect=document.getElementById('kiosk-export-period').getBoundingClientRect();
+      const filterRect=people.getBoundingClientRect();
+      state.filterPosition=filterRect.top>=periodRect.bottom&&Math.abs(filterRect.width-periodRect.width)<1&&
+        Math.abs(summaryTop-people.querySelector('summary').getBoundingClientRect().top)<1;
       search.value='Nicolas';
       search.dispatchEvent(new Event('input',{bubbles:true}));
       state.search=list.textContent.includes('Inactivo')&&list.querySelectorAll('[data-id]').length===1;
@@ -125,6 +140,12 @@ try {
       state.noFuture=field.value==='2026-12-15'&&next.getAttribute('aria-disabled')==='true';
       const tools=document.querySelector('.kiosk-day-tools');
       state.navigationFits=tools.scrollWidth<=tools.clientWidth+1;
+      kioskIncidentReasons=['Etiqueta propia'];
+      kioskResetIncidentReasons();
+      const suggestions=document.getElementById('kiosk-reason-suggestions');
+      [...suggestions.children].find(button=>button.textContent.includes('Falla del sistema')).click();
+      state.reasonSuggestion=[...document.querySelectorAll('#kiosk-reasons-list input')].map(input=>input.value).join('|')===
+        'Etiqueta propia|Falla del sistema'&&!suggestions.textContent.includes('Falla del sistema')&&kioskIncidentReasons.length===1;
       return state;
     },KIOSK_EXPORT_LIMITS);
     assert.deepEqual(states.sent,['b','c']);

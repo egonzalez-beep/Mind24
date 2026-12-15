@@ -39,6 +39,8 @@ let transaction = Promise.resolve();
 const db = {
   kioskAttendancePeriod: {
     findUnique: async ({ where }) => exactPeriod(where),
+    findMany: async ({ where }) => periods.filter(row => row.clockId === where.clockId && row.closedAt &&
+      compare(row.from, where.from) && compare(row.to, where.to)),
     findFirst: async ({ where }) => periods.find(row => row.clockId === where.clockId && row.closedAt &&
       (where.from instanceof Date ? +row.from === +where.from : compare(row.from, where.from)) &&
       (where.to instanceof Date ? +row.to === +where.to : compare(row.to, where.to))),
@@ -289,6 +291,13 @@ const closed = attempts.find(result => result.status === 'fulfilled').value;
 assert.equal(closed.history[0].actorName, admin.fullName);
 await assert.rejects(changePeriod({ ...closeInput, from: '2026-11-23' }), /ya está cerrado/);
 assert.equal((await reviewKioskAttendancePeriod('org', { ...closeRange, from: '2026-11-23' }, db, now())).overlap.from, closeRange.from);
+const closedReview = await reviewKioskAttendancePeriod('org', closeRange, db, now());
+assert.deepEqual(closedReview.issues, []);
+assert.equal(closedReview.settledCount, closePreview.issues.flatMap(issue => issue.labels).length);
+const mixedReview = await reviewKioskAttendancePeriod('org', { ...closeRange, to: '2026-11-25' }, db, now());
+assert.equal(mixedReview.settledCount, closedReview.settledCount);
+assert.ok(mixedReview.issues.some(issue => issue.date === '2026-11-25'));
+assert.ok(mixedReview.issues.every(issue => issue.date !== closeRange.from));
 const longReview = { ...closeRange, from: '2026-09-01' };
 assert.equal((await reviewKioskAttendancePeriod('org', longReview, db, now())).overlap.from, closeRange.from);
 await assert.rejects(changePeriod({ ...longReview, action: 'close', acceptIncidents: true }), /ya está cerrado/);
@@ -332,6 +341,9 @@ await assert.rejects(changePeriod({ ...closeRange, action: 'reopen', closedAt: '
 const reopened = await changePeriod({ ...closeRange, action: 'reopen', closedAt: closed.closedAt.toISOString(), reason: 'Corrección' });
 assert.equal(reopened.closedAt, null);
 assert.equal(reopened.history[0].reason, 'Corrección');
+const reopenedReview = await reviewKioskAttendancePeriod('org', closeRange, db, now());
+assert.equal(reopenedReview.settledCount, 0);
+assert.deepEqual(reopenedReview.issues, closePreview.issues.map(issue => ({ ...issue, name: employee.fullName })));
 await save(closedAdjustment);
 assert.match((await prepareKioskPeriodReport('org', frozenPeriod, db, now())).buffer.toString(), /Nuevo nombre visible/);
 employee.fullName = previousName;
