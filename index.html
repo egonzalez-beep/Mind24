@@ -1231,7 +1231,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
 .rec-hire-start-edit:focus-visible,.rec-hire-exit-btn:focus-visible{outline:2px solid #7c3aed;outline-offset:2px;}
 .rec-hire-start-edit svg,.rec-hire-exit-btn svg{width:13px;height:13px;display:block;}
 .rec-hire-start-form{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px;}
-.rec-hire-start-form .form-input{width:auto;min-width:9.5rem;padding:6px 8px;font-size:12px;}
+.rec-hire-start-form .form-input{width:auto;min-width:0;max-width:100%;padding:6px 8px;font-size:12px;}
 .rec-hire-start-form .rec-iv-btn{padding:6px 10px;font-size:12px;}
 .rec-hire-exit-details{margin-top:8px;padding-top:8px;border-top:1px dashed var(--slate-200);display:flex;flex-direction:column;gap:4px;}
 .rec-hire-exit-line{font-size:12px;color:var(--slate-600);line-height:1.35;overflow-wrap:anywhere;}
@@ -20692,9 +20692,10 @@ function recCandHistoryAsideHtml(closedApps,showEarlier=false){
       const exitDate=exit?.exitDate||recCandTerminalDateKey(terminal,tz);
       const exitAt=exit?.registeredAt||terminal;
       cards.push({date:recCandTerminalDateKey(exitAt,tz)||exitDate||date,instant:Date.parse(exitAt)||0,exit:true,html:
-        '<article class="rec-cand-history-item" data-history-kind="exit">'+title+
+        '<article class="rec-cand-history-item" data-history-kind="exit" data-history-exit-app="'+tcEsc(recCandGetAppId(app))+'">'+title+
         '<p class="rec-cand-history-stage">Movimiento: <span class="rec-cand-history-outcome rec-cand-history-outcome--exit">Baja</span></p>'+
         (exit?.exitDate?recCandEmploymentExitDetailsHtml(exit):recCandHistoryDateHtml('Fecha del registro',exitDate,'rec-cand-history-date'))+
+        '<p class="rec-hire-exit-line"><strong>Permanencia:</strong> <span data-history-tenure>'+tcEsc(recCandEmploymentTenure(app))+'</span></p>'+
         '</article>'});
     }
   });
@@ -20710,6 +20711,14 @@ function recCandFmtEmploymentStart(dateKey){
   const m=String(dateKey).match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if(!m) return '';
   return m[3]+'/'+m[2]+'/'+m[1];
+}
+function recCandEmploymentTenure(app){
+  const start=app.employmentStartDate;
+  const end=app.employmentExit?.exitDate;
+  if(!recCandFmtEmploymentStart(start)||!recCandFmtEmploymentStart(end)||end<start) return 'No disponible';
+  const days=recCalendarDayDiff(start,end);
+  const count=days.toLocaleString('es-MX');
+  return days===0?'Mismo día':count+(days===1?' día':' días');
 }
 function recCandEmploymentExitDetailsHtml(exit){
   if(!exit||!exit.exitDate) return '';
@@ -20755,14 +20764,24 @@ function recCandEditEmploymentStart(applicationId){
   const today=recOrgTodayYmd();
   const maxDate=exitMax&&exitMax<today?exitMax:today;
   const preset=current||maxDate;
+  const dateId='rec-hire-start-input-'+tcEsc(applicationId);
   host.innerHTML='<form class="rec-hire-start-form" onsubmit="return recCandSaveEmploymentStart(event,\''+tcEsc(applicationId)+'\')">'+
-    '<label class="rec-hire-start-label" for="rec-hire-start-input-'+tcEsc(applicationId)+'">Fecha de ingreso</label>'+
-    '<input type="date" class="form-input" id="rec-hire-start-input-'+tcEsc(applicationId)+'" value="'+tcEsc(preset)+'" max="'+tcEsc(maxDate)+'" required>'+
+    '<label class="rec-hire-start-label" id="'+dateId+'-label" for="'+dateId+'">Fecha de ingreso</label>'+
+    '<input type="date" class="form-input rec-cand-form-native" id="'+dateId+'" value="'+tcEsc(preset)+'" max="'+tcEsc(maxDate)+'" data-picker-today="'+tcEsc(today)+'" required>'+
+    '<button type="button" class="form-input rec-cand-form-picker-trigger" id="'+dateId+'-trigger" aria-labelledby="'+dateId+'-label '+dateId+'-trigger" aria-haspopup="dialog" aria-controls="rec-cand-form-date-picker" aria-expanded="false" popovertarget="rec-cand-form-date-picker"><span></span><svg aria-hidden="true"><use href="#admin-icon-calendar"/></svg></button>'+
     '<button type="submit" class="rec-iv-btn rec-iv-btn--ok" data-hire-save="1">Guardar</button>'+
     '<button type="button" class="rec-iv-btn" onclick="recCandCancelEmploymentStartEdit(\''+tcEsc(applicationId)+'\')">Cancelar</button>'+
     '<p class="rec-iv-error" data-hire-err="1" role="alert"></p></form>';
   const input=host.querySelector('input[type="date"]');
-  if(input) input.focus();
+  if(typeof HTMLElement.prototype.showPopover!=='function'){ input.focus(); return; }
+  recCandFormBindPickers();
+  const trigger=input.nextElementSibling;
+  input.form.classList.add('rec-cand-form--pickers');
+  input.form.noValidate=true;
+  input.labels[0].htmlFor=trigger.id;
+  trigger.addEventListener('click',function(event){ event.preventDefault(); recCandOpenDatePicker(trigger); });
+  recCandFormSyncDateLabel(input);
+  trigger.focus({preventScroll:true});
 }
 function recCandHireStartHost(applicationId){
   const blocks=document.querySelectorAll('.rec-hire-start-block');
@@ -20777,12 +20796,15 @@ function recCandCancelEmploymentStartEdit(applicationId){
   const app=apps.find(function(a){ return recCandGetAppId(a)===applicationId; });
   const host=recCandHireStartHost(applicationId);
   if(!host||!app) return;
+  if(host.contains(recCandFormPickerDate)) recCandFormClosePickers(false);
   host.outerHTML=recCandEmploymentStartHtml(app);
+  recCandHireStartHost(applicationId)?.querySelector('.rec-hire-start-edit')?.focus({preventScroll:true});
 }
 async function recCandSaveEmploymentStart(ev, applicationId){
   if(ev&&ev.preventDefault) ev.preventDefault();
   const host=recCandHireStartHost(applicationId);
   if(!host) return false;
+  const candidateId=recEnsureState().detailCandidate?.id;
   const input=host.querySelector('input[type="date"]');
   const errEl=host.querySelector('[data-hire-err]');
   const saveBtn=host.querySelector('[data-hire-save]');
@@ -20790,6 +20812,10 @@ async function recCandSaveEmploymentStart(ev, applicationId){
   if(errEl) errEl.textContent='';
   if(!date){
     if(errEl) errEl.textContent='Indica una fecha de ingreso.';
+    return false;
+  }
+  if(input.max&&date>input.max){
+    if(errEl) errEl.textContent='La fecha de ingreso no puede ser posterior a '+recCandFmtEmploymentStart(input.max)+'.';
     return false;
   }
   if(saveBtn&&saveBtn.dataset.recBusy==='1') return false;
@@ -20801,6 +20827,7 @@ async function recCandSaveEmploymentStart(ev, applicationId){
     });
     const st=recEnsureState();
     const cand=st.detailCandidate;
+    if(cand?.id!==candidateId) return false;
     if(cand&&cand.applications){
       cand.applications=cand.applications.map(function(a){
         if(recCandGetAppId(a)!==applicationId) return a;
@@ -20810,7 +20837,15 @@ async function recCandSaveEmploymentStart(ev, applicationId){
       });
     }
     const app=(cand&&cand.applications||[]).find(function(a){ return recCandGetAppId(a)===applicationId; });
-    if(host&&app) host.outerHTML=recCandEmploymentStartHtml(app);
+    if(host.isConnected&&app){
+      const history=host.closest('.rec-cand-history-content');
+      const tenure=history?.querySelector('[data-history-exit-app="'+CSS.escape(applicationId)+'"] [data-history-tenure]');
+      if(tenure) tenure.textContent=recCandEmploymentTenure(app);
+      host.closest('.rec-cand-history-item')?.querySelector('.rec-cand-history-date')?.remove();
+      if(host.contains(recCandFormPickerDate)) recCandFormClosePickers(false);
+      host.outerHTML=recCandEmploymentStartHtml(app);
+      recCandHireStartHost(applicationId)?.querySelector('.rec-hire-start-edit')?.focus({preventScroll:true});
+    }
   }catch(e){
     if(errEl) errEl.textContent=(e&&e.message)||'No se pudo guardar la fecha.';
     if(saveBtn){ saveBtn.disabled=false; saveBtn.dataset.recBusy='0'; }
@@ -22374,7 +22409,7 @@ function recCandTryCloseDetailModal(){
   return true;
 }
 function recCandOnDetailModalClosed(){
-  if(recCandFormPickerSelect?.closest('#modal-rec-candidate-detail')) recCandFormClosePickers(false);
+  if(recCandFormPickerSelect?.closest('#modal-rec-candidate-detail')||recCandFormPickerDate?.closest('#modal-rec-candidate-detail')) recCandFormClosePickers(false);
   recCandDetailAbortPending();
   const st=recEnsureState();
   if(st.agendaFileReturn){
@@ -23426,7 +23461,7 @@ function recCandOpenDatePicker(dateTrigger){
   recCandFormClosePickers(same);
   if(same) return;
   recCandFormPickerDate=dateInput;
-  dateTrigger.closest('.rec-cand-form-modal,#rec-iv-overlay,#modal-rec-hire-confirm .rec-iv-dialog,#modal-rec-employment-exit .rec-iv-dialog,.kiosk-export-dialog').append(datePicker);
+  dateTrigger.closest('.rec-cand-form-modal,.rec-cand-detail-modal,#rec-iv-overlay,#modal-rec-hire-confirm .rec-iv-dialog,#modal-rec-employment-exit .rec-iv-dialog,.kiosk-export-dialog').append(datePicker);
   datePicker.setAttribute('aria-labelledby',dateTrigger.getAttribute('aria-labelledby').split(' ')[0]);
   const now=new Date();
   const today=dateInput.dataset.pickerToday||recCandInterviewLocalPartsFromIso(now.toISOString(),false).date;

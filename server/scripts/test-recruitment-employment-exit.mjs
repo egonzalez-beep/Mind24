@@ -873,6 +873,71 @@ if (!executablePath) {
       'error al guardar desde Kanban deja la tarjeta en Contratado',
     );
   }
+  for (const width of [1280, 390, 320]) {
+    await page.setViewport({ width, height: 780 });
+    const editor = await page.evaluate(async () => {
+      recCandCloseEmploymentExit();
+      const detail = document.getElementById('modal-rec-candidate-detail');
+      detail.classList.remove('hidden');
+      detail.style.visibility = 'visible';
+      const aside = document.getElementById('rec-cand-body-aside');
+      const app = {
+        applicationId: 'tenure', stage: { key: 'EMPLOYMENT_EXIT', name: 'Baja' },
+        vacancy: { title: 'Operador' }, appliedAt: '2026-11-01T16:00:00Z',
+        employmentStartDate: '2026-11-18',
+        employmentExit: { exitDate: '2026-11-20', reason: 'Fin de contrato' },
+      };
+      recEnsureState().detailCandidate = { id: 'tenure-candidate', applications: [app] };
+      aside.innerHTML = recCandHistoryAsideHtml([app], true);
+      const original = aside.querySelector('[data-history-tenure]').textContent;
+      const picker = document.getElementById('rec-cand-form-date-picker');
+      const edit = () => aside.querySelector('.rec-hire-start-edit');
+      edit().click();
+      const trigger = aside.querySelector('.rec-hire-start-form .rec-cand-form-picker-trigger');
+      trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const nativeHidden = getComputedStyle(trigger.previousElementSibling).display === 'none';
+      trigger.click();
+      const rect = picker.getBoundingClientRect();
+      const calendarFits = picker.matches(':popover-open') && rect.left >= 0 && rect.right <= innerWidth + 1;
+      trigger.click();
+      const closesFromButton = !picker.matches(':popover-open') && trigger.getAttribute('aria-expanded') === 'false';
+      trigger.click();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      const escape = !picker.matches(':popover-open') && document.activeElement === trigger;
+      trigger.click();
+      const maxRespected = picker.querySelector('[data-ymd="2026-11-21"]').disabled;
+      picker.querySelector('[data-ymd="2026-11-17"]').click();
+      const selected = trigger.previousElementSibling.value;
+      recCandCancelEmploymentStartEdit(app.applicationId);
+      const cancelled = document.activeElement === edit() && edit().closest('.rec-hire-start-block').textContent.includes('18/11/2026');
+      edit().click();
+      aside.querySelector('.rec-hire-start-form .rec-cand-form-picker-trigger').click();
+      picker.querySelector('[data-ymd="2026-11-17"]').click();
+      let payload;
+      apiJson = async (_url, options) => {
+        payload = JSON.parse(options.body);
+        return { application: payload };
+      };
+      await recCandSaveEmploymentStart(null, app.applicationId);
+      const updated = aside.querySelector('[data-history-tenure]').textContent;
+      return {
+        calendarFits, nativeHidden, closesFromButton, escape, maxRespected, selected, cancelled,
+        original, updated, payload, restored: document.activeElement === edit(),
+        single: recCandEmploymentTenure({ ...app, employmentStartDate: '2026-11-19' }),
+        same: recCandEmploymentTenure({ ...app, employmentStartDate: '2026-11-20' }),
+        missing: recCandEmploymentTenure({ ...app, employmentStartDate: null }),
+        invalid: recCandEmploymentTenure({ ...app, employmentStartDate: '2026-11-21' }),
+      };
+    });
+    check(editor.nativeHidden && editor.calendarFits && editor.closesFromButton && editor.escape
+      && editor.maxRespected && editor.selected === '2026-11-17' && editor.cancelled,
+    width + ' px: calendario Mind24 abre y cierra, respeta la fecha de baja y conserva el foco');
+    check(editor.original === '2 días' && editor.updated === '3 días' && editor.restored
+      && editor.payload.employmentStartDate === '2026-11-17'
+      && editor.single === '1 día' && editor.same === 'Mismo día'
+      && editor.missing === 'No disponible' && editor.invalid === 'No disponible',
+    width + ' px: permanencia por días calendario se actualiza al guardar y contempla fechas incompletas');
+  }
   await browser.close();
   await new Promise((resolve) => server.close(resolve));
 }
