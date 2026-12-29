@@ -101,6 +101,9 @@ model KioskClock {
   publicKey      String       @unique @db.VarChar(32)
   timeZone       String       @db.VarChar(64)
   payrollWeekEnd Int?
+  employerLegalName String?  @db.VarChar(160)
+  employerRfc String?        @db.VarChar(13)
+  employerRegistration String? @db.VarChar(32)
   incidentReasons String[]    @default(["Permiso autorizado", "Incapacidad", "Olvido de checada", "Comisión de trabajo"])
   createdAt      DateTime     @default(now())
 
@@ -138,6 +141,8 @@ model KioskEmployee {
   clock     KioskClock @relation(fields: [clockId], references: [id], onDelete: Cascade)
   code      String    @db.VarChar(32)
   fullName  String    @db.VarChar(160)
+  curp      String?   @db.VarChar(18)
+  jobCategory String? @db.VarChar(120)
   punchKeyDigest String? @db.VarChar(64)
   isActive  Boolean   @default(true)
   requiresPunchPhoto Boolean @default(false)

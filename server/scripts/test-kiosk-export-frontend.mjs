@@ -123,6 +123,38 @@ try {
       state.sent=window.selection;
       people.querySelector('[data-all]').click();
       state.reset=kioskExportEmployeeIds.size===0;
+      state.normal=!form.elements.inspection.checked&&document.getElementById('kiosk-inspection-employer').hidden;
+      form.elements.from.value=form.elements.to.value;
+      kioskSyncExport();
+      form.elements.inspection.click();
+      const panel=document.getElementById('kiosk-inspection-employer');
+      state.inspectionExpanded=panel.open&&!panel.hidden;
+      form.elements.employerLegalName.value='Empresa simulada';
+      form.elements.employerRegistration.value='test-01';
+      form.elements.employerRegistration.dispatchEvent(new Event('input',{bubbles:true}));
+      state.unsaved=download.disabled;
+      const previousApi=window.apiJson;
+      window.apiJson=async (url,options)=>{
+        if(url.endsWith('/inspection/employer')&&options.method==='PATCH') return JSON.parse(options.body);
+        return {issues:[],ended:true};
+      };
+      await kioskSaveInspectionEmployer();
+      state.employerSaved=!download.disabled&&form.elements.employerRegistration.value==='TEST-01';
+      window.fetch=async url=>{
+        state.inspectionRequest=new URLSearchParams(url.split('?')[1]).get('inspection')==='1';
+        return Response.json({message:'Faltan datos',details:{inspection:{employer:[],employees:[
+          {name:'Luz Pineda',code:'A01',missing:['CURP','Puesto o categoría']},
+        ]}}},{status:400});
+      };
+      await kioskDownloadAttendance(downloadEvent);
+      const missing=document.getElementById('kiosk-inspection-missing');
+      const footer=dialog.querySelector('footer').getBoundingClientRect();
+      state.missingVisible=missing.textContent.includes('Luz Pineda · A01: CURP, Puesto o categoría')&&
+        document.activeElement.id==='kiosk-export-error'&&missing.getBoundingClientRect().bottom<=footer.top+1;
+      state.inspectionFits=dialog.scrollWidth<=dialog.clientWidth+1&&panel.scrollWidth<=panel.clientWidth+1;
+      form.elements.inspection.click();
+      state.resetInspection=panel.hidden&&missing.hidden;
+      window.apiJson=previousApi;
       dialog.close();
       const field=document.getElementById('kiosk-day-date');
       const previous=document.querySelector('[data-day-step="-1"]');

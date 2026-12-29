@@ -167,13 +167,15 @@ function kioskStatusHtml(day, status, legend) {
   return `<td class="kiosk-status">${labels.length ? `<div>${labels.join(separator)}</div>` : ''}${details.join('')}</td>`;
 }
 
-function personHtml(person, { showMealColumn, showOvertimeColumn, useAttendancePunchLabels }, legend) {
+function personHtml(person, { showMealColumn, showOvertimeColumn, useAttendancePunchLabels, inspectionIdentity }, legend) {
   const schedule = person.scheduleLabel || (person.schedule
     ? `${formatWeekdaySelection(person.schedule.weekdays)} · ${formatMinuteEsMx(person.schedule.startMinute)}–${formatMinuteEsMx(person.schedule.endMinute)}`
     : 'Sin horario aplicable en la semana');
   const zone = person.timeZone ? `<p class="zone">${escapeReportHtml(person.timeZone)}</p>` : '';
   const code = person.code ? ` <span class="code">· ${escapeReportHtml(person.code)}</span>` : '';
-  const head = `<div class="person-head"><h2>${escapeReportHtml(person.fullName)}${code}</h2><p class="schedule">${escapeReportHtml(schedule)}</p>${zone}</div>`;
+  const identity = inspectionIdentity
+    ? `<p class="meta">CURP: ${escapeReportHtml(person.curp)} · ${escapeReportHtml(person.jobCategory)}</p>` : '';
+  const head = `<div class="person-head"><h2>${escapeReportHtml(person.fullName)}${code}</h2>${identity}<p class="schedule">${escapeReportHtml(schedule)}</p>${zone}</div>`;
   if (!person.days?.length) {
     const note = person.emptyReason === 'NOT_IN_FORCE'
       ? 'El horario actual todavía no aplicaba en esta semana.'
@@ -190,7 +192,10 @@ function personHtml(person, { showMealColumn, showOvertimeColumn, useAttendanceP
     const overtime = showOvertimeColumn ? `<td class="overtime-column">${timeCellHtml(cells.overtime)}</td>` : '';
     const status = useAttendancePunchLabels ? kioskStatusHtml(day, cells.status, legend)
       : `<td${statusClass}>${escapeReportHtml(cells.status)}</td>`;
-    return `<tr><td>${escapeReportHtml(cells.day)}</td><td>${punchCell('entry', cells.entry)}</td><td>${punchCell('exit', cells.exit)}</td><td>${escapeReportHtml(cells.worked)}</td><td>${escapeReportHtml(cells.late)}</td>${status}${overtime}${meal}</tr>`;
+    const ordinary = Number.isInteger(day.ordinaryMinutes)
+      ? `<div class="meta">Ordinario: ${escapeReportHtml(formatDurationEs(day.ordinaryMinutes * 60))}</div>`
+      : day.ordinaryReview ? '<div class="kiosk-status-pending">Desglose por revisar</div>' : '';
+    return `<tr><td>${escapeReportHtml(cells.day)}</td><td>${punchCell('entry', cells.entry)}</td><td>${punchCell('exit', cells.exit)}</td><td>${escapeReportHtml(cells.worked)}${ordinary}</td><td>${escapeReportHtml(cells.late)}</td>${status}${overtime}${meal}</tr>`;
   }).join('');
   const note = person.emptyReason === 'NO_EVALUABLE'
     ? '<p class="note">Aún no hay días evaluables en esta semana.</p>'
@@ -251,7 +256,13 @@ export function weeklyPunctualityPdfOptions() {
 
 export function buildWeeklyPunctualityReportDocument(model) {
   const title = escapeReportHtml(model.title || 'Reporte semanal de horarios y puntualidad');
-  const mast = `<header class="mast"><p class="org">${escapeReportHtml(model.organizationName)}</p><h1>${title}</h1><p class="meta">${escapeReportHtml(model.weekLabel)} · Generado ${escapeReportHtml(model.generatedAtLabel)}</p></header>${summaryHtml(model.summary)}`;
+  const identity = model.inspectionIdentity;
+  const employerReferences = identity ? [
+    identity.employerRfc && `RFC: ${identity.employerRfc}`,
+    identity.employerRegistration && `Registro patronal: ${identity.employerRegistration}`,
+  ].filter(Boolean).join(' · ') : '';
+  const issuer = identity ? `<p class="meta">${escapeReportHtml(employerReferences)} · Emitido por ${escapeReportHtml(identity.issuedBy)}</p>` : '';
+  const mast = `<header class="mast"><p class="org">${escapeReportHtml(identity?.employerLegalName ?? model.organizationName)}</p><h1>${title}</h1><p class="meta">${escapeReportHtml(model.weekLabel)} · Generado ${escapeReportHtml(model.generatedAtLabel)}</p>${issuer}</header>${summaryHtml(model.summary)}`;
   const summaryNote = model.summaryNote ? `<p class="note summary-note">${escapeReportHtml(model.summaryNote)}</p>` : '';
   const legend = new Map();
   const people = (model.people || []).map((person) => personHtml(person, model, legend)).join('') ||

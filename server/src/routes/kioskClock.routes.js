@@ -17,6 +17,7 @@ import {
   updateKioskEmployee,
   updateKioskEmployeeSchedule,
   updateKioskEmployeeShiftPlan,
+  updateKioskEmployerIdentity,
   updateKioskIncidentReasons,
   updateKioskPayrollCalendar,
 } from '../services/kioskClock.service.js';
@@ -29,6 +30,17 @@ import {
 } from '../utils/kioskAttendance.util.js';
 
 const employeeCode = z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,31}$/).transform((code) => code.toUpperCase());
+const employeeIdentity = z.object({
+  code: employeeCode,
+  fullName: z.string().trim().min(2).max(160),
+  curp: z.string().trim().toUpperCase().regex(/^[A-Z]{4}\d{6}[A-Z]{6}[A-Z0-9]\d$/, 'Escribe una CURP de 18 caracteres.').nullable().optional(),
+  jobCategory: z.string().trim().min(1).max(120).nullable().optional(),
+}).strict();
+const employerIdentity = z.object({
+  employerLegalName: z.string().trim().min(2).max(160).nullable(),
+  employerRfc: z.string().trim().toUpperCase().regex(/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/, 'Escribe un RFC de 12 o 13 caracteres.').nullable(),
+  employerRegistration: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{1,32}$/, 'Usa letras, números o guiones para el registro patronal.').nullable(),
+}).strict();
 const shiftHours = z.object({
   start: z.string().length(5),
   end: z.string().length(5),
@@ -67,7 +79,7 @@ const punch = credentials.extend({
   (!photo || !withoutPhoto) && (!location || !withoutLocation),
 );
 const employeeChange = z.union([
-  z.object({ code: employeeCode, fullName: z.string().trim().min(2).max(160) }).strict(),
+  employeeIdentity,
   z.object({ isActive: z.boolean() }).strict(),
   z.object({ renewKey: z.literal(true) }).strict(),
   z.object({ requiresPunchPhoto: z.boolean() }).strict(),
@@ -90,6 +102,7 @@ const exportEmployeeIds = z.preprocess(
 const exportOptions = z.object({
   format: z.enum(['csv', 'pdf']),
   includePhotos: z.enum(['0', '1']).optional(),
+  inspection: z.literal('1').optional(),
   employeeIds: exportEmployeeIds,
 });
 const civilDate = z.string().length(10);
@@ -231,6 +244,8 @@ kioskClockOrgRoutes.get('/attendance/export', async (req, res, next) => {
     const { buffer, filename } = await exportKioskPeriodReport(req.kioskOrganizationId, {
       ...period,
       includePhotos: period.includePhotos === '1',
+      inspection: period.inspection === '1',
+      issuedBy: req.kioskAdmin.fullName || req.kioskAdmin.email,
     });
     res.attachment(filename).type(period.format === 'csv' ? 'text/csv; charset=utf-8' : 'pdf').send(buffer);
   } catch (error) {
@@ -282,10 +297,17 @@ kioskClockOrgRoutes.post('/activate', async (req, res, next) => {
   }
 });
 
+kioskClockOrgRoutes.patch('/inspection/employer', async (req, res, next) => {
+  try {
+    res.json(await updateKioskEmployerIdentity(req.kioskOrganizationId, employerIdentity.parse(req.body)));
+  } catch (error) {
+    next(error);
+  }
+});
+
 kioskClockOrgRoutes.post('/employees', async (req, res, next) => {
   try {
-    const employee = z.object({
-      code: employeeCode, fullName: z.string().trim().min(2).max(160),
+    const employee = employeeIdentity.extend({
       requiresPunchPhoto: z.boolean().optional(),
       requiresPunchLocation: z.boolean().optional(),
     }).strict();

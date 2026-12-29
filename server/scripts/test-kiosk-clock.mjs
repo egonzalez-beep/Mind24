@@ -4,7 +4,7 @@ import { exportKioskPeriodReport, exportKioskWeekPdf, kioskAttendanceReportModel
 import { deleteKioskPunchPhoto, getKioskPunchPhoto } from '../src/services/kioskPunchPhoto.service.js';
 import {
   createKioskEmployee, getKioskClock, getKioskDailyAttendance, getKioskPunchLocation, getKioskPunchMapUrl, getPublicKioskContext, identifyKioskEmployee, recordKioskPunch,
-  listKioskShifts, saveKioskShift, updateKioskEmployee, updateKioskEmployeeSchedule, updateKioskEmployeeShiftPlan, updateKioskPayrollCalendar,
+  listKioskShifts, saveKioskShift, updateKioskEmployee, updateKioskEmployeeSchedule, updateKioskEmployeeShiftPlan, updateKioskEmployerIdentity, updateKioskPayrollCalendar,
 } from '../src/services/kioskClock.service.js';
 import { kioskAttendanceForDay, kioskMinuteLookup } from '../src/utils/kioskAttendance.util.js';
 
@@ -206,8 +206,18 @@ assert.equal(created.employee.code, '0007');
 assert(!('punchKeyDigest' in created.employee));
 assert(!('punchKey' in employees[0]));
 await assert.rejects(createKioskEmployee('org-a', person, db, keySequence(1299)), { code: 'CONFLICT' });
-const other = await createKioskEmployee('org-a', { ...person, code: '0008' }, db, keySequence(1234, 5678));
+const inspectionFields = { curp: 'TEST900101HDFABC01', jobCategory: 'Técnico de turno' };
+const other = await createKioskEmployee('org-a', { ...person, code: '0008', ...inspectionFields }, db, keySequence(1234, 5678));
 assert.equal(other.punchKey, '005678');
+const readIdentity = async () => (await getKioskClock('org-a', db, nov24())).employees.find(row => row.id === other.employee.id);
+assert.equal((await readIdentity()).curp, inspectionFields.curp);
+await updateKioskEmployee('org-a', other.employee.id, { ...inspectionFields, code: '0008', fullName: person.fullName, jobCategory: 'Operación' }, db);
+assert.equal((await readIdentity()).jobCategory, 'Operación');
+await assert.rejects(updateKioskEmployee('org-b', other.employee.id, { code: '0008', fullName: person.fullName, curp: null }, db), { code: 'NOT_FOUND' });
+const identified = await identifyKioskEmployee({ publicKey: clocks[0].publicKey, punchKey: other.punchKey }, db);
+assert.doesNotMatch(JSON.stringify(identified), /curp|jobCategory|TEST900101HDFABC01|Operación/);
+await updateKioskEmployee('org-a', other.employee.id, { code: '0008', fullName: person.fullName, curp: null, jobCategory: null }, db);
+assert.equal((await readIdentity()).curp, null);
 const external = await createKioskEmployee('org-b', person, db, keySequence(1234));
 assert.equal(external.punchKey, '001234');
 assert.notEqual(employees[0].punchKeyDigest, employees[2].punchKeyDigest);
@@ -510,6 +520,8 @@ reportEmployees[0].punches[1].photoStatus = 'DELETED';
 let photoBudgetOverride;
 let reportPhotoLoads = 0;
 let reportPreflights = 0;
+const reportEmployer = {};
+const reportIdentities = new Map();
 const reportDb = {
   async $queryRaw(strings, pairs, organizationId, limit) {
     assert.match(strings.join(''), /octet_length/);
@@ -534,14 +546,15 @@ const reportDb = {
   kioskAttendancePeriod: { findFirst: async () => null },
   kioskClock: {
     async updateMany({ where, data }) {
-      const clock = clocks.find(({ organizationId }) => organizationId === where.organizationId);
+      const clock = where.organizationId === 'org-report' ? reportEmployer
+        : clocks.find(({ organizationId }) => organizationId === where.organizationId);
       if (!clock) return { count: 0 };
       Object.assign(clock, data);
       return { count: 1 };
     },
     async findUnique({ where }) {
       return where.organizationId === 'org-report'
-        ? { id: 'clock-report', timeZone: 'America/New_York', payrollWeekEnd: 3, organization: { name: 'Empresa & equipo' } }
+        ? { ...reportEmployer, id: 'clock-report', timeZone: 'America/New_York', payrollWeekEnd: 3, organization: { name: 'Empresa & equipo' } }
         : null;
     },
   },
@@ -552,6 +565,11 @@ const reportDb = {
     },
     async findMany({ where, select }) {
       assert.equal(where.clockId, 'clock-report');
+      if (select.curp) {
+        assert.deepEqual(select, { id: true, curp: true, jobCategory: true });
+        return where.id.in.map(id => ({ id, ...reportIdentities.get(id) }));
+      }
+      assert.equal(select.jobCategory, undefined);
       const { gte, lt, lte } = select.punches.where.recordedAt;
       const { id, photo, photoStatus, ...punchFields } = select.punches.select;
       assert.deepEqual(Object.keys(punchFields), ['type', 'recordedAt', 'ordinal', 'originalRecordedAt', 'isManual']);
@@ -590,6 +608,55 @@ const mealDay = report.people.find((person) => person.code === '0003').days.find
 assert.deepEqual(mealDay.cells.entry, ['08:00']);
 assert.deepEqual(mealDay.cells.exit, ['17:00']);
 assert.deepEqual(mealDay.cells.meal, ['Salida 13:00', 'Regreso 13:30']);
+assert.equal(mealDay.workedMinutes, 510);
+assert.equal(mealDay.ordinaryMinutes, 510);
+const inspection = {
+  mode: 'range', from: '2026-03-02', to: '2026-03-02', employeeIds: ['report-0003'],
+  inspection: true, issuedBy: 'Emisor simulado',
+};
+await assert.rejects(prepareKioskPeriodReport('org-report', { ...inspection, format: 'pdf' }, reportDb, reportNow), error => {
+  assert.deepEqual(error.details.inspection, {
+    employer: ['Nombre legal o razón social', 'RFC o registro patronal'],
+    employees: [{ name: 'Daniela comida', code: '0003', missing: ['CURP', 'Puesto o categoría'] }],
+  });
+  return true;
+});
+const employer = { employerLegalName: 'Patrón & Prueba', employerRfc: 'SIM901210AB1', employerRegistration: 'REG-TEST-01' };
+await assert.rejects(updateKioskEmployerIdentity('other-org', employer, reportDb), { code: 'NOT_FOUND' });
+await updateKioskEmployerIdentity('org-report', employer, reportDb);
+reportIdentities.set('report-0003', inspectionFields);
+const foodEmployee = reportEmployees[2];
+const adjustment = {
+  date: new Date(inspection.from), action: 'SET_OVERTIME', overtimeRevision: 1,
+  overtimeMinutes: 60, reason: 'Apoyo de turno',
+};
+foodEmployee.attendanceAdjustments = [adjustment];
+for (const extra of [60, 540]) {
+  adjustment.overtimeMinutes = extra;
+  for (const enabled of [false, true]) {
+    const options = { ...inspection, inspection: enabled };
+    const { html } = await prepareKioskPeriodReport('org-report', { ...options, format: 'pdf' }, reportDb, reportNow);
+    const { buffer } = await prepareKioskPeriodReport('org-report', { ...options, format: 'csv' }, reportDb, reportNow);
+    const csv = buffer.toString();
+    assert.match(html, /8 h 30 min/);
+    assert.ok(html.includes(extra === 60 ? '1 h 00 min' : '9 h 00 min'));
+    assert.ok(csv.includes('"510",""'));
+    assert.ok(csv.includes('"'+extra+'","Apoyo de turno"'));
+    if (extra === 60) {
+      assert.match(html, /Ordinario: 7 h 30 min/);
+      assert.match(csv, /"450",""/);
+    } else {
+      assert.match(html, /Desglose por revisar/);
+      assert.doesNotMatch(html, /Ordinario:/);
+      assert.match(csv, /"","El tiempo extra registrado supera el tiempo trabajado"/);
+    }
+    for (const value of [...Object.values(employer), ...Object.values(inspectionFields), inspection.issuedBy]) {
+      assert.equal(html.includes(value.replace('&', '&amp;')), enabled);
+      assert.equal(csv.includes(value), enabled);
+    }
+  }
+}
+delete foodEmployee.attendanceAdjustments;
 assert.match(report.html, /Jornada cumplida/);
 assert.match(report.html, /Falta/);
 assert.match(report.html, /8 h 30 min/);

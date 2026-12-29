@@ -423,6 +423,11 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-export-config{border-top:1px solid var(--kiosk-line);padding-top:10px;font-size:12px;}
 .kiosk-export-config .kiosk-export-fields{margin-top:8px;align-items:end;}
 .kiosk-export-config-status{margin:5px 0 0;color:var(--kiosk-muted);}
+.kiosk-inspection-option{margin:0;font-size:12px;}
+.kiosk-inspection-data{margin-top:8px;}
+.kiosk-inspection-data .kiosk-photo-hint,#kiosk-identity-dialog .kiosk-photo-hint,.kiosk-employee-identity .kiosk-photo-hint{margin-top:6px;}
+.kiosk-inspection-data .kiosk-ghost{margin-top:8px;}
+.kiosk-inspection-missing{margin:4px 0 0;padding-inline-start:20px;color:var(--kiosk-muted);font-size:12px;overflow-wrap:anywhere;}
 .kiosk-export-dialog [role="alert"]:empty,.kiosk-export-config-status:empty{display:none;}
 .kiosk-period-review{border-top:1px solid var(--kiosk-line);padding-top:8px;}
 .kiosk-period-review summary{font-size:13px;}
@@ -6064,6 +6069,20 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                   </fieldset>
                 </details>
                 <p class="kiosk-export-limits" id="kiosk-export-limits" role="status"></p>
+                <label class="kiosk-photo-option kiosk-inspection-option"><input type="checkbox" name="inspection" onchange="kioskToggleInspection(this)" aria-controls="kiosk-inspection-employer"> Reporte para inspección</label>
+                <details class="kiosk-export-config kiosk-fold" id="kiosk-inspection-employer" hidden>
+                  <summary>Datos de la empresa <svg class="kiosk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+                  <fieldset class="kiosk-inspection-data" aria-label="Datos de identificación de la empresa" oninput="kioskInspectionEmployerInput()" onkeydown="if(event.key==='Enter'&&event.target.matches('input')&&!event.isComposing){event.preventDefault();kioskSaveInspectionEmployer()}">
+                    <label>Nombre legal o razón social<input class="create-input" name="employerLegalName" maxlength="160" autocomplete="off"></label>
+                    <div class="kiosk-employee-inputs">
+                      <label>RFC<input class="create-input" name="employerRfc" maxlength="13" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+                      <label>Registro patronal<input class="create-input" name="employerRegistration" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+                    </div>
+                    <p class="kiosk-photo-hint">Captura el nombre legal y al menos uno de los dos identificadores.</p>
+                    <button type="button" class="kiosk-ghost" id="kiosk-inspection-save" onclick="kioskSaveInspectionEmployer()">Guardar datos de la empresa</button>
+                    <p class="kiosk-export-config-status" id="kiosk-inspection-status" role="status"></p>
+                  </fieldset>
+                </details>
                 <details class="kiosk-period-review kiosk-fold" id="kiosk-period-review">
                   <summary><span id="kiosk-period-label">Incidencias pendientes</span> <span class="kiosk-period-count" id="kiosk-period-count" hidden></span><svg class="kiosk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
                   <div class="kiosk-adjustment-fold-content">
@@ -6105,7 +6124,8 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                   </div>
                   <p class="kiosk-export-config-status" id="kiosk-export-config-status" role="status"></p>
                 </details>
-                <p id="kiosk-export-error" class="kiosk-message" role="alert"></p>
+                <p id="kiosk-export-error" class="kiosk-message" role="alert" tabindex="-1"></p>
+                <ul id="kiosk-inspection-missing" class="kiosk-inspection-missing" aria-label="Datos pendientes para inspección" hidden></ul>
               </div>
               <footer class="kiosk-employee-footer">
                 <button type="button" class="kiosk-ghost" onclick="this.closest('dialog').close()">Cancelar</button>
@@ -6268,12 +6288,15 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
         </dialog>
         <dialog id="kiosk-identity-dialog" class="kiosk-employee-dialog" aria-labelledby="kiosk-identity-title" oncancel="if(kioskAdminBusy)event.preventDefault()">
           <form onsubmit="kioskSaveEmployeeIdentity(event)">
-            <header class="kiosk-employee-head"><h3 id="kiosk-identity-title">Editar colaborador</h3></header>
+            <header class="kiosk-employee-head"><h3 id="kiosk-identity-title" tabindex="-1">Editar colaborador</h3></header>
             <div class="kiosk-employee-body">
               <div class="kiosk-employee-inputs">
                 <label>Nombre completo<input class="create-input" name="fullName" maxlength="160" minlength="2" autocomplete="off" required></label>
                 <label>Número de empleado<input class="create-input" name="code" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9\-]{0,31}" autocomplete="off" required></label>
+                <label>CURP<input class="create-input" name="curp" maxlength="18" pattern="[A-Za-z]{4}[0-9]{6}[A-Za-z]{6}[A-Za-z0-9][0-9]" title="CURP de 18 caracteres" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+                <label>Puesto o categoría<input class="create-input" name="jobCategory" maxlength="120" autocomplete="off"></label>
               </div>
+              <p class="kiosk-photo-hint">CURP y puesto se usan en el reporte para inspección. Puedes completarlos después.</p>
               <p id="kiosk-identity-error" class="kiosk-message" role="alert"></p>
             </div>
             <footer class="kiosk-employee-footer"><button type="button" class="kiosk-ghost" onclick="this.closest('dialog').close()" data-identity-cancel>Cancelar</button><button type="submit" class="kiosk-primary">Guardar datos</button></footer>
@@ -6291,7 +6314,10 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                   <div class="kiosk-employee-inputs">
                     <label>Nombre completo<input class="create-input" name="fullName" maxlength="160" minlength="2" autocomplete="off" required></label>
                     <label>Número de empleado<input class="create-input" name="code" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9\-]{0,31}" autocomplete="off" required></label>
+                    <label>CURP<input class="create-input" name="curp" maxlength="18" pattern="[A-Za-z]{4}[0-9]{6}[A-Za-z]{6}[A-Za-z0-9][0-9]" title="CURP de 18 caracteres" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+                    <label>Puesto o categoría<input class="create-input" name="jobCategory" maxlength="120" autocomplete="off"></label>
                   </div>
+                  <p class="kiosk-photo-hint">CURP y puesto se usan en el reporte para inspección. Puedes completarlos después.</p>
                   <label class="kiosk-photo-option"><input type="checkbox" name="requiresPunchPhoto" aria-describedby="kiosk-evidence-option-hint"> Requerir foto al checar</label>
                   <label class="kiosk-photo-option"><input type="checkbox" name="requiresPunchLocation" aria-describedby="kiosk-evidence-option-hint"> Requerir ubicación al checar</label>
                   <p class="kiosk-photo-hint" id="kiosk-evidence-option-hint">Estos ajustes aplican a la entrada y la salida.</p>
@@ -8282,6 +8308,8 @@ let kioskExportEmployees=[];
 const kioskExportEmployeeIds=new Set();
 let kioskPayrollWeekEnd=null;
 let kioskPayrollSaving=false;
+let kioskInspectionEmployer={};
+let kioskInspectionSaving=false;
 let kioskPeriodReview=null;
 let kioskPeriodSaving=false;
 let kioskReviewReturnRange=null;
@@ -8474,6 +8502,13 @@ function kioskOpenExport(){
   recCandFormConfigurePickers(dialog,typeof HTMLElement.prototype.showPopover==='function');
   form.reset();
   kioskExportEmployeeIds.clear();
+  form.elements.employerLegalName.value=kioskInspectionEmployer.employerLegalName??'';
+  form.elements.employerLegalName.placeholder=kioskInspectionEmployer.organizationName??'';
+  form.elements.employerRfc.value=kioskInspectionEmployer.employerRfc??'';
+  form.elements.employerRegistration.value=kioskInspectionEmployer.employerRegistration??'';
+  document.getElementById('kiosk-inspection-employer').open=false;
+  document.getElementById('kiosk-inspection-status').textContent='';
+  kioskShowMissingInspectionData(null);
   document.getElementById('kiosk-export-employees').open=false;
   kioskRenderExportEmployees();
   form.elements.period.value=kioskPayrollWeekEnd?'payroll':'week';
@@ -8520,16 +8555,61 @@ function kioskToggleExportPhotos(button){
   kioskSyncExport();
 }
 
+function kioskReadInspectionEmployer(form){
+  return {
+    employerLegalName:form.elements.employerLegalName.value.trim()||null,
+    employerRfc:form.elements.employerRfc.value.trim().toUpperCase()||null,
+    employerRegistration:form.elements.employerRegistration.value.trim().toUpperCase()||null,
+  };
+}
+
+function kioskToggleInspection(input){
+  if(input.checked&&!kioskInspectionEmployer.employerLegalName){
+    document.getElementById('kiosk-inspection-employer').open=true;
+  }
+  document.getElementById('kiosk-export-error').textContent='';
+  kioskShowMissingInspectionData(null);
+  kioskSyncExport();
+}
+
+function kioskInspectionEmployerInput(){
+  document.getElementById('kiosk-inspection-status').textContent='';
+  kioskSyncExport();
+}
+
+function kioskShowMissingInspectionData(details){
+  const list=document.getElementById('kiosk-inspection-missing');
+  const rows=[];
+  if(details?.employer?.length) rows.push('Empresa: '+details.employer.join(', '));
+  for(const person of details?.employees??[]){
+    rows.push([person.name,person.code].filter(Boolean).join(' · ')+': '+person.missing.join(', '));
+  }
+  list.replaceChildren(...rows.map(text=>{
+    const item=document.createElement('li');
+    item.textContent=text;
+    return item;
+  }));
+  list.hidden=rows.length===0;
+}
+
 function kioskSyncExport(){
   const form=document.querySelector('#kiosk-export-dialog form');
   const range=form.elements.period.value==='range';
   document.getElementById('kiosk-export-dates').classList.toggle('hidden',!range);
-  const busy=Boolean(kioskExportRequest)||kioskPayrollSaving||kioskPeriodSaving;
+  const busy=Boolean(kioskExportRequest)||kioskPayrollSaving||kioskPeriodSaving||kioskInspectionSaving;
   form.elements.from.disabled=!range||busy;
   form.elements.to.disabled=!range||busy;
   form.elements.period.disabled=busy;
   form.elements.format.disabled=busy;
   form.elements.closeDay.disabled=busy;
+  form.elements.inspection.disabled=busy;
+  const inspection=form.elements.inspection.checked;
+  const inspectionPanel=document.getElementById('kiosk-inspection-employer');
+  inspectionPanel.hidden=!inspection;
+  inspectionPanel.querySelector('fieldset').disabled=!inspection||busy;
+  const employerDirty=inspection&&Object.entries(kioskReadInspectionEmployer(form))
+    .some(([key,value])=>value!==(kioskInspectionEmployer[key]??null));
+  document.getElementById('kiosk-inspection-save').disabled=busy||!employerDirty;
   if(form.closest('dialog').classList.contains('rec-cand-form--pickers')){
     form.querySelectorAll('select').forEach(recCandFormSyncSelectPicker);
     for(const input of [form.elements.from,form.elements.to]){
@@ -8567,7 +8647,7 @@ function kioskSyncExport(){
   limits.textContent=!maxDays?'No se pudieron cargar los límites de descarga.'
     :overLimit?('Máximo '+maxDays+' días. Reduce el periodo'+(includePhotos?' o desactiva las fotografías.':'.'))
     :'Hasta '+maxDays+' días'+(includePhotos?' · '+kioskExportLimits.photoCount+' fotos y '+kioskExportLimits.photoBytes/(1024*1024)+' MiB.':'.');
-  download.disabled=busy||!valid||!maxDays||overLimit;
+  download.disabled=busy||!valid||!maxDays||overLimit||employerDirty;
   download.textContent=kioskExportRequest?'Descargando…':pdf?'Descargar PDF':'Descargar CSV';
   kioskSyncPeriodReview();
 }
@@ -8792,6 +8872,48 @@ async function kioskSavePayrollCalendar(){
   }
 }
 
+async function kioskSaveInspectionEmployer(){
+  const dialog=document.getElementById('kiosk-export-dialog');
+  const form=dialog.querySelector('form');
+  if(document.getElementById('kiosk-inspection-save').disabled) return;
+  const values=kioskReadInspectionEmployer(form);
+  const status=document.getElementById('kiosk-inspection-status');
+  const view=kioskViewVersion;
+  if(values.employerLegalName&&values.employerLegalName.length<2){
+    status.textContent='Escribe el nombre legal o la razón social de la empresa.';
+    form.elements.employerLegalName.focus();
+    return;
+  }
+  if(values.employerRfc&&!/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/.test(values.employerRfc)){
+    status.textContent='Escribe un RFC válido de 12 o 13 caracteres.';
+    form.elements.employerRfc.focus();
+    return;
+  }
+  if(values.employerRegistration&&!/^[A-Z0-9-]{1,32}$/.test(values.employerRegistration)){
+    status.textContent='Usa letras, números o guiones para el registro patronal.';
+    form.elements.employerRegistration.focus();
+    return;
+  }
+  kioskInspectionSaving=true;
+  status.textContent='Guardando…';
+  kioskSyncExport();
+  try{
+    const saved=await apiJson(kioskApi+'/inspection/employer',{method:'PATCH',body:JSON.stringify(values)});
+    if(view!==kioskViewVersion) return;
+    kioskInspectionEmployer={...kioskInspectionEmployer,...saved};
+    if(!dialog.open) return;
+    for(const key of Object.keys(values)) form.elements[key].value=saved[key]??'';
+    status.textContent='Datos de la empresa guardados.';
+    kioskShowMissingInspectionData(null);
+    document.getElementById('kiosk-export-error').textContent='';
+  }catch(error){
+    if(view===kioskViewVersion&&dialog.open) status.textContent=error.message||'No se pudieron guardar los datos de la empresa.';
+  }finally{
+    kioskInspectionSaving=false;
+    if(dialog.open) kioskSyncExport();
+  }
+}
+
 async function kioskDownloadAttendance(event){
   event.preventDefault();
   const form=event.currentTarget;
@@ -8800,17 +8922,23 @@ async function kioskDownloadAttendance(event){
   const format=form.elements.format.value;
   const query=new URLSearchParams(mode==='range'?{mode,from,to,format}:{mode,date,format});
   for(const id of kioskExportEmployeeIds) query.append('employeeIds',id);
+  if(form.elements.inspection.checked) query.set('inspection','1');
   if(format==='pdf'&&document.getElementById('kiosk-export-photos').getAttribute('aria-pressed')==='true') query.set('includePhotos','1');
   const errorBox=document.getElementById('kiosk-export-error');
   const controller=new AbortController();
   kioskExportRequest=controller;
   errorBox.textContent='';
+  kioskShowMissingInspectionData(null);
   kioskSyncDayControls();
   kioskSyncExport();
   try{
     const res=await fetch(kioskApi+'/attendance/export?'+query,{credentials:'include',signal:controller.signal});
     if(!res.ok){
       const body=await res.json().catch(()=>null);
+      if(!controller.signal.aborted&&body?.details?.inspection){
+        kioskShowMissingInspectionData(body.details.inspection);
+        if(body.details.inspection.employer.length) document.getElementById('kiosk-inspection-employer').open=true;
+      }
       throw new Error(body?.message||'No se pudo descargar la asistencia.');
     }
     const bytes=new Uint8Array(await res.arrayBuffer());
@@ -8828,7 +8956,13 @@ async function kioskDownloadAttendance(event){
     link.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }catch(error){
-    if(!controller.signal.aborted) errorBox.textContent=error.message||'No se pudo descargar la asistencia.';
+    if(!controller.signal.aborted){
+      errorBox.textContent=error.message||'No se pudo descargar la asistencia.';
+      if(!document.getElementById('kiosk-inspection-missing').hidden){
+        errorBox.focus({preventScroll:true});
+        errorBox.scrollIntoView({block:'start',behavior:'instant'});
+      }
+    }
   }finally{
     if(kioskExportRequest===controller){
       kioskExportRequest=null;
@@ -8908,6 +9042,7 @@ function kioskOnShow(){
   kioskPayrollWeekEnd=null;
   kioskExportLimits=null;
   kioskExportEmployees=[];
+  kioskInspectionEmployer={};
   kioskExportEmployeeIds.clear();
   kioskIncidentReasons=[];
   kioskSyncDayControls();
@@ -8950,9 +9085,11 @@ function kioskOpenEmployeeIdentity(person){
   form.dataset.employeeId=person.id;
   form.elements.fullName.value=person.fullName;
   form.elements.code.value=person.code;
+  form.elements.curp.value=person.curp??'';
+  form.elements.jobCategory.value=person.jobCategory??'';
   document.getElementById('kiosk-identity-error').textContent='';
   dialog.showModal();
-  form.elements.fullName.focus({preventScroll:true});
+  document.getElementById('kiosk-identity-title').focus({preventScroll:true});
 }
 
 async function kioskSaveEmployeeIdentity(event){
@@ -8970,6 +9107,7 @@ async function kioskSaveEmployeeIdentity(event){
   try{
     await apiJson(kioskApi+'/employees/'+encodeURIComponent(id),{method:'PATCH',body:JSON.stringify({
       fullName:data.get('fullName').trim(),code:data.get('code').trim(),
+      ...kioskReadEmployeeInspection(data),
     })});
     if(view!==kioskViewVersion) return;
     form.closest('dialog').close();
@@ -8991,6 +9129,10 @@ function kioskRender(clock){
   kioskPayrollWeekEnd=clock.payrollWeekEnd??null;
   kioskExportLimits=clock.exportLimits??null;
   kioskExportEmployees=clock.employees;
+  kioskInspectionEmployer={
+    organizationName:clock.organizationName,employerLegalName:clock.employerLegalName,
+    employerRfc:clock.employerRfc,employerRegistration:clock.employerRegistration,
+  };
   kioskIncidentReasons=clock.incidentReasons??[];
   const url=new URL('/reloj-checador',location.origin);
   url.hash=clock.publicKey;
@@ -10643,6 +10785,13 @@ function kioskSaveEmployee(event){
   kioskSaveEmployeeSchedule(button,form,fields,{workSchedule});
 }
 
+function kioskReadEmployeeInspection(fields){
+  return {
+    curp:fields.get('curp')?.trim().toUpperCase()||null,
+    jobCategory:fields.get('jobCategory')?.trim()||null,
+  };
+}
+
 function kioskSaveEmployeeSchedule(button,form,fields,schedule){
   const employeeId=form.dataset.employeeId;
   if(employeeId){
@@ -10651,7 +10800,7 @@ function kioskSaveEmployeeSchedule(button,form,fields,schedule){
     const fullName=fields.get('fullName').trim();
     const code=fields.get('code').trim();
     kioskMutation(button,'/employees','POST',{
-      code,fullName,...schedule,
+      code,fullName,...kioskReadEmployeeInspection(fields),...schedule,
       requiresPunchPhoto:fields.has('requiresPunchPhoto'),
       requiresPunchLocation:fields.has('requiresPunchLocation'),
     },fullName,form);

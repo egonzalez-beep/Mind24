@@ -10,6 +10,7 @@ import {
   summarizePunctualityReports, weeklyPunctualityPdfOptions,
 } from '../utils/workforcePunctualityReport.util.js';
 import { renderHtmlToPdfBuffer } from './pdf.service.js';
+import { kioskEmployerIdentityFields } from './kioskClock.service.js';
 import { KIOSK_EXPORT_LIMITS, withKioskPdfSlot } from '../utils/kioskExportLimits.js';
 
 const statusLabels = {
@@ -464,11 +465,70 @@ async function loadReportPhotos(organizationId, model, db) {
   };
 }
 
+function withOrdinaryTime(model) {
+  return {
+    ...model,
+    people: model.people.map(person => ({
+      ...person,
+      days: person.days.map(day => {
+        const extra = day.overtimeMinutes ?? 0;
+        const complete = Number.isInteger(day.workedMinutes) && !day.isOpen && !day.hasUnlinkedPunches;
+        return {
+          ...day,
+          ordinaryMinutes: complete && extra <= day.workedMinutes ? day.workedMinutes - extra : null,
+          ordinaryReview: complete && extra > day.workedMinutes,
+        };
+      }),
+    })),
+  };
+}
+
+async function withInspectionIdentity(organizationId, model, issuedBy, db, now) {
+  const clock = await db.kioskClock.findUnique({
+    where: { organizationId },
+    select: { id: true, timeZone: true, ...kioskEmployerIdentityFields },
+  });
+  if (!clock) throw Object.assign(new Error('Activa primero el reloj checador.'), { code: 'NOT_FOUND' });
+  const { employerLegalName, employerRfc, employerRegistration } = clock;
+  const employer = [];
+  if (!employerLegalName) employer.push('Nombre legal o razón social');
+  if (!employerRfc && !employerRegistration) employer.push('RFC o registro patronal');
+
+  const ids = model.people.flatMap(person => person.employeeId ? [person.employeeId] : []);
+  const records = ids.length ? await db.kioskEmployee.findMany({
+    where: { clockId: clock.id, id: { in: ids } },
+    select: { id: true, curp: true, jobCategory: true },
+  }) : [];
+  const identities = new Map(records.map(record => [record.id, record]));
+  const employees = [];
+  const people = model.people.map(person => {
+    const identity = identities.get(person.employeeId);
+    const missing = [];
+    if (!identity?.curp) missing.push('CURP');
+    if (!identity?.jobCategory) missing.push('Puesto o categoría');
+    if (missing.length) employees.push({ name: person.fullName, code: person.code, missing });
+    return { ...person, curp: identity?.curp, jobCategory: identity?.jobCategory };
+  });
+  if (employer.length || employees.length) {
+    throw Object.assign(invalidPeriod('Completa los datos indicados para descargar el reporte de inspección.'), {
+      details: { inspection: { employer, employees } },
+    });
+  }
+
+  return {
+    ...model,
+    people,
+    generatedAtLabel: formatReportGeneratedAt(now, clock.timeZone),
+    inspectionIdentity: { employerLegalName, employerRfc, employerRegistration, issuedBy, issuedAt: now.toISOString() },
+  };
+}
+
 async function exportModel(organizationId, period, db, now) {
   const captureEvidence = period.format === 'pdf' && period.includePhotos === true;
-  const model = await kioskAttendanceReportModel(organizationId, period, db, now, {
+  let model = withOrdinaryTime(await kioskAttendanceReportModel(organizationId, period, db, now, {
     captureEvidence, exportFormat: period.format, employeeIds: period.employeeIds,
-  });
+  }));
+  if (period.inspection) model = await withInspectionIdentity(organizationId, model, period.issuedBy, db, now);
   return captureEvidence ? loadReportPhotos(organizationId, model, db) : model;
 }
 
@@ -492,12 +552,13 @@ function csvCell(value) {
 export async function prepareKioskPeriodReport(organizationId, period, db = prisma, now = new Date()) {
   const { format } = period;
   const model = await exportModel(organizationId, period, db, now);
+  const inspection = model.inspectionIdentity;
   const filename = `mind24-checadas-${model.from}-${model.to}.${format}`;
   if (format === 'pdf') {
     const html = buildWeeklyPunctualityReportDocument({
       ...model,
       useAttendancePunchLabels: true,
-      title: 'Reporte de asistencia y puntualidad',
+      title: inspection ? 'Registro electrónico de jornada laboral' : 'Reporte de asistencia y puntualidad',
       weekLabel: model.rangeLabel,
       emptyLabel: 'No hay colaboradores para este periodo.',
     });
@@ -508,6 +569,10 @@ export async function prepareKioskPeriodReport(organizationId, period, db = pris
     'Entradas', 'Salidas', 'Comida', 'Minutos trabajados', 'Tiempo parcial', 'Minutos de retardo', 'Estado',
     'Incidencias pendientes', 'Incidencias justificadas', 'Minutos de tiempo extra', 'Etiqueta de tiempo extra',
     ...csvPunchGroups.flatMap(([, label]) => csvPunchFields.map(([, field]) => `${label} - ${field}`)),
+    'Minutos ordinarios', 'Nota del desglose',
+    ...(inspection ? [
+      'Nombre legal o razón social', 'RFC', 'Registro patronal', 'CURP', 'Puesto o categoría', 'Emitido por', 'Fecha de emisión (UTC)',
+    ] : []),
   ]];
   for (const person of model.people) {
     for (const day of person.days) {
@@ -523,6 +588,11 @@ export async function prepareKioskPeriodReport(organizationId, period, db = pris
             const label = [punch.label, punches.length > 1 ? index + 1 : null].filter(Boolean).join(' ');
             return [label ? `${label}: ${value}` : value];
           }))),
+        day.ordinaryMinutes, day.ordinaryReview ? 'El tiempo extra registrado supera el tiempo trabajado' : '',
+        ...(inspection ? [
+          inspection.employerLegalName, inspection.employerRfc, inspection.employerRegistration,
+          person.curp, person.jobCategory, inspection.issuedBy, inspection.issuedAt,
+        ] : []),
       ]);
     }
   }

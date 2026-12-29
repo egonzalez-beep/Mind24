@@ -17,6 +17,8 @@ import {
 
 const punchFields = { type: true, recordedAt: true, ordinal: true };
 const employeeFields = { id: true, code: true, fullName: true, isActive: true, requiresPunchPhoto: true, requiresPunchLocation: true };
+const employeeInspectionFields = { curp: true, jobCategory: true };
+export const kioskEmployerIdentityFields = { employerLegalName: true, employerRfc: true, employerRegistration: true };
 const nameParticles = new Set(['de', 'del', 'la', 'las', 'los', 'y']);
 
 function normalizeKioskEmployeeName(value) {
@@ -234,11 +236,14 @@ export async function getKioskClock(organizationId, db = prisma, now = new Date(
       publicKey: true,
       timeZone: true,
       payrollWeekEnd: true,
+      ...kioskEmployerIdentityFields,
+      organization: { select: { name: true } },
       incidentReasons: true,
       employees: {
         orderBy: [{ fullName: 'asc' }, { code: 'asc' }],
         select: {
           ...employeeFields,
+          ...employeeInspectionFields,
           createdAt: true,
           restDates: true,
           punches: { select: punchFields, orderBy: kioskLatestPunchOrder, take: 1 },
@@ -248,9 +253,11 @@ export async function getKioskClock(organizationId, db = prisma, now = new Date(
     },
   });
   if (!clock) return null;
+  const { organization, ...clockData } = clock;
   const today = localDateKey(now, clock.timeZone);
   return {
-    ...clock,
+    ...clockData,
+    organizationName: organization?.name ?? '',
     today,
     exportLimits: KIOSK_EXPORT_LIMITS,
     employees: clock.employees.map(({ punches, schedules, restDates, ...employee }) => {
@@ -268,6 +275,12 @@ export async function getKioskClock(organizationId, db = prisma, now = new Date(
       };
     }),
   };
+}
+
+export async function updateKioskEmployerIdentity(organizationId, identity, db = prisma) {
+  const { count } = await db.kioskClock.updateMany({ where: { organizationId }, data: identity });
+  if (!count) throw kioskError('NOT_FOUND', 'Activa primero el reloj checador.');
+  return identity;
 }
 
 export async function updateKioskPayrollCalendar(organizationId, payrollWeekEnd, db = prisma) {
@@ -410,7 +423,7 @@ export async function activateKioskClock(organizationId) {
 }
 
 export async function createKioskEmployee(organizationId, {
-  code, fullName, workSchedule, shiftPlan, requiresPunchPhoto = false, requiresPunchLocation = false,
+  code, fullName, curp, jobCategory, workSchedule, shiftPlan, requiresPunchPhoto = false, requiresPunchLocation = false,
 }, db = prisma, nextKey = randomInt, now = () => new Date()) {
   const schedule = shiftPlan ? null : kioskScheduleData(workSchedule);
   const clock = await db.kioskClock.findUnique({
@@ -429,6 +442,8 @@ export async function createKioskEmployee(organizationId, {
       const employee = await db.kioskEmployee.create({
         data: {
           clockId: clock.id, code, fullName: normalizeKioskEmployeeName(fullName), punchKeyDigest: digest, createdAt, requiresPunchPhoto, requiresPunchLocation,
+          ...(curp !== undefined && { curp }),
+          ...(jobCategory !== undefined && { jobCategory }),
           ...(rests.length && { restDates: rests.map(value => new Date(value)) }),
           schedules: { create: schedules },
         },
@@ -537,13 +552,15 @@ export async function updateKioskEmployee(organizationId, employeeId, change, db
       return null;
     }, nextKey);
   }
-  const { isActive, requiresPunchPhoto, requiresPunchLocation, code, fullName } = change;
+  const { isActive, requiresPunchPhoto, requiresPunchLocation, code, fullName, curp, jobCategory } = change;
   const data = {
     ...(typeof isActive === 'boolean' && { isActive }),
     ...(typeof requiresPunchPhoto === 'boolean' && { requiresPunchPhoto }),
     ...(typeof requiresPunchLocation === 'boolean' && { requiresPunchLocation }),
     ...(typeof code === 'string' && { code }),
     ...(typeof fullName === 'string' && { fullName: normalizeKioskEmployeeName(fullName) }),
+    ...(curp !== undefined && { curp }),
+    ...(jobCategory !== undefined && { jobCategory }),
   };
   try {
     const { count } = await db.kioskEmployee.updateMany({ where, data });
