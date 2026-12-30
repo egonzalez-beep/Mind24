@@ -24,6 +24,7 @@ import {
 import { exportKioskPeriodReport, exportKioskWeekPdf } from '../services/kioskClockReport.service.js';
 import { deleteKioskPunchPhoto, getKioskPunchPhoto, KIOSK_PUNCH_PHOTO_MAX_BYTES } from '../services/kioskPunchPhoto.service.js';
 import { saveKioskAttendanceAdjustment } from '../services/kioskAttendanceAdjustment.service.js';
+import { listKioskAttendanceClarifications, resolveKioskAttendanceClarification, setKioskEmployeePortalAccess } from '../services/kioskEmployeePortal.service.js';
 import { changeKioskAttendancePeriod, getClosedKioskAttendancePeriod, reviewKioskAttendancePeriod } from '../services/kioskAttendancePeriod.service.js';
 import {
   KIOSK_INCIDENT_REASONS_LIMIT, KIOSK_INCIDENT_REASON_MAX_LENGTH, KIOSK_INCIDENTS, KIOSK_OVERTIME_MAX_MINUTES, KIOSK_PUNCH_TYPES,
@@ -325,6 +326,33 @@ kioskClockOrgRoutes.patch('/employees/:id', async (req, res, next) => {
   try {
     const body = employeeChange.parse(req.body);
     res.json(await updateKioskEmployee(req.kioskOrganizationId, req.params.id, body));
+  } catch (error) {
+    next(error);
+  }
+});
+
+kioskClockOrgRoutes.patch('/employees/:id/portal-access', async (req, res, next) => {
+  try {
+    const { enabled } = z.object({ enabled: z.boolean() }).strict().parse(req.body);
+    res.json(await setKioskEmployeePortalAccess(req.kioskOrganizationId, req.params.id, enabled));
+  } catch (error) {
+    next(error);
+  }
+});
+
+kioskClockOrgRoutes.get('/clarifications', async (req, res, next) => {
+  try {
+    const query = z.object({ status: z.enum(['pending', 'resolved']).default('pending'), page: z.coerce.number().int().min(1).max(1000).default(1) }).strict().parse(req.query);
+    res.json(await listKioskAttendanceClarifications(req.kioskOrganizationId, { resolved: query.status === 'resolved', page: query.page }));
+  } catch (error) {
+    next(error);
+  }
+});
+
+kioskClockOrgRoutes.post('/clarifications/:id/resolve', async (req, res, next) => {
+  try {
+    const { resolution } = z.object({ resolution: z.string().trim().min(2).max(500) }).strict().parse(req.body);
+    res.json(await resolveKioskAttendanceClarification(req.kioskAdmin, req.params.id, resolution));
   } catch (error) {
     next(error);
   }

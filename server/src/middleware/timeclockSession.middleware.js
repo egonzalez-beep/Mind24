@@ -17,24 +17,24 @@ export const TIMECLOCK_SESSION_COOKIE = {
   maxAge: 24 * 60 * 60 * 1000,
 };
 
-export function createTimeclockSessionMiddleware() {
+export function createTimeclockSessionMiddleware(cookie = TIMECLOCK_SESSION_COOKIE) {
   return session({
     store: new PgStore({
       conString: env.DATABASE_URL,
       createTableIfMissing: false,
     }),
-    name: TIMECLOCK_SESSION_COOKIE.name,
+    name: cookie.name,
     secret: env.SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
     rolling: true,
     proxy: env.TRUST_PROXY,
     cookie: {
-      httpOnly: TIMECLOCK_SESSION_COOKIE.httpOnly,
+      httpOnly: cookie.httpOnly,
       secure: env.NODE_ENV === 'production',
-      sameSite: TIMECLOCK_SESSION_COOKIE.sameSite,
-      path: TIMECLOCK_SESSION_COOKIE.path,
-      maxAge: TIMECLOCK_SESSION_COOKIE.maxAge,
+      sameSite: cookie.sameSite,
+      path: cookie.path,
+      maxAge: cookie.maxAge,
     },
   });
 }

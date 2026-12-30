@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#301657">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Soy empleado · Mind24</title>
+  <style>
+    :root{font-family:system-ui,-apple-system,sans-serif;color:#281841;background:#f7f3ff;color-scheme:light;--accent:#642bba;--muted:#665775;--line:#e5daf2}
+    *{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}
+    main{width:min(100%,780px);margin:auto;padding:24px clamp(14px,4vw,30px) 40px}
+    header,.tools,.actions,.punch{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+    .brand{font-weight:800;letter-spacing:.08em;color:var(--accent)}
+    h1{margin:14px 0 4px;font-size:clamp(1.6rem,5vw,2.3rem);line-height:1.12}
+    h2{margin:0;font-size:1rem}p{overflow-wrap:anywhere}.muted,.hint{color:var(--muted);margin:4px 0;font-size:.88rem}
+    .tools,.days{margin-top:14px}.tools{padding:10px 0}.tools p{margin:0;min-width:0}
+    .quiet{color:var(--muted);display:inline-flex;gap:7px;align-items:center;padding:7px 0;font-size:.88rem}
+    .quiet input{accent-color:var(--accent)}
+    button,.back{font:inherit;font-weight:650;font-size:.86rem;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 11px;color:var(--accent);cursor:pointer;text-decoration:none;min-height:40px}
+    button:disabled{cursor:default;opacity:.55}.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+    :is(button,a,input,textarea):focus-visible{outline:2px solid #7b42c1;outline-offset:2px}
+    .day{margin-bottom:9px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff;min-width:0}
+    .day .punch{border-top:1px solid var(--line);padding:6px 0;font-size:.88rem;min-height:42px}.punch:first-of-type{margin-top:7px}
+    .punch div{min-width:0}.punch time{font-weight:750;color:#33146a}.punch button{min-height:34px;padding:5px 9px}
+    .day-actions{margin-top:8px}.request{margin-top:9px;padding:10px 12px;border-radius:12px;background:#f7f3ff;font-size:.88rem}
+    .request p{margin:4px 0;white-space:pre-wrap}.badge{font-size:.75rem;display:inline-block;padding:3px 7px;border-radius:8px;background:#fff0d6;color:#754500;font-weight:750}
+    .badge.resolved{background:#e5f5eb;color:#136044}.editor{margin-top:10px;padding:12px;border-radius:12px;background:#f7f3ff}
+    textarea{display:block;width:100%;font:inherit;font-size:1rem;margin:6px 0 10px;padding:9px;border:1px solid var(--line);border-radius:10px;color:inherit;resize:vertical}
+    .error{font-size:.88rem;color:#a01e38;margin:6px 0}.error:empty{display:none}.summary:empty{display:none}
+    .login{width:min(100%,420px);margin:18px auto;padding:clamp(15px,4vw,24px);border:1px solid var(--line);border-radius:16px;background:#fff}
+    .login form{display:grid;gap:12px;margin-top:14px}.login label{display:grid;gap:5px;min-width:0;font-weight:650;font-size:.9rem}
+    .login input:not([type=checkbox]){width:100%;min-height:44px;font:inherit;font-size:1rem;padding:8px 11px;color:inherit;background:#fbf9ff;border:1px solid var(--line);border-radius:10px}
+    .login .quiet{display:flex;font-weight:500;font-size:.86rem}.login .primary{min-height:44px;font-size:.95rem}
+    .login-links{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:12px}
+    .plain-link{border:0;padding:5px 1px;background:transparent;color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+    .services{margin-top:16px}.service{width:min(100%,350px);display:grid;gap:5px;text-align:left;padding:15px;background:#fff;font-size:1rem}
+    .service span{font-size:.84rem;font-weight:400;color:var(--muted)}
+    #attendance-title{margin:7px 0 4px;font-size:1.35rem}
+    @media(max-width:400px){.tools{align-items:flex-start}.tools>p{flex-basis:100%}.day{padding:10px}.actions{justify-content:flex-start}}
+  </style>
+</head>
+<body>
+  <main>
+    <header><span class="brand">MIND24</span><button id="logout" type="button" hidden>Cerrar sesión</button></header>
+    <h1 id="portal-title" tabindex="-1">Soy empleado</h1>
+    <p id="identity" class="muted" hidden></p>
+    <p id="status" class="muted" role="status">Cargando tu historial…</p>
+    <p id="error" class="error" role="alert"></p>
+    <button id="retry" type="button" hidden>Reintentar</button>
+    <section id="login" class="login" aria-labelledby="login-title" hidden>
+      <h2 id="login-title" tabindex="-1">Inicia sesión</h2>
+      <p id="login-help" class="hint">Usa el número de usuario que te dio tu empresa.</p>
+      <form id="employee-login">
+        <label>Número de usuario<input name="userNumber" type="text" inputmode="numeric" pattern="[0-9]{9}" maxlength="9" autocomplete="username" required></label>
+        <label id="activation-field" hidden>Código temporal<input name="activationCode" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code" disabled></label>
+        <label><span id="password-label">Contraseña</span><input name="password" type="password" maxlength="72" autocomplete="current-password" required></label>
+        <label class="quiet"><input name="showPassword" type="checkbox"> Mostrar contraseña</label>
+        <p id="login-error" class="error" role="alert"></p>
+        <button id="login-submit" type="submit" class="primary">Entrar</button>
+      </form>
+      <div class="login-links">
+        <button id="login-mode" class="plain-link" type="button">Activar mi cuenta</button>
+        <a class="plain-link" href="/?acceso=workspace">Mi espacio de trabajo</a>
+      </div>
+      <p class="hint">Si olvidaste tu contraseña o necesitas un código, solicítalo a tu empresa.</p>
+    </section>
+    <section id="services" class="services" aria-label="Servicios para empleados" hidden>
+      <button id="open-attendance" class="service" type="button" hidden>Mis checadas<span>Consulta tu historial de entradas y salidas o solicita una aclaración.</span></button>
+      <p id="services-empty" class="muted" hidden>Tu empresa todavía no ha habilitado servicios para tu cuenta.</p>
+    </section>
+    <section id="workspace" aria-label="Historial de asistencia" hidden>
+      <button id="back-dashboard" class="plain-link" type="button">Volver a mi portal</button>
+      <h2 id="attendance-title" tabindex="-1">Mis checadas</h2>
+      <div class="tools">
+        <p id="period" tabindex="-1"></p>
+        <div class="actions"><button type="button" id="older">Anteriores</button><button type="button" id="newer">Más recientes</button></div>
+      </div>
+      <p class="hint">Puedes solicitar una aclaración hasta 15 días después del registro.</p>
+      <label class="quiet"><input id="show-empty" type="checkbox"> Mostrar días sin checadas</label>
+      <div id="days" class="days"></div>
+    </section>
+    <template id="editor-template">
+      <form class="editor">
+        <label>Motivo de la aclaración<textarea name="message" rows="3" minlength="2" maxlength="500" required placeholder="Cuéntanos qué ocurrió."></textarea></label>
+        <p class="error" role="alert"></p>
+        <div class="actions"><button type="button" data-cancel>Cancelar</button><button type="submit" class="primary">Enviar aclaración</button></div>
+      </form>
+    </template>
+  </main>
+  <script src="/empleado/portal.js" defer></script>
+</body>
+</html>

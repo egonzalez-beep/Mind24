@@ -244,6 +244,7 @@ export async function getKioskClock(organizationId, db = prisma, now = new Date(
         select: {
           ...employeeFields,
           ...employeeInspectionFields,
+          employeePortalAccount: { select: { userNumber: true, isEnabled: true } },
           createdAt: true,
           restDates: true,
           punches: { select: punchFields, orderBy: kioskLatestPunchOrder, take: 1 },
@@ -260,12 +261,14 @@ export async function getKioskClock(organizationId, db = prisma, now = new Date(
     organizationName: organization?.name ?? '',
     today,
     exportLimits: KIOSK_EXPORT_LIMITS,
-    employees: clock.employees.map(({ punches, schedules, restDates, ...employee }) => {
+    employees: clock.employees.map(({ punches, schedules, restDates, employeePortalAccount, ...employee }) => {
       const versions = schedules.filter((schedule, index) => !sameKioskSchedule(schedule, schedules[index + 1])).map(kioskScheduleDto);
       const current = versions.find((version) => version.effectiveOn <= today) ?? null;
       const upcoming = versions.filter((version) => version.effectiveOn > today).reverse();
       return {
         ...employee,
+        hasPortalAccess: employeePortalAccount?.isEnabled === true,
+        portalUserNumber: employeePortalAccount?.userNumber ?? null,
         lastPunch: punches[0] ?? null,
         workSchedule: current,
         upcomingWorkSchedule: upcoming[0] ?? null,

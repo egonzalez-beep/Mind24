@@ -12,6 +12,7 @@ import { apiSoftLimiter } from './middleware/rateLimit.middleware.js';
 import { createTimeclockSessionMiddleware } from './middleware/timeclockSession.middleware.js';
 import timeclockPublicRoutes from './routes/timeclock.public.routes.js';
 import { kioskClockPublicRoutes } from './routes/kioskClock.routes.js';
+import kioskEmployeePortalRoutes, { kioskEmployeePortalCookie } from './routes/kioskEmployeePortal.routes.js';
 import { errorHandler } from './middleware/error.middleware.js';
 import { resolveIndexHtmlPath } from './resolveIndexHtml.js';
 import { getUploadStorageMeta, resolveUploadsRootAbs, checkVolumePersistence } from './utils/uploadPaths.js';
@@ -108,6 +109,7 @@ export function createApp() {
   const timeclockSession = createTimeclockSessionMiddleware();
 
   app.use('/api/timeclock/public', timeclockSession, timeclockPublicRoutes);
+  app.use('/api/mis-checadas', createTimeclockSessionMiddleware(kioskEmployeePortalCookie), kioskEmployeePortalRoutes);
   app.use('/api/reloj-checador', kioskClockPublicRoutes);
 
   app.use((req, res, next) => {
@@ -149,6 +151,16 @@ export function createApp() {
   });
   app.get('/reloj-checador/kiosk.js', (_req, res) => {
     res.sendFile(path.join(__dirname, '../public/reloj-checador.js'));
+  });
+
+  app.get('/empleado', (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.set('Referrer-Policy', 'no-referrer');
+    res.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+    res.sendFile(path.join(__dirname, '../public/mis-checadas.html'));
+  });
+  app.get('/empleado/portal.js', (_req, res) => {
+    res.sendFile(path.join(__dirname, '../public/mis-checadas.js'));
   });
 
   app.use(errorHandler);

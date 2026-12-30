@@ -97,6 +97,7 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .nav.light-nav .btn-nav-empresa:hover{border-color:var(--purple);}
 .btn-nav-empleado{padding:8px 18px;font-size:14px;font-weight:600;color:var(--white);background:var(--assess-gradient);border:none;border-radius:var(--r-sm);cursor:pointer;transition:var(--tr-fast);font-family:'Inter',sans-serif;box-shadow:0 4px 14px rgba(124,58,237,.35);}
 .btn-nav-empleado:hover{transform:translateY(-1px);box-shadow:0 8px 22px rgba(124,58,237,.45);}
+.btn-nav-empleado{text-decoration:none;}
 
 /* HERO — título + CTA above the fold (incl. zoom ~120%) */
 .hero{min-height:100vh;min-height:100dvh;padding:72px 24px 32px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;position:relative;overflow:hidden;background:linear-gradient(160deg,var(--d1) 0%,var(--d2) 45%,var(--d3) 100%);box-sizing:border-box;}
@@ -425,6 +426,17 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--primary);li
 .kiosk-export-config-status{margin:5px 0 0;color:var(--kiosk-muted);}
 .kiosk-inspection-option{margin:0;font-size:12px;}
 .kiosk-inspection-data{margin-top:8px;}
+.kiosk-inspection-data > label{display:block;margin-bottom:10px;}
+.kiosk-portal-access{margin-top:14px;}
+.kiosk-portal-tools,.kiosk-clarification-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
+.kiosk-portal-link{margin-top:8px;}
+.kiosk-clarification-list{list-style:none;padding:0;margin:10px 0;display:grid;gap:8px;}
+.kiosk-clarification-item{padding:10px;border:1px solid var(--kiosk-line);border-radius:12px;min-width:0;}
+.kiosk-clarification-item p{margin:5px 0;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;}
+.kiosk-clarification-item form{margin-top:8px;}
+.kiosk-clarification-item form[hidden],#kiosk-clarifications-pages[hidden]{display:none;}
+.kiosk-clarification-shell{display:flex;flex-direction:column;max-height:calc(100dvh - 26px);}
+.kiosk-clarification-actions [aria-pressed="true"]{background:#f0e6fb;border-color:#d9c2f0;color:#502499;}
 .kiosk-inspection-data .kiosk-photo-hint,#kiosk-identity-dialog .kiosk-photo-hint,.kiosk-employee-identity .kiosk-photo-hint{margin-top:6px;}
 .kiosk-inspection-data .kiosk-ghost{margin-top:8px;}
 .kiosk-inspection-missing{margin:4px 0 0;padding-inline-start:20px;color:var(--kiosk-muted);font-size:12px;overflow-wrap:anywhere;}
@@ -4149,7 +4161,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
     </div>
     <div class="nav-actions">
       <button type="button" class="btn-nav-empresa" onclick="openModal('modal-empresa')">Soy Empresa</button>
-      <button type="button" class="btn-nav-empleado" onclick="openModal('modal-empleado')">Soy Empleado</button>
+      <a class="btn-nav-empleado" href="/empleado">Soy Empleado</a>
       <button type="button" class="btn-nav-empresa" onclick="openModal('modal-psicologo')">Soy Psicólogo</button>
     </div>
   </nav>
@@ -4188,7 +4200,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
         <p class="section-subtitle">Recluta, evalúa y acompaña a tu equipo desde una misma plataforma.</p>
       </div>
       <div class="services-grid">
-        <div class="service-card" onclick="openModal('modal-empleado')">
+        <div class="service-card" onclick="window.location.assign('/empleado')">
           <div class="service-card-icon" aria-hidden="true">🧘</div>
           <h3 class="service-card-title">Bienestar & Terapia</h3>
           <p class="service-card-desc">Mind24 Care conecta a tu equipo con psicólogos certificados.</p>
@@ -4317,7 +4329,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
       </div>
       <div><div class="footer-col-title">Plataforma</div><ul class="footer-links"><li><a>Mind24 Care</a></li><li><a>Mind24 Assess</a></li><li><a>Integraciones</a></li><li><a>Seguridad</a></li></ul></div>
       <div><div class="footer-col-title">Empresa</div><ul class="footer-links"><li><a>Nosotros</a></li><li><a>Blog</a></li><li><a>Casos de éxito</a></li><li><a>Contacto</a></li></ul></div>
-      <div><div class="footer-col-title">Accesos</div><ul class="footer-links"><li><a onclick="openModal('modal-empresa')">Soy Empresa</a></li><li><a onclick="openModal('modal-empleado')">Soy Empleado</a></li><li><a onclick="openModal('modal-psicologo')">Soy Psicólogo</a></li><li><a onclick="openModal('modal-evaluacion')">Aplicar Evaluación</a></li><li><a onclick="openModal('modal-login-superadmin')">Administrador general</a></li></ul></div>
+      <div><div class="footer-col-title">Accesos</div><ul class="footer-links"><li><a onclick="openModal('modal-empresa')">Soy Empresa</a></li><li><a href="/empleado">Soy Empleado</a></li><li><a href="/?acceso=workspace" onclick="event.preventDefault();openModal('modal-workspace')">Mi espacio de trabajo</a></li><li><a onclick="openModal('modal-psicologo')">Soy Psicólogo</a></li><li><a onclick="openModal('modal-evaluacion')">Aplicar Evaluación</a></li><li><a onclick="openModal('modal-login-superadmin')">Administrador general</a></li></ul></div>
     </div>
     <div class="footer-bottom"><span>© 2024 MIND24. Todos los derechos reservados.</span><span>Hecho con ♥ para el bienestar corporativo</span></div>
   </footer>
@@ -4339,16 +4351,16 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
   </div>
 </div>
 
-<div id="modal-empleado" class="modal-overlay hidden" onclick="closeModalOnBg(event,'modal-empleado')">
-  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="login-empleado-title">
-    <button type="button" class="modal-close" aria-label="Cerrar" onclick="closeModal('modal-empleado')">✕</button>
+<div id="modal-workspace" class="modal-overlay hidden" onclick="closeModalOnBg(event,'modal-workspace')">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="login-workspace-title">
+    <button type="button" class="modal-close" aria-label="Cerrar" onclick="closeModal('modal-workspace')">✕</button>
     <div class="modal-logo"><div class="modal-logo-icon"></div><span class="modal-logo-text">MIND<span>24</span></span></div>
-    <h2 class="modal-title" id="login-empleado-title">Soy Empleado</h2>
-    <p class="modal-subtitle">Pega la liga personal que te compartió tu administrador para entrar a Mi espacio de trabajo.</p>
+    <h2 class="modal-title" id="login-workspace-title" tabindex="-1">Mi espacio de trabajo</h2>
+    <p class="modal-subtitle">Pega tu liga personal de Gestión de equipos para entrar a tu espacio de trabajo.</p>
     <form onsubmit="loginWorkforcePortal(event)">
       <div class="form-group"><label class="form-label" for="login-emp-link">Liga personal</label><input type="password" name="link" id="login-emp-link" class="form-input" autocomplete="off" maxlength="4096" required></div>
       <p class="portal-login-error hidden" data-login-error role="alert"></p>
-      <button type="submit" class="form-submit form-submit-green">Entrar a mi espacio</button>
+      <button type="submit" class="form-submit form-submit-green">Entrar</button>
     </form>
   </div>
 </div>
@@ -5986,6 +5998,7 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
             <div class="kiosk-day-title-group">
               <h2 id="kiosk-day-title">Asistencia diaria</h2>
               <button type="button" id="kiosk-day-closed" class="kiosk-ghost" aria-haspopup="dialog" hidden>Corte guardado</button>
+              <button type="button" class="kiosk-ghost" aria-haspopup="dialog" onclick="kioskOpenClarifications()">Aclaraciones</button>
             </div>
             <div class="kiosk-day-tools">
               <button type="button" id="kiosk-share-trigger" class="kiosk-ghost kiosk-export-btn" aria-label="Liga de checadas" title="Liga de checadas" aria-controls="kiosk-share" aria-expanded="false" aria-haspopup="dialog" popovertarget="kiosk-share" onclick="event.preventDefault();kioskToggleShare(this)">
@@ -6286,7 +6299,26 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
           </div>
           <footer class="kiosk-employee-footer"><button type="button" class="kiosk-primary" onclick="kioskOpenEmployee(null,{})">Agregar turno</button></footer>
         </dialog>
-        <dialog id="kiosk-identity-dialog" class="kiosk-employee-dialog" aria-labelledby="kiosk-identity-title" oncancel="if(kioskAdminBusy)event.preventDefault()">
+        <dialog id="kiosk-clarifications-dialog" class="kiosk-employee-dialog" aria-labelledby="kiosk-clarifications-title" oncancel="if(kioskClarificationSaving)event.preventDefault()">
+          <div class="kiosk-clarification-shell">
+          <header class="kiosk-employee-head"><h3 id="kiosk-clarifications-title" tabindex="-1">Aclaraciones de asistencia</h3></header>
+          <div class="kiosk-employee-body">
+            <div class="kiosk-clarification-actions" role="group" aria-label="Estado de las aclaraciones">
+              <button type="button" class="kiosk-ghost" data-clarification-status="pending" aria-pressed="true" onclick="kioskLoadClarifications('pending')">Pendientes</button>
+              <button type="button" class="kiosk-ghost" data-clarification-status="resolved" aria-pressed="false" onclick="kioskLoadClarifications('resolved')">Resueltas</button>
+            </div>
+            <p id="kiosk-clarifications-status" class="kiosk-photo-hint" role="status"></p>
+            <p id="kiosk-clarifications-error" class="kiosk-message" role="alert"></p>
+            <ul id="kiosk-clarifications-list" class="kiosk-clarification-list"></ul>
+            <div class="kiosk-clarification-actions" id="kiosk-clarifications-pages" hidden>
+              <button type="button" class="kiosk-ghost" id="kiosk-clarifications-prev" onclick="kioskStepClarifications(-1)">Anterior</button>
+              <button type="button" class="kiosk-ghost" id="kiosk-clarifications-next" onclick="kioskStepClarifications(1)">Siguiente</button>
+            </div>
+          </div>
+          <footer class="kiosk-employee-footer"><button type="button" class="kiosk-ghost" id="kiosk-clarifications-close" onclick="this.closest('dialog').close()">Cerrar</button></footer>
+          </div>
+        </dialog>
+        <dialog id="kiosk-identity-dialog" class="kiosk-employee-dialog" aria-labelledby="kiosk-identity-title" oncancel="if(kioskAdminBusy)event.preventDefault()" onclose="kioskClearEmployeeActivationCode()">
           <form onsubmit="kioskSaveEmployeeIdentity(event)">
             <header class="kiosk-employee-head"><h3 id="kiosk-identity-title" tabindex="-1">Editar colaborador</h3></header>
             <div class="kiosk-employee-body">
@@ -6297,6 +6329,20 @@ textarea.rec-iv-comment{min-height:72px;max-height:110px;resize:vertical;}
                 <label>Puesto o categoría<input class="create-input" name="jobCategory" maxlength="120" autocomplete="off"></label>
               </div>
               <p class="kiosk-photo-hint">CURP y puesto se usan en el reporte para inspección. Puedes completarlos después.</p>
+              <details class="kiosk-export-config kiosk-fold kiosk-portal-access" id="kiosk-employee-portal">
+                <summary>Acceso a Soy empleado <svg class="kiosk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+                <p class="kiosk-photo-hint">Comparte el número de usuario y el código temporal solo con el colaborador. El código le permite crear su contraseña.</p>
+                <p class="kiosk-photo-hint" id="kiosk-portal-user-number" hidden></p>
+                <div class="kiosk-portal-tools">
+                  <button type="button" id="kiosk-portal-generate" class="kiosk-ghost" onclick="kioskChangeEmployeePortalAccess(true)">Generar acceso</button>
+                  <button type="button" id="kiosk-portal-revoke" class="kiosk-ghost" onclick="kioskChangeEmployeePortalAccess(false)" hidden>Revocar acceso</button>
+                </div>
+                <div class="kiosk-portal-link" id="kiosk-portal-activation-box" hidden>
+                  <label>Código temporal<input class="create-input" id="kiosk-portal-activation-code" type="text" readonly autocomplete="off"></label>
+                  <button type="button" class="kiosk-ghost" onclick="kioskCopyEmployeeActivation()">Copiar datos de acceso</button>
+                </div>
+                <p class="kiosk-photo-hint" id="kiosk-portal-access-status" role="status"></p>
+              </details>
               <p id="kiosk-identity-error" class="kiosk-message" role="alert"></p>
             </div>
             <footer class="kiosk-employee-footer"><button type="button" class="kiosk-ghost" onclick="this.closest('dialog').close()" data-identity-cancel>Cancelar</button><button type="submit" class="kiosk-primary">Guardar datos</button></footer>
@@ -9087,9 +9133,204 @@ function kioskOpenEmployeeIdentity(person){
   form.elements.code.value=person.code;
   form.elements.curp.value=person.curp??'';
   form.elements.jobCategory.value=person.jobCategory??'';
+  form.dataset.portalAccess=person.hasPortalAccess?'1':'0';
+  form.dataset.portalUserNumber=person.portalUserNumber??'';
+  document.getElementById('kiosk-employee-portal').open=false;
+  document.getElementById('kiosk-portal-access-status').textContent='';
+  kioskClearEmployeeActivationCode();
+  kioskSyncEmployeePortalAccess(form);
   document.getElementById('kiosk-identity-error').textContent='';
   dialog.showModal();
   document.getElementById('kiosk-identity-title').focus({preventScroll:true});
+}
+
+function kioskClearEmployeeActivationCode(){
+  document.getElementById('kiosk-portal-activation-code').value='';
+  document.getElementById('kiosk-portal-activation-box').hidden=true;
+}
+
+function kioskSyncEmployeePortalAccess(form){
+  const enabled=form.dataset.portalAccess==='1';
+  const number=form.dataset.portalUserNumber;
+  const label=document.getElementById('kiosk-portal-user-number');
+  label.hidden=!number;
+  label.textContent=number?'Número de usuario: '+number:'';
+  document.getElementById('kiosk-portal-generate').textContent=enabled?'Generar nuevo código':'Generar acceso';
+  document.getElementById('kiosk-portal-revoke').hidden=!enabled;
+}
+
+async function kioskChangeEmployeePortalAccess(enabled){
+  if(kioskAdminBusy) return;
+  const dialog=document.getElementById('kiosk-identity-dialog');
+  const form=dialog.querySelector('form');
+  if(form.dataset.portalAccess==='1'&&!confirm('La contraseña, el código anterior y las sesiones abiertas dejarán de funcionar. ¿Continuar?')) return;
+  const id=form.dataset.employeeId;
+  const view=kioskViewVersion;
+  const status=document.getElementById('kiosk-portal-access-status');
+  const controls=Array.from(form.querySelectorAll('input,button'));
+  kioskAdminBusy=true;
+  controls.forEach(control=>control.disabled=true);
+  status.textContent='Guardando…';
+  try{
+    const result=await apiJson(kioskApi+'/employees/'+encodeURIComponent(id)+'/portal-access',{method:'PATCH',body:JSON.stringify({enabled})});
+    if(view!==kioskViewVersion||!dialog.open) return;
+    const person=kioskExportEmployees.find(item=>item.id===id);
+    if(person){
+      person.hasPortalAccess=result.enabled;
+      if(result.userNumber) person.portalUserNumber=result.userNumber;
+    }
+    form.dataset.portalAccess=result.enabled?'1':'0';
+    if(result.userNumber) form.dataset.portalUserNumber=result.userNumber;
+    kioskSyncEmployeePortalAccess(form);
+    kioskClearEmployeeActivationCode();
+    if(result.activationCode){
+      document.getElementById('kiosk-portal-activation-code').value=result.activationCode;
+      document.getElementById('kiosk-portal-activation-box').hidden=false;
+    }
+    status.textContent=result.enabled?'Código válido por 24 horas y para un solo uso. Copia los datos antes de cerrar.':'Acceso revocado.';
+  }catch(error){
+    if(view===kioskViewVersion&&dialog.open) status.textContent=error.message||'No se pudo cambiar el acceso.';
+  }finally{
+    kioskAdminBusy=false;
+    controls.forEach(control=>control.disabled=false);
+  }
+}
+
+async function kioskCopyEmployeeActivation(){
+  const input=document.getElementById('kiosk-portal-activation-code');
+  const status=document.getElementById('kiosk-portal-access-status');
+  if(!input.value) return;
+  const number=input.form.dataset.portalUserNumber;
+  const url=new URL('/empleado',location.href);
+  try{
+    await navigator.clipboard.writeText(`Entra a Soy empleado: ${url.href}\nNúmero de usuario: ${number}\nCódigo temporal: ${input.value}\nElige Activar mi cuenta para crear tu contraseña. El código vence en 24 horas.`);
+    status.textContent='Datos de acceso copiados.';
+  }catch{
+    input.focus();
+    input.select();
+    status.textContent='Copia el código seleccionado y el número de usuario que aparece arriba.';
+  }
+}
+
+let kioskClarificationView={status:'pending',page:1};
+let kioskClarificationRequest=0;
+let kioskClarificationSaving=false;
+
+function kioskOpenClarifications(){
+  const dialog=document.getElementById('kiosk-clarifications-dialog');
+  if(!dialog.open) dialog.showModal();
+  document.getElementById('kiosk-clarifications-title').focus({preventScroll:true});
+  void kioskLoadClarifications('pending');
+}
+
+function kioskStepClarifications(delta){
+  const {status,page}=kioskClarificationView;
+  void kioskLoadClarifications(status,page+delta);
+}
+
+async function kioskLoadClarifications(status,page=1){
+  if(kioskClarificationSaving) return;
+  const dialog=document.getElementById('kiosk-clarifications-dialog');
+  const request=++kioskClarificationRequest;
+  const list=document.getElementById('kiosk-clarifications-list');
+  const message=document.getElementById('kiosk-clarifications-status');
+  const errorBox=document.getElementById('kiosk-clarifications-error');
+  const pages=document.getElementById('kiosk-clarifications-pages');
+  kioskClarificationView={status,page};
+  dialog.querySelectorAll('[data-clarification-status]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.clarificationStatus===status)));
+  list.replaceChildren();
+  pages.hidden=true;
+  errorBox.textContent='';
+  message.textContent='Cargando aclaraciones…';
+  try{
+    const result=await apiJson(kioskApi+'/clarifications?'+new URLSearchParams({status,page}));
+    if(request!==kioskClarificationRequest||!dialog.open) return;
+    if(!result.items.length&&page>1) { void kioskLoadClarifications(status,page-1); return; }
+    list.replaceChildren(...result.items.map(kioskClarificationCard));
+    message.textContent=result.items.length
+      ?(status==='pending'?'Solicitudes pendientes':'Solicitudes resueltas')+' · Página '+page
+      :(status==='pending'?'No hay aclaraciones pendientes.':'Aún no hay aclaraciones resueltas.');
+    pages.hidden=page===1&&!result.hasMore;
+    document.getElementById('kiosk-clarifications-prev').disabled=page===1;
+    document.getElementById('kiosk-clarifications-next').disabled=!result.hasMore;
+  }catch(error){
+    if(request!==kioskClarificationRequest||!dialog.open) return;
+    message.textContent='';
+    errorBox.textContent=error.message||'No se pudieron cargar las aclaraciones.';
+  }
+}
+
+function kioskClarificationCard(item){
+  const card=document.createElement('li');
+  card.className='kiosk-clarification-item';
+  const name=document.createElement('strong');
+  name.textContent=item.employee.fullName+' · '+item.employee.code;
+  const day=document.createElement('p');
+  const date=new Intl.DateTimeFormat('es-MX',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(item.date+'T12:00:00Z'));
+  const stamp=new Intl.DateTimeFormat('es-MX',{dateStyle:'short',timeStyle:'short',timeZone:item.employee.clock.timeZone});
+  const punchNames={CHECK_IN:'Entrada',MEAL_OUT:'Salida a comer',MEAL_IN:'Regreso de comer',CHECK_OUT:'Salida'};
+  day.textContent='Jornada del '+date+(item.punchAt?' · '+punchNames[item.punchType]+' '+stamp.format(new Date(item.punchAt)):'');
+  const message=document.createElement('p');
+  message.textContent=item.message;
+  card.append(name,day,message);
+  if(item.resolvedAt){
+    const answer=document.createElement('p');
+    answer.textContent='Respuesta: '+item.resolution;
+    const resolved=document.createElement('p');
+    resolved.textContent='Resuelta el '+stamp.format(new Date(item.resolvedAt));
+    card.append(answer,resolved);
+    return card;
+  }
+  const actions=document.createElement('div');
+  actions.className='kiosk-clarification-actions';
+  const open=document.createElement('button');
+  open.type='button';open.className='kiosk-ghost';open.textContent='Ver asistencia del día';
+  open.onclick=async()=>{
+    if(kioskClarificationSaving) return;
+    document.getElementById('kiosk-clarifications-dialog').close();
+    await kioskLoadDay(item.date);
+    document.getElementById('kiosk-day').focus();
+  };
+  const reply=document.createElement('button');
+  reply.type='button';reply.className='kiosk-ghost';reply.textContent='Responder y resolver';
+  reply.setAttribute('aria-expanded','false');
+  const form=document.createElement('form');
+  form.hidden=true;
+  form.innerHTML='<label>Respuesta para el colaborador<textarea class="create-input" name="resolution" rows="3" maxlength="500" minlength="2" required></textarea></label><p class="kiosk-message" role="alert"></p><div class="kiosk-clarification-actions"><button type="button" class="kiosk-ghost">Cancelar</button><button type="submit" class="kiosk-primary">Resolver aclaración</button></div>';
+  const setOpen=on=>{form.hidden=!on;reply.setAttribute('aria-expanded',String(on));if(!on)reply.focus({preventScroll:true});};
+  reply.onclick=()=>{if(!kioskClarificationSaving) setOpen(form.hidden);};
+  form.querySelector('[type="button"]').onclick=()=>setOpen(false);
+  form.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&!kioskClarificationSaving){event.preventDefault();event.stopPropagation();setOpen(false);}
+  });
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if(kioskClarificationSaving) return;
+    const errorBox=form.querySelector('[role="alert"]');
+    const resolution=form.elements.resolution.value.trim();
+    if(resolution.length<2){errorBox.textContent='Escribe la respuesta para el colaborador.';return;}
+    const dialog=card.closest('dialog');
+    kioskClarificationSaving=true;
+    const controls=[...dialog.querySelectorAll('button,textarea')].map(control=>[control,control.disabled]);
+    controls.forEach(([control])=>control.disabled=true);
+    errorBox.textContent='';
+    let saved=false;
+    try{
+      await apiJson(kioskApi+'/clarifications/'+encodeURIComponent(item.id)+'/resolve',{method:'POST',body:JSON.stringify({resolution})});
+      saved=true;
+    }catch(error){errorBox.textContent=error.message||'No se pudo resolver la aclaración.';}
+    finally{
+      kioskClarificationSaving=false;
+      controls.forEach(([control,disabled])=>control.disabled=disabled);
+    }
+    if(saved&&dialog.open){
+      document.getElementById('kiosk-clarifications-title').focus({preventScroll:true});
+      await kioskLoadClarifications('pending',kioskClarificationView.page);
+    }
+  };
+  actions.append(open,reply);
+  card.append(actions,form);
+  return card;
 }
 
 async function kioskSaveEmployeeIdentity(event){
@@ -11019,7 +11260,8 @@ function openModal(id){
     m.style.visibility='visible';
     document.body.style.overflow='hidden';
     document.body.style.pointerEvents='';
-    if(['modal-empresa','modal-empleado','modal-psicologo'].includes(id)) m.querySelector('input')?.focus();
+    if(['modal-empresa','modal-psicologo'].includes(id)) m.querySelector('input')?.focus();
+    if(id==='modal-workspace') document.getElementById('login-workspace-title').focus({preventScroll:true});
   }
 }
 function closeModal(id){
@@ -11962,7 +12204,8 @@ async function loginWorkforcePortal(event){
     let token='';
     try{
       const link=new URL(form.elements.link.value.trim());
-      if(['http:','https:'].includes(link.protocol)&&link.pathname.replace(/\/+$/,'')==='/checador') token=link.hash.slice(1);
+      const path=link.pathname.replace(/\/+$/,'');
+      if(['http:','https:'].includes(link.protocol)&&path==='/checador') token=link.hash.slice(1);
     }catch(_){}
     if(!/^[A-Za-z0-9_-]{40,64}$/.test(token)) throw new Error('Pega la liga personal completa que te compartió tu administrador.');
     await tcPublicJson('/api/timeclock/public/exchange',{method:'POST',body:JSON.stringify({token})});
@@ -11975,6 +12218,10 @@ async function loginWorkforcePortal(event){
     portalLoginBusy=false;
     button.disabled=false;
   }
+}
+
+if(location.pathname==='/'&&new URLSearchParams(location.search).get('acceso')==='workspace'){
+  document.addEventListener('DOMContentLoaded',()=>openModal('modal-workspace'),{once:true});
 }
 
 async function loginCandidato(e){

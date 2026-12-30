@@ -85,6 +85,7 @@ model Organization {
   workforceGoals              WorkforceGoal[]
   workforceGoalPeriods        WorkforceGoalPeriod[]
   kioskClock                 KioskClock?
+  employeePortalAccounts      EmployeePortalAccount[]
 }
 
 enum KioskPunchType {
@@ -153,9 +154,48 @@ model KioskEmployee {
   punches KioskPunch[]
   schedules KioskEmployeeSchedule[]
   attendanceAdjustments KioskAttendanceAdjustment[]
+  attendanceClarifications KioskAttendanceClarification[]
+  employeePortalAccount EmployeePortalAccount?
 
   @@unique([clockId, code])
   @@unique([clockId, punchKeyDigest])
+}
+
+model EmployeePortalAccount {
+  id                    String         @id @default(cuid())
+  organizationId        String
+  organization          Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  kioskEmployeeId       String?        @unique
+  kioskEmployee         KioskEmployee? @relation(fields: [kioskEmployeeId], references: [id], onDelete: SetNull)
+  fullName              String         @db.VarChar(160)
+  userNumber            String         @unique @db.VarChar(9)
+  passwordHash          String?        @db.VarChar(72)
+  activationCodeHash    String?        @db.VarChar(72)
+  activationExpiresAt   DateTime?      @db.Timestamptz(6)
+  credentialVersion     Int            @default(1)
+  isEnabled             Boolean        @default(true)
+
+  @@index([organizationId])
+}
+
+model KioskAttendanceClarification {
+  id             String        @id @default(cuid())
+  employeeId     String
+  employee       KioskEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date           DateTime      @db.Date
+  punchId        String?
+  punchType      KioskPunchType?
+  punchAt        DateTime?     @db.Timestamptz(6)
+  requestId      String        @db.Uuid
+  message        String        @db.VarChar(500)
+  createdAt      DateTime      @default(now()) @db.Timestamptz(6)
+  resolution     String?       @db.VarChar(500)
+  resolvedAt     DateTime?     @db.Timestamptz(6)
+  resolvedById   String?
+
+  @@unique([employeeId, requestId])
+  @@index([employeeId, date])
+  @@index([employeeId, resolvedAt, createdAt], map: "KioskClarification_employee_resolved_created_idx")
 }
 
 model KioskEmployeeSchedule {
